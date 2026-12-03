@@ -57,10 +57,10 @@
         <div class="syllabus-progress-card">
           <div class="syllabus-progress-header">
             <span>Living Textbook Build Progress</span>
-            <span class="syllabus-progress-count" id="syllabus-count">2 / 15 Chapters Live (13.3%)</span>
+            <span class="syllabus-progress-count" id="syllabus-count">3 / 15 Chapters Live (20.0%)</span>
           </div>
-          <div class="syllabus-progress-track" role="progressbar" aria-valuenow="2" aria-valuemin="0" aria-valuemax="15">
-            <div class="syllabus-progress-fill" id="syllabus-bar" style="width: 13.33%;"></div>
+          <div class="syllabus-progress-track" role="progressbar" aria-valuenow="3" aria-valuemin="0" aria-valuemax="15">
+            <div class="syllabus-progress-fill" id="syllabus-bar" style="width: 20.00%;"></div>
           </div>
         </div>
 
@@ -82,7 +82,7 @@
 
           <div class="filter-chips" role="tablist" aria-label="Filter by unit or category">
             <button type="button" class="filter-chip active" data-filter="all">All Units (15)</button>
-            <button type="button" class="filter-chip" data-filter="live">● Live Only (2)</button>
+            <button type="button" class="filter-chip" data-filter="live">● Live Only (3)</button>
             <button type="button" class="filter-chip" data-filter="frontier">✦ Modern Frontier (5)</button>
             <button type="button" class="filter-chip" data-filter="unit1">Unit I · Meta-Learning</button>
             <button type="button" class="filter-chip" data-filter="unit2">Unit II · Attention &amp; LLMs</button>
@@ -103,7 +103,7 @@
           <span class="unit-num">Unit I</span>
           <h2>Meta-Learning, Adaptation &amp; Modern ICL</h2>
         </div>
-        <span class="unit-count">2 / 3 Live</span>
+        <span class="unit-count">3 / 3 Live · Unit I Complete!</span>
       </div>
 
       <div class="chapter-grid">
@@ -155,28 +155,29 @@
           <span class="chapter-cta-btn">Launch Interactive Chapter →</span>
         </a>
 
-        <article
-          class="chapter-card is-planned"
+        <a
+          class="chapter-card is-live"
+          href="unit1/03-nas-hpo-and-modern-icl.html"
           data-unit="unit1"
-          data-status="planned"
+          data-status="live"
           data-frontier="true"
-          data-search="unit 1 nas darts neural architecture search hpo hyperparameter optimization modern frontier in-context learning icl implicit gradient descent test-time training ttt lora peft"
+          data-search="unit 1 nas darts neural architecture search hpo hyperparameter optimization bayesian optimization hyperband modern frontier in-context learning icl implicit gradient descent test-time training ttt lora peft"
         >
           <div class="chapter-card-top">
             <span class="chapter-code">UNIT I · CH 03</span>
-            <span class="status-badge planned">Planned</span>
+            <span class="status-badge live">Live</span>
           </div>
           <h3>NAS (DARTS), HPO &amp; Modern Frontier: ICL, TTT &amp; LoRA/PEFT</h3>
           <p>
-            Differentiable Architecture Search (DARTS), Bayesian HPO, and modern adaptation paradigms: In-Context Learning as implicit gradient descent, Test-Time Training (TTT), and LoRA / PEFT.
+            Bayesian Optimization (GP + UCB/EI) &amp; Hyperband, Differentiable Architecture Search (DARTS) bi-level relaxation, In-Context Learning as implicit gradient descent, Test-Time Training (TTT), LoRA, and a live BO &amp; DARTS Lab.
           </p>
           <div class="chapter-tags">
             <span class="tag core">Syllabus Core</span>
             <span class="tag frontier">Modern Frontier</span>
-            <span class="tag math">Implicit GD</span>
+            <span class="tag sim">BO &amp; DARTS Sim</span>
           </div>
-          <span class="chapter-cta-planned"><span>unit1/03-nas-hpo-and-modern-icl.html</span><span>Queued</span></span>
-        </article>
+          <span class="chapter-cta-btn">Launch Interactive Chapter →</span>
+        </a>
       </div>
     </section>
 

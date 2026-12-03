@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch 3: NAS (DARTS), HPO &amp; Modern Frontier (ICL, TTT, LoRA) — Advanced Deep Learning (CAI602C)</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-unit1">
+  <!-- Sticky Frosted-Glass Navbar (Zero GitHub Repo Links) -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-back-link" href="../index.html">← Back to Course Hub</a>
+        <span class="nav-emblem">ADL</span>
+        <span class="nav-breadcrumb"><strong>Unit I · Ch 03</strong> — NAS (DARTS), HPO &amp; Modern Frontier ICL</span>
+      </div>
+
+      <div class="study-timer" data-study-timer role="timer" aria-live="off">
+        <span class="timer-dot" aria-hidden="true"></span>
+        <span class="timer-label">Study</span>
+        <span class="timer-display" data-timer-display>00:00</span>
+        <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+        <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+      </div>
+    </div>
+    <div class="reading-progress-track">
+      <div class="reading-progress-bar" data-reading-progress></div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Chapter Contents</div>
+      <ul class="toc-list">
+        <li><a href="#layer-1">1. First-Principles Motivation</a></li>
+        <li><a href="#layer-2">2. Intuitive Geometry First</a></li>
+        <li><a href="#layer-3">3. HPO, DARTS &amp; Modern ICL/LoRA</a></li>
+        <li><a href="#layer-4">4. Worked DARTS &amp; LoRA Example</a></li>
+        <li><a href="#layer-5">5. Interactive BO &amp; DARTS Lab</a></li>
+        <li><a href="#layer-6">6. PyTorch Code &amp; Viva Checkpoints</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit I · Chapter 03</span>
+          <span class="meta-pill secondary">AutoML + Modern Frontier (2024–2026)</span>
+          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+        </div>
+        <h1>NAS (DARTS), Hyperparameter Optimization &amp; Modern Frontier: ICL, TTT &amp; LoRA</h1>
+        <p class="chapter-abstract">
+          Automating outer-loop design decisions via Bayesian Optimization, Hyperband, and Differentiable Architecture
+          Search (DARTS)—then bridging classical bi-level meta-learning directly to modern foundation-model adaptation:
+          In-Context Learning as implicit gradient descent, Test-Time Training (TTT), and Low-Rank Adaptation (LoRA).
+        </p>
+      </header>
+
+      <!-- ================================================================
+           LAYER 1: FIRST-PRINCIPLES MOTIVATION
+           ================================================================ -->
+      <section class="chapter-section" id="layer-1">
+        <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
+        <h2>Why Manual Tuning &amp; Discrete Search Collapse at Scale</h2>
+
+        <p>
+          In Chapters 1 and 2, we learned how to meta-learn <em>weights</em> $\phi$ and <em>initializations</em> $\theta$
+          for a fixed neural network architecture. Yet in practice, a deep learning pipeline's performance depends just as
+          heavily on <strong>outer-loop design choices</strong>: learning rate schedules, weight decay, dropout, layer widths,
+          kernel sizes, and skip-connection topology. Treating these as manual trial-and-error fails catastrophically:
+        </p>
+
+        <div class="callout warning">
+          <div class="callout-title">Three Concrete Bottlenecks of Naive Search</div>
+          <p>
+            Every evaluation of a candidate hyperparameter vector $\boldsymbol{\lambda}$ or discrete architecture $\alpha$
+            requires training a neural network—making brute-force exploration astronomically expensive:
+          </p>
+        </div>
+
+        <ol>
+          <li>
+            <strong>Curse of Dimensionality in Grid Search:</strong>
+            Testing just $5$ grid values across $D = 8$ hyperparameters requires $5^8 = 390{,}625$ full training runs.
+            Worse, Bergstra &amp; Bengio (2012) observed that deep network performance typically has <strong>low effective dimensionality</strong>:
+            only 1–2 hyperparameters (e.g., learning rate) dominate validation accuracy, while others barely matter. Grid search wastes
+            $90\%+$ of its budget re-evaluating the exact same few coordinates of the important axis!
+          </li>
+          <li>
+            <strong>The $10^3$-GPU-Day Wall of Discrete NAS:</strong>
+            Early Neural Architecture Search (Zoph &amp; Le, ICLR 2017) treated architecture generation as a discrete
+            Reinforcement Learning / Evolutionary problem: sample a network, train it to convergence on CIFAR-10, observe
+            validation accuracy as reward, and repeat. Discovering a single strong cell required <strong>$1{,}800$–$3{,}150$ GPU-days</strong>!
+          </li>
+          <li>
+            <strong>The Foundation-Model Adaptation Bottleneck (2024–2026):</strong>
+            Modern LLMs have $P \sim 10^{10}\text{–}10^{11}$ parameters. Running full MAML bi-level backprop or full fine-tuning
+            on every downstream task is memory-prohibitive. Modern AI solves this with three breakthroughs:
+            <strong>In-Context Learning (ICL)</strong> (adapting in the forward pass with zero weight updates),
+            <strong>Test-Time Training (TTT)</strong> (self-supervised online updates at inference), and
+            <strong>LoRA / PEFT</strong> (restricting weight updates to a tiny low-rank subspace $\Delta W = BA$).
+          </li>
+        </ol>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If... (Search &amp; Adaptation Failure Modes)</div>
+          <ul>
+            <li>
+              <strong>What breaks if you use Grid Search when only 1 of 4 hyperparameters matters?</strong>
+              With $B = 16$ total runs in a $2 \times 2 \times 2 \times 2$ grid, you only test <em>2 distinct values</em> of the critical learning rate! Random Search with the same 16 runs tests <em>16 distinct values</em> along every single axis simultaneously.
+            </li>
+            <li>
+              <strong>What breaks if you run standard SGD directly on discrete architecture choices (e.g., "Conv3×3 vs. MaxPool")?</strong>
+              Discrete choices have zero gradient everywhere ($\nabla_\alpha \text{argmax} = 0$ almost everywhere). Without a continuous relaxation like DARTS, gradient-based optimization cannot even start.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 2: INTUITIVE GEOMETRY FIRST
+           ================================================================ -->
+      <section class="chapter-section" id="layer-2">
+        <span class="layer-badge teal">Layer 2 · Intuitive Geometry First</span>
+        <h2>Visualizing Search Spaces: Grid vs. Random, DARTS Relaxation &amp; LoRA Subspaces</h2>
+
+        <div class="callout intuition">
+          <div class="callout-title">Geometric Intuition: From Blind Grids to Smooth Surrogates &amp; Low-Rank Planes</div>
+          <p>
+            Every method in this chapter replaces <em>expensive blind guessing</em> with <strong>smooth geometry</strong>:
+            Bayesian Optimization fits a probabilistic curve $\mu(x) \pm 2\sigma(x)$ over the black-box loss; DARTS turns
+            discrete graph edges into a differentiable Simplex blend of operations; and LoRA constrains a $4096 \times 4096$
+            weight update to a thin $r$-dimensional bottleneck.
+          </p>
+        </div>
+
+        <!-- SVG 1: Grid vs Random Search + Bayesian Optimization Surrogate -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 960 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grid vs Random Search low effective dimensionality and Bayesian Optimization surrogate">
+            <!-- Panel A: Grid vs Random Search (x: 14..468) -->
+            <rect x="14" y="14" width="454" height="250" rx="12" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.6" />
+            <text x="32" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#4f46e5">A. Low Effective Dimensionality (9 Trials Each)</text>
+
+            <!-- Grid Search Sub-Box -->
+            <rect x="34" y="96" width="166" height="122" rx="6" fill="#eef2ff" stroke="#a5b4fc" />
+            <text x="117" y="238" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#4338ca">Grid: Only 3 unique λ₁!</text>
+            <!-- Top importance curve above Grid -->
+            <path d="M 34 86 Q 90 82 117 58 Q 146 82 200 86" fill="none" stroke="#4f46e5" stroke-width="2" />
+            <text x="117" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#4f46e5">Important Axis λ₁</text>
+            <!-- 3x3 Grid Points -->
+            <circle cx="64" cy="120" r="5" fill="#4f46e5" /><circle cx="117" cy="120" r="5" fill="#4f46e5" /><circle cx="170" cy="120" r="5" fill="#4f46e5" />
+            <circle cx="64" cy="157" r="5" fill="#4f46e5" /><circle cx="117" cy="157" r="5" fill="#4f46e5" /><circle cx="170" cy="157" r="5" fill="#4f46e5" />
+            <circle cx="64" cy="194" r="5" fill="#4f46e5" /><circle cx="117" cy="194" r="5" fill="#4f46e5" /><circle cx="170" cy="194" r="5" fill="#4f46e5" />
+
+            <!-- Random Search Sub-Box -->
+            <rect x="272" y="96" width="166" height="122" rx="6" fill="#f0fdfa" stroke="#5eead4" />
+            <text x="355" y="238" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#0f766e">Random: 9 unique λ₁!</text>
+            <!-- Top importance curve above Random -->
+            <path d="M 272 86 Q 328 82 355 58 Q 384 82 438 86" fill="none" stroke="#0d9488" stroke-width="2" />
+            <text x="355" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#0d9488">Hits Peak Easily!</text>
+            <!-- 9 Random Points with distinct x -->
+            <circle cx="286" cy="112" r="5" fill="#0d9488" /><circle cx="303" cy="186" r="5" fill="#0d9488" /><circle cx="321" cy="138" r="5" fill="#0d9488" />
+            <circle cx="339" cy="198" r="5" fill="#0d9488" /><circle cx="355" cy="122" r="5" fill="#e11d48" /><circle cx="372" cy="166" r="5" fill="#0d9488" />
+            <circle cx="390" cy="109" r="5" fill="#0d9488" /><circle cx="408" cy="184" r="5" fill="#0d9488" /><circle cx="426" cy="144" r="5" fill="#0d9488" />
+            <line x1="355" y1="62" x2="355" y2="117" stroke="#e11d48" stroke-width="1.4" stroke-dasharray="3 3" />
+
+            <!-- Panel B: Bayesian Optimization GP Surrogate + UCB (x: 492..946, 24px gap) -->
+            <rect x="492" y="14" width="454" height="250" rx="12" fill="#ffffff" stroke="#99f6e4" stroke-width="1.6" />
+            <text x="510" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0f766e">B. Bayesian Optimization (GP Surrogate + Acquisition)</text>
+
+            <!-- Uncertainty ribbon -->
+            <path d="M 520 120 Q 575 72 625 112 Q 690 155 755 96 Q 825 48 916 116 L 916 174 Q 825 128 755 130 Q 690 198 625 130 Q 575 152 520 158 Z" fill="#ccfbf1" fill-opacity="0.7" />
+            <!-- GP Mean curve -->
+            <path d="M 520 139 Q 575 112 625 121 Q 690 176 755 113 Q 825 88 916 145" fill="none" stroke="#0d9488" stroke-width="2.5" />
+            <!-- Observed points (zero uncertainty pinches) -->
+            <circle cx="520" cy="139" r="6" fill="#0f172a" stroke="#fff" stroke-width="1.8" />
+            <circle cx="625" cy="121" r="6" fill="#0f172a" stroke="#fff" stroke-width="1.8" />
+            <circle cx="755" cy="113" r="6" fill="#0f172a" stroke="#fff" stroke-width="1.8" />
+
+            <!-- Next query chosen by UCB (high mean + high uncertainty) -->
+            <line x1="836" y1="62" x2="836" y2="215" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="4 3" />
+            <polygon points="836,75 845,84 836,93 827,84" fill="#e11d48" stroke="#fff" stroke-width="1.5" />
+            <rect x="752" y="218" width="168" height="28" rx="14" fill="#fff1f2" stroke="#fda4af" stroke-width="1.3" />
+            <text x="836" y="236" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#be123c">Next x = argmax UCB(x)</text>
+
+            <text x="520" y="210" font-family="Inter, sans-serif" font-size="10.5" fill="#475569">● Observed trials (σ → 0)</text>
+            <text x="520" y="228" font-family="Inter, sans-serif" font-size="10.5" fill="#0f766e">Shaded band: μ(x) ± 2σ(x)</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 3.1 — Smart Hyperparameter Search Geometry:</strong> (A) Because only a few hyperparameters strongly
+            affect loss, Random Search explores $3\times$ more unique values along the important axis $\lambda_1$ than a $3\times 3$ Grid.
+            (B) Bayesian Optimization fits a Gaussian Process surrogate $\mu(x) \pm 2\sigma(x)$ to past trials and selects the next
+            point by balancing <em>exploitation</em> (high $\mu$) and <em>exploration</em> (high $\sigma$).
+          </figcaption>
+        </figure>
+
+        <!-- SVG 2: DARTS Continuous Relaxation + LoRA Low-Rank Bottleneck -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 960 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DARTS continuous relaxation and LoRA low-rank adaptation diagram">
+            <defs>
+              <marker id="arr-u1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+              </marker>
+              <marker id="arr-coral3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316" />
+              </marker>
+            </defs>
+
+            <!-- Panel A: DARTS Mixed Operation (x: 14..496) -->
+            <rect x="14" y="14" width="482" height="250" rx="12" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.6" />
+            <text x="32" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#4f46e5">A. DARTS Continuous Relaxation on Edge (i → j)</text>
+
+            <!-- Node i -->
+            <circle cx="62" cy="148" r="22" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+            <text x="62" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#312e81">xᵢ</text>
+
+            <!-- Parallel Candidate Ops -->
+            <rect x="148" y="64" width="132" height="36" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+            <text x="214" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#312e81">Conv 3×3 (p₁)</text>
+
+            <rect x="148" y="130" width="132" height="36" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8" />
+            <text x="214" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0f766e">SkipConn (p₂)</text>
+
+            <rect x="148" y="196" width="132" height="36" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" />
+            <text x="214" y="218" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#64748b">Zero Op (p₃)</text>
+
+            <!-- Edges from Node i to Ops -->
+            <line x1="84" y1="138" x2="144" y2="84" stroke="#4f46e5" stroke-width="2.2" marker-end="url(#arr-u1)" />
+            <line x1="84" y1="148" x2="144" y2="148" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arr-u1)" />
+            <line x1="84" y1="158" x2="144" y2="212" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr-u1)" />
+
+            <!-- Weighted Sum Node -->
+            <circle cx="348" cy="148" r="22" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+            <text x="348" y="153" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="800" fill="#6d28d9">Σ</text>
+            <line x1="280" y1="82" x2="332" y2="134" stroke="#4f46e5" stroke-width="2.4" marker-end="url(#arr-u1)" />
+            <line x1="280" y1="148" x2="324" y2="148" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arr-u1)" />
+            <line x1="280" y1="214" x2="332" y2="162" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr-u1)" />
+
+            <!-- Output Node j -->
+            <line x1="370" y1="148" x2="424" y2="148" stroke="#4f46e5" stroke-width="2.2" marker-end="url(#arr-u1)" />
+            <circle cx="450" cy="148" r="22" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+            <text x="450" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#312e81">xⱼ</text>
+            <text x="348" y="248" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#475569">After search: prune via argmax αₒ</text>
+
+            <!-- Panel B: LoRA Low-Rank Adaptation (x: 516..946, 20px gap) -->
+            <rect x="516" y="14" width="430" height="250" rx="12" fill="#ffffff" stroke="#fda4af" stroke-width="1.6" />
+            <text x="534" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#be123c">B. LoRA Low-Rank Adaptation (r ≪ min(d, k))</text>
+
+            <!-- Input x -->
+            <rect x="536" y="130" width="54" height="36" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" />
+            <text x="563" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#0f172a">x [k]</text>
+
+            <!-- Frozen W0 branch (top) -->
+            <rect x="646" y="64" width="146" height="44" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.8" />
+            <text x="719" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#334155">Frozen W₀ [d×k]</text>
+            <text x="719" y="99" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#64748b">No gradient updates</text>
+
+            <!-- Trainable LoRA branch (bottom): A [r x k] -> B [d x r] -->
+            <rect x="634" y="176" width="76" height="42" rx="8" fill="#fff7ed" stroke="#f97316" stroke-width="1.8" />
+            <text x="672" y="195" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#c2410c">A [r×k]</text>
+            <text x="672" y="210" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="#9a3412">N(0, σ²)</text>
+
+            <rect x="738" y="176" width="76" height="42" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.8" />
+            <text x="776" y="195" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#be123c">B [d×r]</text>
+            <text x="776" y="210" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="#9f1239">Init = 0</text>
+
+            <!-- Connectors -->
+            <line x1="590" y1="138" x2="642" y2="90" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr-u1)" />
+            <line x1="590" y1="158" x2="630" y2="195" stroke="#f97316" stroke-width="2" marker-end="url(#arr-coral3)" />
+            <line x1="710" y1="197" x2="734" y2="197" stroke="#f97316" stroke-width="2" marker-end="url(#arr-coral3)" />
+
+            <!-- Add + Output h -->
+            <circle cx="852" cy="148" r="18" fill="#fff1f2" stroke="#e11d48" stroke-width="2" />
+            <text x="852" y="153" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="800" fill="#be123c">+</text>
+            <line x1="792" y1="86" x2="840" y2="135" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr-u1)" />
+            <line x1="814" y1="197" x2="842" y2="164" stroke="#f97316" stroke-width="2" marker-end="url(#arr-coral3)" />
+
+            <line x1="870" y1="148" x2="890" y2="148" stroke="#0f172a" stroke-width="2" />
+            <rect x="890" y="130" width="44" height="36" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6" />
+            <text x="912" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#312e81">h[d]</text>
+            <text x="731" y="248" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#be123c">Merge at inference: W = W₀ + (α/r)BA → 0 latency!</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 3.2 — Differentiable Architecture &amp; Fast Parameter Adaptation:</strong> (A) DARTS evaluates all
+            candidate operations in parallel and blends them with differentiable Softmax weights $p_o = \sigma(\alpha_o)$,
+            turning discrete architecture search into gradient descent. (B) LoRA freezes $W_0$ and learns a tiny rank-$r$ adapter
+            $\Delta W = BA$ that merges cleanly into $W_0$ at deployment with zero inference overhead.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ================================================================
+           LAYER 3: ZERO-SKIP MATHEMATICAL DERIVATIONS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-3">
+        <span class="layer-badge violet">Layer 3 · Zero-Skip Mathematical Derivations</span>
+        <h2>HPO (Bayesian Opt &amp; Hyperband), DARTS Bi-Level Math &amp; Modern Frontier</h2>
+
+        <!-- 3.1 HPO -->
+        <h3>3.1 Hyperparameter Optimization: Bayesian Optimization &amp; Hyperband</h3>
+        <p>
+          We want to maximize an expensive, noisy black-box validation score $f(\mathbf{x})$ (e.g., validation accuracy as a
+          function of learning rate and weight decay $\mathbf{x} \in \mathcal{X}$). <strong>Bayesian Optimization</strong>
+          places a <strong>Gaussian Process (GP)</strong> prior over $f$ using a similarity kernel
+          $k(\mathbf{x}, \mathbf{x}') = \exp\!\big(-\frac{\|\mathbf{x}-\mathbf{x}'\|_2^2}{2\ell^2}\big)$ (RBF kernel).
+        </p>
+
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">Scalar-First Intuition: How a 1-Point Gaussian Process Predicts $\mu(x)$ &amp; $\sigma^2(x)$</div>
+          <p>
+            Suppose you have observed just <strong>one</strong> noiseless trial $(x_1, y_1)$ with prior mean $0$ and prior variance $k(x,x) = 1$.
+            At any new query point $x$, let $s = k(x, x_1) \in (0, 1]$ be how similar $x$ is to $x_1$. Then:
+          </p>
+          $$\begin{aligned}
+          \mu(x) &= s \cdot y_1 && \text{(Interpolates } y_1 \text{ when } x \approx x_1,\text{ decays to } 0 \text{ far away)} \\[6pt]
+          \sigma^2(x) &= 1 - s^2 && \text{(Shrinks to } 0 \text{ at } x = x_1,\text{ stays } 1 \text{ in unexplored regions!)}
+          \end{aligned}$$
+          <p>
+            Every time you evaluate a point $x_1$, the uncertainty band $\sigma(x)$ <em>pinches to zero</em> right at $x_1$ and
+            stays wide everywhere far from $x_1$. Now generalize that exact formula to $t$ observed trials $\mathcal{D}_t = \{(\mathbf{x}_i, y_i)\}_{i=1}^t$:
+          </p>
+        </div>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Gaussian Process Posterior Mean &amp; Variance</span>
+            <span class="eq-num-badge">Eq. (1)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mu_t(\mathbf{x}) &= \mathbf{k}_*(\mathbf{x})^\top \big(\mathbf{K} + \sigma_n^2 I\big)^{-1} \mathbf{y} \\[8pt]
+            \sigma_t^2(\mathbf{x}) &= k(\mathbf{x}, \mathbf{x}) - \mathbf{k}_*(\mathbf{x})^\top \big(\mathbf{K} + \sigma_n^2 I\big)^{-1} \mathbf{k}_*(\mathbf{x})
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Predict the validation score $\mu_t(\mathbf{x})$ as a kernel-weighted combination of all $t$ past trial outcomes, and measure remaining uncertainty $\sigma_t^2(\mathbf{x})$ by subtracting how much information nearby observations already provide.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathbf{K}$</td><td>Gram matrix of pairwise similarities $K_{ij} = k(\mathbf{x}_i, \mathbf{x}_j)$</td><td class="shape-col">Matrix [t, t]</td></tr>
+                <tr><td class="sym-col">$\mathbf{k}_*(\mathbf{x})$</td><td>Similarities between query $\mathbf{x}$ and all $t$ observed points</td><td class="shape-col">Vector [t]</td></tr>
+                <tr><td class="sym-col">$\mathbf{y}$</td><td>Observed validation scores from the $t$ completed trials</td><td class="shape-col">Vector [t]</td></tr>
+                <tr><td class="sym-col">$\sigma_n^2$</td><td>Observation noise variance (jitter for numerical stability)</td><td class="shape-col">Small scalar (e.g., $10^{-4}$)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          Given $(\mu_t(\mathbf{x}), \sigma_t(\mathbf{x}))$, an <strong>Acquisition Function</strong> picks the next hyperparameter
+          $\mathbf{x}_{t+1} = \arg\max_{\mathbf{x}} a(\mathbf{x})$ by trading off <em>exploitation</em> (high $\mu_t$) against
+          <em>exploration</em> (high $\sigma_t$):
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Acquisition Functions: UCB &amp; Expected Improvement (EI)</span>
+            <span class="eq-num-badge">Eq. (2)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            a_{\text{UCB}}(\mathbf{x}) &= \mu_t(\mathbf{x}) + \kappa\,\sigma_t(\mathbf{x}) && \text{(Upper Confidence Bound)} \\[8pt]
+            a_{\text{EI}}(\mathbf{x}) &= \big(\mu_t(\mathbf{x}) - f^+\big)\Phi(Z) + \sigma_t(\mathbf{x})\phi(Z), \quad Z = \frac{\mu_t(\mathbf{x}) - f^+}{\sigma_t(\mathbf{x})} && \text{(Expected Improvement)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> <strong>UCB</strong> optimistically adds $\kappa$ standard deviations onto the mean prediction; <strong>EI</strong> computes the exact expected gain $\mathbb{E}[\max(0, f(\mathbf{x}) - f^+)]$ above the current best observed score $f^+$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Meaning</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\kappa > 0$</td><td>Exploration weight</td><td>Small $\kappa$: exploit peak; large $\kappa$: explore uncertain gaps</td></tr>
+                <tr><td class="sym-col">$f^+$</td><td>Best validation score seen so far</td><td>$\max_{i \le t} y_i$</td></tr>
+                <tr><td class="sym-col">$\Phi(Z),\, \phi(Z)$</td><td>Standard normal CDF &amp; PDF</td><td>Closed-form Gaussian integral for $\mathbb{E}[\max(0, f - f^+)]$</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          <strong>Multi-Fidelity Speedup — Successive Halving &amp; Hyperband (Li et al., JMLR 2018):</strong>
+          Instead of training every bad configuration for 100 epochs, <strong>Successive Halving</strong> launches $n$ random
+          configurations for a tiny budget $r$ (e.g., 1 epoch), keeps only the top $1/\eta$ fraction (typically $\eta = 3$),
+          multiplies their epoch budget by $\eta$, and repeats until 1 winner remains. Because we don't know upfront whether
+          to start with many cheap configs or fewer longer-trained configs, <strong>Hyperband</strong> runs multiple Successive
+          Halving brackets across different $(n, r)$ trade-offs automatically.
+        </p>
+
+        <!-- 3.2 DARTS -->
+        <h3>3.2 Differentiable Architecture Search (DARTS — Liu et al., ICLR 2019)</h3>
+        <p>
+          A neural cell is a Directed Acyclic Graph (DAG) of ordered feature nodes $x^{(0)}, \dots, x^{(M)}$. Each edge
+          $(i, j)$ must pick one discrete operation $o \in \mathcal{O}$ (e.g., `Conv3x3`, `DilConv5x5`, `SkipConnect`, `Zero`).
+          <strong>DARTS</strong> makes this discrete choice differentiable by placing a Softmax distribution over all
+          operations controlled by continuous architecture logits $\alpha^{(i,j)} \in \mathbb{R}^{|\mathcal{O}|}$:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>DARTS Continuous Relaxation (Mixed Operation)</span>
+            <span class="eq-num-badge">Eq. (3)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\bar{o}^{(i,j)}(\mathbf{x}) = \sum_{o \in \mathcal{O}} \underbrace{\frac{\exp\!\big(\alpha_o^{(i,j)}\big)}{\sum_{o' \in \mathcal{O}} \exp\!\big(\alpha_{o'}^{(i,j)}\big)}}_{p_o^{(i,j)}} \, o(\mathbf{x})$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Run every candidate operation on input $\mathbf{x}$ in parallel and compute a Softmax-weighted blend of their outputs; once training finishes, keep only the single highest-weight operation $o^* = \arg\max_o \alpha_o^{(i,j)}$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathcal{O}$</td><td>Candidate operation set on edge $(i,j)$</td><td>Size $|\mathcal{O}|$ (e.g., 8 ops)</td></tr>
+                <tr><td class="sym-col">$\alpha_o^{(i,j)}$</td><td>Learnable architecture logit for op $o$</td><td class="shape-col">Vector $[|\mathcal{O}|]$ per edge</td></tr>
+                <tr><td class="sym-col">$p_o^{(i,j)}$</td><td>Softmax probability weight on op $o$</td><td class="shape-col">Vector $[|\mathcal{O}|]$, sums to 1</td></tr>
+                <tr><td class="sym-col">$\bar{o}^{(i,j)}(\mathbf{x})$</td><td>Mixed feature map output on edge $(i,j)$</td><td class="shape-col">Same shape as $\mathbf{x}$: $[B, C, H, W]$</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          <strong>Direct Link to MAML (Chapter 2):</strong> Notice that DARTS is mathematically an exact <strong>bi-level
+          optimization problem</strong> identical in structure to MAML! The network weights $w$ play the role of inner-loop
+          task parameters (minimizing $\mathcal{L}_{\text{train}}$), while the architecture logits $\alpha$ play the role of
+          outer-loop meta-parameters (minimizing $\mathcal{L}_{\text{val}}$):
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>DARTS Bi-Level Optimization &amp; 1-Step Unrolled Approximation</span>
+            <span class="eq-num-badge">Eq. (4)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \min_{\alpha} &\; \mathcal{L}_{\text{val}}\big(w^*(\alpha),\; \alpha\big) \qquad \text{subject to}\quad w^*(\alpha) = \arg\min_{w}\, \mathcal{L}_{\text{train}}(w, \alpha) \\[8pt]
+            \nabla_\alpha \mathcal{L}_{\text{val}}(w^*(\alpha), \alpha) &\approx \nabla_\alpha \mathcal{L}_{\text{val}}\!\big(w - \xi \nabla_w \mathcal{L}_{\text{train}}(w, \alpha),\; \alpha\big)
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Don't wait for $w$ to train to full convergence for every $\alpha$ step—approximate $w^*(\alpha)$ using a single inner gradient step $w' = w - \xi \nabla_w \mathcal{L}_{\text{train}}(w, \alpha)$, then backpropagate the validation loss to update $\alpha$!
+          </div>
+        </div>
+
+        <!-- PROOF 3.1: DARTS Second-Order Finite Difference -->
+        <details class="proof">
+          <summary>Theorem 3.1 &amp; Proof: DARTS Second-Order Gradient &amp; Finite-Difference Hessian Approximation</summary>
+          <div class="proof-body">
+            <p>Applying the multivariable chain rule to $\mathcal{L}_{\text{val}}(w', \alpha)$ with $w' = w - \xi \nabla_w \mathcal{L}_{\text{train}}(w, \alpha)$:</p>
+            $$\begin{aligned}
+            \nabla_\alpha \mathcal{L}_{\text{val}}(w', \alpha)
+            &= \nabla_\alpha \mathcal{L}_{\text{val}}(w', \alpha)\Big|_{w'\text{ fixed}}
+             + \left(\frac{\partial w'}{\partial \alpha}\right)^{\!\top} \nabla_{w'} \mathcal{L}_{\text{val}}(w', \alpha)
+             && \text{(Total Derivative / Chain Rule)} \\[8pt]
+            &= \nabla_\alpha \mathcal{L}_{\text{val}}(w', \alpha)
+             - \xi\, \nabla_{\alpha, w}^2 \mathcal{L}_{\text{train}}(w, \alpha)\, \nabla_{w'} \mathcal{L}_{\text{val}}(w', \alpha).
+             && \text{(Substitute } \tfrac{\partial w'}{\partial \alpha} = -\xi \nabla_{\alpha,w}^2 \mathcal{L}_{\text{train}}\text{)}
+            \end{aligned}$$
+            <p>
+              Setting $\xi = 0$ gives <strong>First-Order DARTS</strong> (analogous to FOMAML). For <strong>Second-Order DARTS</strong>,
+              instead of computing the mixed Hessian-vector product $\nabla_{\alpha,w}^2 \mathcal{L}_{\text{train}} \cdot v$ directly
+              (where $v = \nabla_{w'}\mathcal{L}_{\text{val}}$), Liu et al. use a central finite difference with small $\epsilon = 0.01 / \|v\|_2$:
+            </p>
+            $$\nabla_{\alpha, w}^2 \mathcal{L}_{\text{train}}(w, \alpha)\, v \;\approx\; \frac{\nabla_\alpha \mathcal{L}_{\text{train}}(w^+, \alpha) - \nabla_\alpha \mathcal{L}_{\text{train}}(w^-, \alpha)}{2\epsilon}, \qquad w^{\pm} = w \pm \epsilon v,$$
+            <p>reducing cost from $O(|\alpha| \cdot |w|)$ to just two forward-backward passes ($O(|w|)$).</p>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If... (DARTS Skip-Connection Collapse Diagnostic)</div>
+          <ul>
+            <li>
+              <strong>What breaks if you run DARTS for too many epochs without regularization?</strong>
+              <strong>Skip-Connection Collapse!</strong> Early in supernet training, `Conv3x3` weights are random and noisy, whereas parameter-free `SkipConnect` ($o(x) = x$) immediately passes clean features and lowers loss fastest. The architecture logits $\alpha_{\text{skip}}$ surge, starving `Conv3x3` of gradient flow until the discretized cell degrades into almost all identity connections with terrible standalone accuracy!
+            </li>
+            <li>
+              <strong>How do modern NAS methods fix collapse?</strong>
+              (1) <em>DARTS+</em> early stopping when $\ge 2$ skip connections appear in a cell; (2) <em>RobustDARTS (Zela et al., ICLR 2020)</em> monitoring the dominant Hessian eigenvalue $\lambda_{\max}(\nabla_\alpha^2 \mathcal{L}_{\text{val}})$ and increasing $L_2$/dropout regularization whenever curvature spikes; (3) <em>PC-DARTS</em> partial channel sampling to reduce memory and stabilize $\alpha$.
+            </li>
+          </ul>
+        </div>
+
+        <!-- 3.3 Modern Frontier -->
+        <h3>3.3 Modern Frontier (2024–2026): ICL as Implicit GD, TTT &amp; LoRA/PEFT</h3>
+
+        <div class="callout frontier">
+          <div class="callout-title">Modern Frontier Bridge · How Foundation Models Replaced Explicit MAML Loops</div>
+          <p>
+            In 2024–2026, few-shot adaptation rarely runs explicit outer-loop MAML on a 70B-parameter model. Instead,
+            three mathematically unified mechanisms achieve instant or ultra-cheap adaptation: <strong>In-Context Learning (ICL)</strong>,
+            <strong>Test-Time Training (TTT)</strong>, and <strong>LoRA / PEFT</strong>.
+          </p>
+        </div>
+
+        <p>
+          <strong>1. In-Context Learning (ICL) as Implicit Gradient Descent (von Oswald et al., ICML 2023; Akyürek et al., ICLR 2023):</strong>
+          When you paste 5 labeled prompt pairs $\{(x_i, y_i)\}_{i=1}^n$ followed by a query $x_q$ into an LLM, its weights
+          never change—yet it adapts immediately! How? Consider a single <strong>Linear Self-Attention</strong> layer
+          $\text{Attn}(q) = W_V X (W_K X)^\top q$ operating on prompt tokens $e_i = [x_i;\; y_i]^\top$ and query token $e_q = [x_q;\; 0]^\top$:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Linear Self-Attention Executes 1 Step of Implicit Gradient Descent</span>
+            <span class="eq-num-badge">Eq. (5)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \Delta \hat{y}_q
+            &= \big(W_V X\big)\big(W_K X\big)^\top q
+             && \text{(Linear Attention Output)} \\[6pt]
+            &= \sum_{i=1}^{n} \big(-\eta\, (W_0 x_i - y_i)\big) \big(x_i^\top x_q\big)
+             && \text{(Choose } W_V e_i = -\eta(W_0 x_i - y_i),\; W_K e_i = x_i\text{)} \\[6pt]
+            &= \underbrace{\Bigg(-\eta \sum_{i=1}^{n} (W_0 x_i - y_i)\, x_i^\top\Bigg)}_{\Delta W \;=\; -\eta \nabla_W \mathcal{L}_{\text{MSE}}(W_0)} x_q
+             && \text{(Factor out } x_q \text{ — Exact GD Step!)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> A single forward pass of linear self-attention over in-context examples computes the exact same prediction change $\Delta W x_q$ as updating a linear model's weights by one step of gradient descent on the prompt examples—<em>purely inside activations</em>!
+          </div>
+        </div>
+
+        <!-- PROOF 3.2: ICL as Implicit GD -->
+        <details class="proof">
+          <summary>Theorem 3.2 &amp; Proof: Exact Equivalence of Linear Self-Attention to 1-Step MSE Gradient Descent</summary>
+          <div class="proof-body">
+            <p>
+              Consider linear regression MSE loss on the $n$ in-context prompt examples $\{(x_i, y_i)\}_{i=1}^n$ starting from
+              initial weights $W_0$:
+              $$\mathcal{L}_{\text{prompt}}(W) = \frac{1}{2}\sum_{i=1}^{n} \|W x_i - y_i\|_2^2.$$
+            </p>
+            <p>Differentiating with respect to $W$ at $W = W_0$ gives:</p>
+            $$\nabla_W \mathcal{L}_{\text{prompt}}(W_0) = \sum_{i=1}^{n} (W_0 x_i - y_i)\, x_i^\top.$$
+            <p>
+              Therefore, 1 step of gradient descent $W_1 = W_0 - \eta \nabla_W \mathcal{L}_{\text{prompt}}(W_0)$ produces the
+              updated prediction on query $x_q$:
+            </p>
+            $$W_1 x_q = W_0 x_q - \eta \sum_{i=1}^{n} (W_0 x_i - y_i)\,(x_i^\top x_q).$$
+            <p>
+              Now look at the dual form: instead of forming the matrix $\Delta W \in \mathbb{R}^{d_y \times d_x}$ and multiplying
+              by $x_q$, linear attention computes the scalar inner products $(x_i^\top x_q)$ first (key-query dot products!) and
+              takes a weighted sum of the residual errors $-\eta(W_0 x_i - y_i)$ (value vectors!). Stacking $L$ Transformer layers
+              therefore emulates $L$ steps of gradient descent (or preconditioned GD) in the forward pass!
+            </p>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <p>
+          <strong>2. Test-Time Training (TTT — Sun et al., ICML 2020; TTT Layers, 2024):</strong>
+          When a model encounters a shifted test input $x_{\text{test}}$ without labels, TTT updates a fast hidden weight
+          $\theta_{\text{fast}}$ via a self-supervised loss $\mathcal{L}_{\text{ssl}}$ (e.g., masked reconstruction) right at
+          inference time:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Test-Time Training (Self-Supervised Inner Loop at Inference)</span>
+            <span class="eq-num-badge">Eq. (6)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\theta^*(x_{\text{test}}) = \theta - \alpha\,\nabla_\theta \mathcal{L}_{\text{ssl}}(x_{\text{test}};\; \theta), \qquad \hat{y}_{\text{test}} = f_{\theta^*(x_{\text{test}})}(x_{\text{test}})$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Before predicting on an unfamiliar test example, take 1 gradient step on a label-free self-supervised task (like reconstructing masked tokens) so the model adapts to the test distribution on the fly.
+          </div>
+        </div>
+
+        <p>
+          <strong>3. Low-Rank Adaptation (LoRA / PEFT — Hu et al., ICLR 2022):</strong>
+          Empirical intrinsic-dimensionality studies show that fine-tuning updates $\Delta W = W_{\text{ft}} - W_0$ for
+          pretrained foundation models live in a remarkably <em>low-rank subspace</em>. LoRA freezes the massive pretrained
+          matrix $W_0 \in \mathbb{R}^{d \times k}$ and parameterizes only a rank-$r$ update ($r \ll \min(d, k)$):
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>LoRA Low-Rank Update &amp; Parameter Reduction</span>
+            <span class="eq-num-badge">Eq. (7)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathbf{h} &= W_0 \mathbf{x} + \frac{\alpha_{\text{lora}}}{r}\, B A \mathbf{x}, \qquad B \in \mathbb{R}^{d \times r},\; A \in \mathbb{R}^{r \times k} \\[8pt]
+            \text{Trainable Fraction} &= \frac{r(d + k)}{d \cdot k} \;\ll\; 1
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Keep the giant pretrained weight matrix $W_0$ frozen and add a tiny parallel bottleneck $B(A\mathbf{x})$ of rank $r$ (e.g., $r = 16$). Because $B$ is initialized to all zeros, the model starts identically to $W_0$ at step 0, and at deployment $W_0 + \frac{\alpha}{r}BA$ merges into one matrix with <em>zero</em> extra inference latency!
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$W_0$</td><td>Frozen pretrained linear weight</td><td class="shape-col">[d, k] (requires_grad=False)</td></tr>
+                <tr><td class="sym-col">$A$</td><td>Down-projection (Gaussian init $\mathcal{N}(0, \sigma^2)$)</td><td class="shape-col">[r, k] (trainable)</td></tr>
+                <tr><td class="sym-col">$B$</td><td>Up-projection (exact Zero init $0$)</td><td class="shape-col">[d, r] (trainable, ensures $\Delta W_0 = 0$)</td></tr>
+                <tr><td class="sym-col">$\alpha_{\text{lora}} / r$</td><td>Constant scaling factor</td><td class="shape-col">Stabilizes learning rate across ranks $r$</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 4: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-4">
+        <span class="layer-badge amber">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
+        <h2>Hand-Computed 2-Op DARTS Edge Gradient &amp; LoRA Compression</h2>
+
+        <p>
+          Let us trace a complete forward and backward architecture update on a single DARTS edge with 2 candidate operations
+          (<code>Conv3x3</code> vs. <code>SkipConnect</code>) so every single Softmax weight and $\nabla_\alpha$ number is
+          100% hand-verifiable.
+        </p>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">1</span> Compute Softmax Architecture Weights $p_o$ (Eq. 3)</div>
+          <p>Suppose current architecture logits are $\alpha = [\alpha_{\text{conv}},\; \alpha_{\text{skip}}]^\top = [0.6,\; 0.2]^\top$:</p>
+          $$\begin{aligned}
+          e^{0.6} &\approx 1.822119, \qquad e^{0.2} \approx 1.221403, \qquad Z = 1.822119 + 1.221403 = 3.043522 \\[6pt]
+          p_{\text{conv}} &= \frac{1.822119}{3.043522} = \mathbf{0.598688}, \qquad p_{\text{skip}} = \frac{1.221403}{3.043522} = \mathbf{0.401312}.
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">2</span> Forward Pass &amp; Validation Loss</div>
+          <p>
+            For a scalar feature activation $x = 1.0$, suppose the two parallel operations output
+            $o_{\text{conv}}(x) = 2.5$ and $o_{\text{skip}}(x) = 1.0$, while the validation target is $y = 2.2$:
+          </p>
+          $$\begin{aligned}
+          \bar{o}(x) &= p_{\text{conv}}\,o_{\text{conv}}(x) + p_{\text{skip}}\,o_{\text{skip}}(x) = 0.598688(2.5) + 0.401312(1.0) = \mathbf{1.898031}, \\[6pt]
+          \mathcal{L}_{\text{val}} &= \frac{1}{2}\big(\bar{o}(x) - y\big)^2 = \frac{1}{2}(1.898031 - 2.2)^2 = \frac{1}{2}(-0.301969)^2 = \mathbf{0.045592}.
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">3</span> Zero-Leap Architecture Gradient $\nabla_\alpha \mathcal{L}_{\text{val}}$ &amp; Update</div>
+          <p>
+            Using the Softmax Jacobian $\frac{\partial p_j}{\partial \alpha_k} = p_j(\mathbb{I}[j=k] - p_k)$, we derive
+            $\frac{\partial \bar{o}}{\partial \alpha_k} = \sum_j o_j p_j(\mathbb{I}[j=k] - p_k) = p_k(o_k - \bar{o})$.
+            Multiplying by $\frac{\partial \mathcal{L}_{\text{val}}}{\partial \bar{o}} = (\bar{o} - y) = -0.301969$:
+          </p>
+          $$\begin{aligned}
+          \frac{\partial \mathcal{L}_{\text{val}}}{\partial \alpha_{\text{conv}}}
+          &= (-0.301969)(0.598688)(2.5 - 1.898031) = \mathbf{-0.108827} && \text{(Negative grad }\Rightarrow\text{ increase }\alpha_{\text{conv}}\text{!)} \\[6pt]
+          \frac{\partial \mathcal{L}_{\text{val}}}{\partial \alpha_{\text{skip}}}
+          &= (-0.301969)(0.401312)(1.0 - 1.898031) = \mathbf{+0.108827} && \text{(Positive grad }\Rightarrow\text{ decrease }\alpha_{\text{skip}}\text{!)}
+          \end{aligned}$$
+          <p>
+            Taking a gradient descent step with $\eta_\alpha = 1.0$:
+            $$\alpha_{\text{new}} = [0.6 - (-0.1088),\; 0.2 - 0.1088]^\top = \mathbf{[0.7088,\; 0.0912]^\top}.$$
+            Notice the exact zero-sum symmetry ($\nabla_{\alpha_1} + \nabla_{\alpha_2} = 0$) guaranteed by Softmax shift invariance!
+          </p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">4</span> Quick Verification: LoRA Parameter Savings on a 7B/8B LLM Layer (Eq. 7)</div>
+          <p>
+            Consider one attention projection matrix $W_Q \in \mathbb{R}^{4096 \times 4096}$ in a Llama-class Transformer ($d = k = 4096$) adapted with rank $r = 16$:
+          </p>
+          <ul>
+            <li><strong>Full Fine-Tuning:</strong> $d \times k = 4096 \times 4096 = \mathbf{16{,}777{,}216}$ trainable parameters per matrix.</li>
+            <li><strong>LoRA ($r = 16$):</strong> $r(d + k) = 16(4096 + 4096) = \mathbf{131{,}072}$ trainable parameters — just <strong>$0.78\%$</strong> of full fine-tuning (a <strong>$99.22\%$</strong> reduction in trainable weights and optimizer states!).</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 5: INTERACTIVE BAYESIAN OPTIMIZATION & DARTS PLAYGROUND
+           ================================================================ -->
+      <section class="chapter-section" id="layer-5">
+        <span class="layer-badge emerald">Layer 5 · Interactive Simulator</span>
+        <h2>Interactive 1D Bayesian Optimization &amp; DARTS Mixed-Edge Playground</h2>
+
+        <p>
+          <strong>Part A (Bayesian Optimization Canvas):</strong> Click anywhere along the hyperparameter axis $x \in [0, 1]$
+          (or press <strong>Step Next Acquisition</strong>) to evaluate the hidden validation curve $f(x)$. Watch the exact
+          Gaussian Process posterior mean $\mu(x)$ and $\pm 2\sigma(x)$ uncertainty band shrink around sampled points while the
+          <strong>UCB</strong> or <strong>EI</strong> acquisition function below automatically targets the next optimal trial!
+        </p>
+
+        <div class="sim-card" id="bo-sim">
+          <div class="sim-toolbar">
+            <div class="sim-control-group">
+              <span class="sim-label">Acquisition:</span>
+              <button type="button" class="sim-btn active" data-acq="ucb">UCB (μ + κσ)</button>
+              <button type="button" class="sim-btn" data-acq="ei">Expected Improvement (EI)</button>
+            </div>
+
+            <div class="sim-control-group">
+              <span class="sim-label">Actions:</span>
+              <button type="button" class="sim-btn" id="bo-step-btn">▶ Step Next Acquisition</button>
+              <button type="button" class="sim-btn" id="bo-reveal-btn">Toggle True f(x)</button>
+              <button type="button" class="sim-btn" id="bo-reset-btn">Reset Trials</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-canvas-wrap">
+              <canvas id="bo-canvas" width="560" height="400" aria-label="Interactive 1D Bayesian Optimization Gaussian Process Canvas"></canvas>
+              <div class="sim-hint">
+                <span><strong>Click anywhere</strong> on the plot to sample a hyperparameter $x$</span>
+                <span>Top: GP $\mu(x) \pm 2\sigma(x)$ · Bottom: Acquisition $a(x)$</span>
+              </div>
+            </div>
+
+            <div class="sim-panel">
+              <div class="sim-panel-section">
+                <h4>GP &amp; Acquisition Controls</h4>
+                <div class="slider-row">
+                  <span>Explore κ</span>
+                  <input type="range" id="bo-kappa" min="0.2" max="4.0" step="0.2" value="1.8" />
+                  <span class="prob-metrics" id="bo-kappa-val">κ = 1.8</span>
+                </div>
+                <div class="slider-row">
+                  <span>Lengthscale ℓ</span>
+                  <input type="range" id="bo-ls" min="0.06" max="0.30" step="0.02" value="0.14" />
+                  <span class="prob-metrics" id="bo-ls-val">ℓ = 0.14</span>
+                </div>
+              </div>
+
+              <div class="sim-panel-section">
+                <h4>Live BO Diagnostics</h4>
+                <div class="sim-readout-grid">
+                  <div class="sim-mini-stat">
+                    <span class="k">Trials Evaluated</span>
+                    <span class="v" id="bo-trials">2</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">Best Score f⁺</span>
+                    <span class="v" id="bo-best" style="color:#059669">0.000</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">Next x* = argmax a</span>
+                    <span class="v" id="bo-next-x" style="color:#e11d48">0.000</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">True Global Max</span>
+                    <span class="v" id="bo-true-max">Hidden</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Part B: Live DARTS Mixed-Edge Alpha Sliders -->
+              <div class="sim-panel-section" style="border-top:1px solid var(--border-light);padding-top:0.85rem;">
+                <h4>Part B · DARTS Mixed-Edge Softmax ($\alpha_o \to p_o$)</h4>
+                <div class="slider-row">
+                  <span>α_conv</span>
+                  <input type="range" id="darts-a0" min="-2.0" max="3.0" step="0.1" value="0.6" />
+                  <span class="prob-metrics" id="darts-p0">59.9%</span>
+                </div>
+                <div class="prob-bar-track" style="margin-bottom:0.5rem;"><div class="prob-bar-fill" id="darts-b0" style="width:50%;background:linear-gradient(90deg,#4f46e5,#9333ea)"></div></div>
+
+                <div class="slider-row">
+                  <span>α_skip</span>
+                  <input type="range" id="darts-a1" min="-2.0" max="3.0" step="0.1" value="0.2" />
+                  <span class="prob-metrics" id="darts-p1">40.1%</span>
+                </div>
+                <div class="prob-bar-track" style="margin-bottom:0.5rem;"><div class="prob-bar-fill" id="darts-b1" style="width:35%;background:linear-gradient(90deg,#0284c7,#0d9488)"></div></div>
+
+                <div class="slider-row">
+                  <span>α_zero</span>
+                  <input type="range" id="darts-a2" min="-2.0" max="3.0" step="0.1" value="-1.2" />
+                  <span class="prob-metrics" id="darts-p2">9.0%</span>
+                </div>
+                <div class="prob-bar-track" style="margin-bottom:0.55rem;"><div class="prob-bar-fill" id="darts-b2" style="width:15%;background:linear-gradient(90deg,#f97316,#e11d48)"></div></div>
+
+                <div style="font-family:var(--font-mono);font-size:0.78rem;color:var(--ink-secondary);">
+                  Mixed output $\bar{o}$ = <strong id="darts-out">1.73</strong> &nbsp;|&nbsp; Argmax: <strong id="darts-win" style="color:#4f46e5">Conv3×3</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 6: MINIMAL PYTORCH CODE + GRADUATE VIVA CHECKPOINTS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-6">
+        <span class="layer-badge coral">Layer 6 · Minimal PyTorch &amp; Graduate Viva</span>
+        <h2>From-Scratch PyTorch: DARTS <code>MixedOp</code> &amp; <code>LoRALinear</code></h2>
+
+        <p>
+          Below is a clean, self-contained PyTorch implementation of both a differentiable <strong>DARTS MixedOp</strong>
+          layer (Eq. 3) and a production-style <strong>LoRALinear</strong> layer with zero-latency weight merging (Eq. 7),
+          annotated with exact equation numbers and tensor shapes.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">darts_and_lora.py — Pure PyTorch (DARTS MixedOp + LoRALinear)</span>
+            <button type="button" class="copy-code-btn">Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class MixedOp(nn.Module):
+    """Eq. (3) — DARTS continuous relaxation over a set of candidate ops."""
+    def __init__(self, channels: int):
+        super().__init__()
+        self.ops = nn.ModuleList([
+            nn.Sequential(
+                nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=False),
+                nn.BatchNorm2d(channels),
+                nn.ReLU(inplace=True),
+            ),                                 # Op 0: Conv3x3
+            nn.Identity(),                     # Op 1: SkipConnect
+            nn.MaxPool2d(3, stride=1, padding=1),  # Op 2: MaxPool3x3
+        ])
+        # Architecture logits alpha^(i,j), shape: [|O|] = [3]
+        self.alpha = nn.Parameter(torch.zeros(len(self.ops)))
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        # x shape: [B, C, H, W]
+        # Eq. (3) — Softmax weights p_o = softmax(alpha), shape: [|O|]
+        weights = F.softmax(self.alpha, dim=0)
+        # Eq. (3) — Weighted sum o_bar(x) = sum_o p_o * o(x), shape: [B, C, H, W]
+        return sum(w * op(x) for w, op in zip(weights, self.ops))
+
+    @torch.no_grad()
+    def discretize(self) -&gt; int:
+        """Prunes continuous cell to argmax_o alpha_o after bi-level search."""
+        return int(self.alpha.argmax().item())
+
+
+class LoRALinear(nn.Module):
+    """Eq. (7) — Low-Rank Adaptation wrapper around a frozen nn.Linear layer."""
+    def __init__(self, base_layer: nn.Linear, rank: int = 16, lora_alpha: float = 32.0):
+        super().__init__()
+        self.base = base_layer
+        d_out, d_in = base_layer.weight.shape   # W_0 shape: [d, k]
+        self.rank = rank
+        self.scaling = lora_alpha / rank        # Eq. (7) — alpha_lora / r
+
+        # Freeze pretrained weight W_0 (requires_grad=False)
+        for p in self.base.parameters():
+            p.requires_grad = False
+
+        # Eq. (7) — Trainable low-rank factors A [r, k] and B [d, r]
+        self.A = nn.Parameter(torch.empty(rank, d_in))
+        self.B = nn.Parameter(torch.zeros(d_out, rank))  # Zero-init =&gt; Delta W = 0 at step 0
+        nn.init.kaiming_uniform_(self.A, a=math.sqrt(5))
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        # x shape: [B, seq_len, k]
+        base_out = self.base(x)                          # W_0 x, shape: [B, seq_len, d]
+        # Eq. (7) — Low-rank path: (x @ A.T) [B, seq_len, r] @ B.T -&gt; [B, seq_len, d]
+        lora_out = (x @ self.A.T) @ self.B.T
+        return base_out + self.scaling * lora_out        # h = W_0 x + (alpha/r) B A x
+
+    @torch.no_grad()
+    def merge_weights(self) -&gt; nn.Linear:
+        """Fuses Delta W = (alpha/r) B @ A into W_0 for zero inference overhead."""
+        self.base.weight.add_(self.scaling * (self.B @ self.A))  # [d, k] += [d, r] @ [r, k]
+        return self.base
+
+
+if __name__ == "__main__":
+    # 1. Verify DARTS MixedOp
+    edge = MixedOp(channels=16)
+    feat = torch.randn(2, 16, 8, 8)
+    out = edge(feat)
+    print(f"DARTS MixedOp output: {tuple(out.shape)} | Top op idx: {edge.discretize()}")
+
+    # 2. Verify LoRALinear parameter reduction
+    base = nn.Linear(4096, 4096, bias=False)
+    lora = LoRALinear(base, rank=16, lora_alpha=32.0)
+    trainable = sum(p.numel() for p in lora.parameters() if p.requires_grad)
+    total = base.weight.numel()
+    y = lora(torch.randn(2, 4, 4096))
+    print(f"LoRA output: {tuple(y.shape)} | Trainable: {trainable:,} / {total:,} ({trainable/total:.2%})")</code></pre>
+        </div>
+
+        <h3>Graduate Viva Checkpoints</h3>
+        <p>
+          Synthesize everything across HPO, DARTS, and modern foundation-model adaptation before expanding each model answer.
+        </p>
+
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q1</span>Why does Random Search provably outperform Grid Search in high-dimensional hyperparameter spaces with low effective dimensionality?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Suppose $f(\lambda_1, \dots, \lambda_D) \approx g(\lambda_1)$ depends primarily on one active coordinate $\lambda_1$.
+                A $D$-dimensional grid with $B$ total evaluations only allocates $B^{1/D}$ distinct values along $\lambda_1$
+                (e.g., $B=81, D=4 \implies 3$ values!). Random Search projects all $B$ independent samples onto $\lambda_1$ with
+                probability 1, testing $B = 81$ distinct values along every important 1D subspace simultaneously.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q2</span>What is the computational scaling bottleneck of exact Gaussian Process Bayesian Optimization as the number of trials $t$ grows, and when should you switch to TPE or Hyperband?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Exact GP inference in Eq. (1) requires inverting the $t \times t$ Gram matrix $(\mathbf{K} + \sigma_n^2 I)^{-1}$,
+                which costs $O(t^3)$ compute and $O(t^2)$ memory—great for $t \le 500$ expensive evaluations, but slow for thousands
+                of trials or mixed discrete/conditional spaces. In those regimes, <strong>TPE (Tree-structured Parzen Estimator, Optuna)</strong>
+                scales linearly $O(t)$ and handles tree-structured spaces naturally, while <strong>Hyperband / BOHB</strong> exploits
+                early stopping to prune bad trials in a fraction of full training time.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q3</span>Explain precisely why DARTS suffers from skip-connection collapse and what $\lambda_{\max}(\nabla_\alpha^2 \mathcal{L}_{\text{val}})$ diagnoses.</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Because `SkipConnect` has no learnable weights and propagates clean residual gradients from epoch 1, it reduces
+                training loss faster than randomly initialized convolutions, causing $\alpha_{\text{skip}}$ to dominate early.
+                Zela et al. (ICLR 2020) showed that as DARTS overfits $\alpha$ to the validation set, the maximum eigenvalue
+                $\lambda_{\max}(\nabla_\alpha^2 \mathcal{L}_{\text{val}})$ grows sharply—indicating a sharp, brittle minimum where
+                discretizing via $\arg\max_o \alpha_o$ causes a massive drop in generalization accuracy.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q4</span>In the ICL-as-Implicit-GD equivalence (Eq. 5), how does Softmax attention differ from Linear attention, and what does stacking $L$ Transformer layers correspond to?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Linear attention executes exact 1-step gradient descent on a quadratic MSE loss. Adding Softmax normalizes the
+                key–query similarities $\exp(q^\top k_i)/\sum_j \exp(q^\top k_j)$, which corresponds mathematically to
+                <strong>kernelized / locally weighted gradient descent</strong> (giving higher step weight to prompt examples
+                closest to the query $x_q$, closely resembling Matching Networks!). Stacking $L$ attention layers emulates $L$
+                sequential inner-loop gradient descent steps—allowing deep Transformers to solve nonlinear in-context tasks.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q5</span>Why MUST LoRA initialize $B = \mathbf{0}$ and $A \sim \mathcal{N}(0, \sigma^2)$ (and NOT both $A = \mathbf{0}$ and $B = \mathbf{0}$)?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Initializing $B = \mathbf{0}$ guarantees $\Delta W = BA = \mathbf{0}$ at step 0, so fine-tuning begins from the
+                exact pretrained model $W_0$ without injecting random noise. However, if you initialized <em>both</em> $A = \mathbf{0}$
+                and $B = \mathbf{0}$, then $\frac{\partial \mathcal{L}}{\partial A} = B^\top (\frac{\partial \mathcal{L}}{\partial h} x^\top) = \mathbf{0}$
+                and $\frac{\partial \mathcal{L}}{\partial B} = (\frac{\partial \mathcal{L}}{\partial h} x^\top) A^\top = \mathbf{0}$—a
+                dead saddle point where neither matrix would ever receive a nonzero gradient!
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q6</span>Compare MAML (Ch 02), ICL, TTT, and LoRA along two axes: (a) whether model weights change at test time, and (b) memory cost per new task.</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                <strong>MAML:</strong> updates all $P$ weights at test time (cost $O(P)$ per task, requires labeled support set).
+                <strong>ICL:</strong> updates <em>zero</em> weights—adapts strictly inside the KV-cache activations (cost $O(n \cdot d)$ context memory, instant switching).
+                <strong>TTT:</strong> updates a small subset of fast weights at test time using unlabeled self-supervised loss (handles severe distribution shift).
+                <strong>LoRA:</strong> updates only $r(d+k) \ll dk$ adapter weights ($<1\%$ of $P$), enabling hundreds of task adapters to share one frozen base model in GPU memory and merge with zero latency.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit I · Chapter 03 — NAS (DARTS), HPO &amp; Modern Frontier ICL · CAI602C</span>
+    <a href="../index.html">← Return to Course Hub</a>
+  </footer>
+
+  <!-- Shared Textbook Runtime -->
+  <script src="../assets/app.js"></script>
+
+  <!-- Layer 5 Interactive 1D Bayesian Optimization + DARTS Mixed-Edge Simulator -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ==================================================================
+         Part A: Exact 1D Gaussian Process Bayesian Optimization Canvas
+         ================================================================== */
+      const canvas = document.getElementById('bo-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      // Hidden multi-modal validation objective on x in [0, 1]
+      function trueObjective(x) {
+        return (
+          0.62 * Math.exp(-Math.pow((x - 0.24) / 0.11, 2)) +
+          0.95 * Math.exp(-Math.pow((x - 0.72) / 0.09, 2)) +
+          0.18 * Math.sin(9.0 * x) * 0.35
+        );
+      }
+
+      // Standard normal PDF & CDF (Abramowitz-Stegun erf approximation)
+      function normPdf(z) {
+        return Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+      }
+      function normCdf(z) {
+        const sign = z < 0 ? -1 : 1;
+        const a = Math.abs(z) / Math.sqrt(2);
+        const t = 1 / (1 + 0.3275911 * a);
+        const erf =
+          1 -
+          (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t) *
+            Math.exp(-a * a);
+        return 0.5 * (1 + sign * erf);
+      }
+
+      // Solve A x = b via Gaussian elimination with partial pivoting
+      function solveLinear(A, b) {
+        const n = b.length;
+        const M = A.map((row, i) => [...row, b[i]]);
+        for (let col = 0; col < n; col++) {
+          let pivot = col;
+          for (let r = col + 1; r < n; r++) {
+            if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+          }
+          [M[col], M[pivot]] = [M[pivot], M[col]];
+          const diag = M[col][col] || 1e-9;
+          for (let r = col + 1; r < n; r++) {
+            const factor = M[r][col] / diag;
+            for (let c = col; c <= n; c++) M[r][c] -= factor * M[col][c];
+          }
+        }
+        const x = new Array(n).fill(0);
+        for (let r = n - 1; r >= 0; r--) {
+          let sum = M[r][n];
+          for (let c = r + 1; c < n; c++) sum -= M[r][c] * x[c];
+          x[r] = sum / (M[r][r] || 1e-9);
+        }
+        return x;
+      }
+
+      const GRID_N = 140;
+      const xs = Array.from({ length: GRID_N }, (_, i) => i / (GRID_N - 1));
+      const trueYs = xs.map(trueObjective);
+      const trueMaxVal = Math.max(...trueYs);
+
+      let boState = {
+        acq: 'ucb', // 'ucb' | 'ei'
+        kappa: 1.8,
+        ls: 0.14,
+        reveal: false,
+        obsX: [0.12, 0.52],
+        obsY: [trueObjective(0.12), trueObjective(0.52)],
+      };
+
+      function rbfKernel(a, b, ls) {
+        const d = (a - b) / ls;
+        return Math.exp(-0.5 * d * d);
+      }
+
+      function computeGP() {
+        const n = boState.obsX.length;
+        const noise = 1e-4;
+        const K = Array.from({ length: n }, (_, i) =>
+          Array.from({ length: n }, (_, j) => rbfKernel(boState.obsX[i], boState.obsX[j], boState.ls) + (i === j ? noise : 0))
+        );
+        const alpha = solveLinear(K, boState.obsY);
+        const bestY = Math.max(...boState.obsY);
+
+        const mu = new Array(GRID_N);
+        const std = new Array(GRID_N);
+        const acq = new Array(GRID_N);
+
+        let bestAcqIdx = 0;
+        for (let idx = 0; idx < GRID_N; idx++) {
+          const x = xs[idx];
+          const kStar = boState.obsX.map((ox) => rbfKernel(x, ox, boState.ls));
+          let m = 0;
+          for (let i = 0; i < n; i++) m += kStar[i] * alpha[i];
+          const v = solveLinear(K, kStar);
+          let kInvK = 0;
+          for (let i = 0; i < n; i++) kInvK += kStar[i] * v[i];
+          const variance = Math.max(1e-6, 1.0 - kInvK);
+          const s = Math.sqrt(variance);
+
+          mu[idx] = m;
+          std[idx] = s;
+
+          if (boState.acq === 'ucb') {
+            acq[idx] = m + boState.kappa * s;
+          } else {
+            const z = (m - bestY - 0.01) / s;
+            acq[idx] = Math.max(0, (m - bestY - 0.01) * normCdf(z) + s * normPdf(z));
+          }
+          if (acq[idx] > acq[bestAcqIdx]) bestAcqIdx = idx;
+        }
+        return { mu, std, acq, bestAcqIdx, bestY };
+      }
+
+      function renderBO() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(300, Math.round(rect.width));
+        const h = Math.max(280, Math.round(rect.height));
+
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 36, padR = 16;
+        const topH = Math.round(h * 0.62);
+        const botTop = topH + 22;
+        const botH = h - botTop - 22;
+        const plotW = w - padL - padR;
+
+        const mapX = (x) => padL + x * plotW;
+        const mapYTop = (y) => 18 + (1 - (y + 0.3) / 1.65) * (topH - 28);
+
+        const { mu, std, acq, bestAcqIdx, bestY } = computeGP();
+
+        // Divider between GP panel and Acquisition panel
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, topH + 8);
+        ctx.lineTo(w - padR, topH + 8);
+        ctx.stroke();
+
+        // GP ±2σ shaded confidence band
+        ctx.beginPath();
+        for (let i = 0; i < GRID_N; i++) {
+          const px = mapX(xs[i]);
+          const py = mapYTop(mu[i] + 2 * std[i]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        for (let i = GRID_N - 1; i >= 0; i--) {
+          ctx.lineTo(mapX(xs[i]), mapYTop(mu[i] - 2 * std[i]));
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(79, 70, 229, 0.14)';
+        ctx.fill();
+
+        // Optional True Objective curve
+        if (boState.reveal) {
+          ctx.save();
+          ctx.strokeStyle = '#64748b';
+          ctx.setLineDash([5, 4]);
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let i = 0; i < GRID_N; i++) {
+            const px = mapX(xs[i]);
+            const py = mapYTop(trueYs[i]);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // GP Posterior Mean curve
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let i = 0; i < GRID_N; i++) {
+          const px = mapX(xs[i]);
+          const py = mapYTop(mu[i]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Observed trials
+        boState.obsX.forEach((ox, idx) => {
+          const px = mapX(ox);
+          const py = mapYTop(boState.obsY[idx]);
+          ctx.beginPath();
+          ctx.arc(px, py, 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        });
+
+        // Bottom Acquisition Panel
+        const acqMin = Math.min(...acq);
+        const acqMax = Math.max(...acq);
+        const acqSpan = Math.max(1e-5, acqMax - acqMin);
+        const mapYBot = (a) => botTop + botH - ((a - acqMin) / acqSpan) * (botH - 12);
+
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), botTop + botH);
+        for (let i = 0; i < GRID_N; i++) {
+          ctx.lineTo(mapX(xs[i]), mapYBot(acq[i]));
+        }
+        ctx.lineTo(mapX(1), botTop + botH);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(13, 148, 136, 0.18)';
+        ctx.fill();
+
+        ctx.strokeStyle = '#0d9488';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i < GRID_N; i++) {
+          const px = mapX(xs[i]);
+          const py = mapYBot(acq[i]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Next suggested x* vertical guide
+        const nextX = xs[bestAcqIdx];
+        const nextPx = mapX(nextX);
+        ctx.save();
+        ctx.strokeStyle = '#e11d48';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(nextPx, 16);
+        ctx.lineTo(nextPx, botTop + botH);
+        ctx.stroke();
+        ctx.restore();
+
+        // Highlight diamond on acquisition peak
+        const peakY = mapYBot(acq[bestAcqIdx]);
+        ctx.save();
+        ctx.translate(nextPx, peakY);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#e11d48';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.fillRect(-5.5, -5.5, 11, 11);
+        ctx.strokeRect(-5.5, -5.5, 11, 11);
+        ctx.restore();
+
+        // Labels
+        ctx.fillStyle = '#475569';
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        ctx.fillText('GP Surrogate: μ(x) ± 2σ(x)', padL + 4, 15);
+        ctx.fillStyle = '#0f766e';
+        ctx.fillText(`Acquisition: ${boState.acq === 'ucb' ? 'UCB(x)' : 'EI(x)'}`, padL + 4, botTop + 6);
+
+        ctx.restore();
+
+        // Update DOM stats
+        document.getElementById('bo-trials').textContent = String(boState.obsX.length);
+        document.getElementById('bo-best').textContent = bestY.toFixed(3);
+        document.getElementById('bo-next-x').textContent = nextX.toFixed(3);
+        document.getElementById('bo-true-max').textContent = boState.reveal ? trueMaxVal.toFixed(3) : 'Hidden';
+      }
+
+      function addTrial(x) {
+        const clamped = Math.max(0.01, Math.min(0.99, x));
+        if (boState.obsX.length >= 25) return;
+        boState.obsX.push(clamped);
+        boState.obsY.push(trueObjective(clamped));
+        renderBO();
+      }
+
+      canvas.addEventListener('pointerdown', (evt) => {
+        const rect = canvas.getBoundingClientRect();
+        const padL = 36, padR = 16;
+        const plotW = rect.width - padL - padR;
+        const relX = (evt.clientX - rect.left - padL) / plotW;
+        if (relX >= 0 && relX <= 1) addTrial(relX);
+      });
+
+      document.querySelectorAll('[data-acq]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          boState.acq = btn.getAttribute('data-acq');
+          document.querySelectorAll('[data-acq]').forEach((b) => b.classList.toggle('active', b === btn));
+          renderBO();
+        });
+      });
+
+      document.getElementById('bo-step-btn').addEventListener('click', () => {
+        const { bestAcqIdx } = computeGP();
+        addTrial(xs[bestAcqIdx]);
+      });
+
+      document.getElementById('bo-reveal-btn').addEventListener('click', (e) => {
+        boState.reveal = !boState.reveal;
+        e.currentTarget.classList.toggle('active', boState.reveal);
+        renderBO();
+      });
+
+      document.getElementById('bo-reset-btn').addEventListener('click', () => {
+        boState.obsX = [0.12, 0.52];
+        boState.obsY = [trueObjective(0.12), trueObjective(0.52)];
+        renderBO();
+      });
+
+      const kappaSlider = document.getElementById('bo-kappa');
+      const lsSlider = document.getElementById('bo-ls');
+      kappaSlider.addEventListener('input', () => {
+        boState.kappa = parseFloat(kappaSlider.value);
+        document.getElementById('bo-kappa-val').textContent = `κ = ${boState.kappa.toFixed(1)}`;
+        renderBO();
+      });
+      lsSlider.addEventListener('input', () => {
+        boState.ls = parseFloat(lsSlider.value);
+        document.getElementById('bo-ls-val').textContent = `ℓ = ${boState.ls.toFixed(2)}`;
+        renderBO();
+      });
+
+      /* ==================================================================
+         Part B: Interactive DARTS Mixed-Edge Softmax Panel
+         ================================================================== */
+      const dartsSliders = [
+        document.getElementById('darts-a0'),
+        document.getElementById('darts-a1'),
+        document.getElementById('darts-a2'),
+      ];
+      const OP_NAMES = ['Conv3×3', 'SkipConnect', 'Zero'];
+      const OP_VALS = [2.5, 1.0, 0.0];
+
+      function renderDARTS() {
+        const alphas = dartsSliders.map((s) => parseFloat(s.value));
+        const maxA = Math.max(...alphas);
+        const exps = alphas.map((a) => Math.exp(a - maxA));
+        const Z = exps.reduce((a, b) => a + b, 0);
+        const probs = exps.map((e) => e / Z);
+
+        let mixed = 0;
+        let winIdx = 0;
+        probs.forEach((p, i) => {
+          mixed += p * OP_VALS[i];
+          if (p > probs[winIdx]) winIdx = i;
+          document.getElementById(`darts-p${i}`).textContent = `${(p * 100).toFixed(1)}%`;
+          document.getElementById(`darts-b${i}`).style.width = `${(p * 100).toFixed(1)}%`;
+        });
+        document.getElementById('darts-out').textContent = mixed.toFixed(3);
+        document.getElementById('darts-win').textContent = OP_NAMES[winIdx];
+      }
+
+      dartsSliders.forEach((s) => s.addEventListener('input', renderDARTS));
+
+      window.addEventListener('resize', renderBO);
+      renderBO();
+      renderDARTS();
+    })();
+  </script>
+</body>
+</html>
