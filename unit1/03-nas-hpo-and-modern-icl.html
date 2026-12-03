@@ -65,11 +65,47 @@
         </div>
         <h1>NAS (DARTS), Hyperparameter Optimization &amp; Modern Frontier: ICL, TTT &amp; LoRA</h1>
         <p class="chapter-abstract">
-          Automating outer-loop design decisions via Bayesian Optimization, Hyperband, and Differentiable Architecture
-          Search (DARTS)—then bridging classical bi-level meta-learning directly to modern foundation-model adaptation:
-          In-Context Learning as implicit gradient descent, Test-Time Training (TTT), and Low-Rank Adaptation (LoRA).
+          Training a great neural network isn't just about weights—it's also about picking the right learning rate,
+          layer blueprint, and fast adaptation strategy. This chapter builds automated search (Bayesian Optimization,
+          Hyperband, DARTS) and modern 2024–2026 foundation-model adaptation (In-Context Learning, TTT, LoRA) from
+          ground zero to full graduate rigor.
         </p>
       </header>
+
+      <!-- Math & Jargon Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in This Chapter (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Key Concepts &amp; Jargon (Plain English)</h4>
+            <ul class="warmup-list">
+              <li><strong>Hyperparameter vs. Parameter:</strong> <em>Parameters</em> ($w$) are learned by SGD during training; <em>hyperparameters</em> ($\boldsymbol{\lambda}$, like learning rate or dropout) are the outer settings you pick <em>before</em> training starts.</li>
+              <li><strong>Surrogate Model &amp; Gaussian Process (GP):</strong> A cheap, smooth statistical guess of an expensive black-box validation curve that outputs both a prediction $\mu(x)$ and an honesty bar for its own uncertainty $\sigma(x)$.</li>
+              <li><strong>Acquisition Function (UCB / EI):</strong> A scoring rule that uses $\mu(x)$ and $\sigma(x)$ to decide which hyperparameter to test next—balancing <em>exploitation</em> (near known peaks) and <em>exploration</em> (in untested gaps).</li>
+              <li><strong>Continuous Relaxation &amp; Softmax Simplex:</strong> Turning an either/or discrete choice (Conv vs. Skip) into a smooth weighted blend whose weights are positive and sum to $1$, so gradient descent can optimize it.</li>
+              <li><strong>Bi-Level NAS &amp; Skip-Connection Collapse:</strong> Nested search where inner SGD trains weights $w$ and outer SGD updates architecture logits $\alpha$; if unregularized, parameter-free skip connections steal all gradient flow.</li>
+              <li><strong>In-Context Learning (ICL) &amp; Implicit GD:</strong> A Transformer adapting to examples pasted in its prompt with zero weight updates—mathematically mimicking gradient descent inside its forward-pass activations.</li>
+              <li><strong>Test-Time Training (TTT):</strong> Running 1–few self-supervised gradient steps on an unlabeled test input right before predicting.</li>
+              <li><strong>LoRA (Low-Rank Adaptation):</strong> Freezing a massive matrix $W_0$ and learning only two thin matrices $B \cdot A$ ($r \ll \min(d, k)$) to cut trainable parameters by $99\%+$.</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Math Symbols Decoded</h4>
+            <ul class="warmup-list">
+              <li><strong>$\boldsymbol{\lambda}$ or $\mathbf{x} \in \mathcal{X}$ :</strong> A candidate hyperparameter setting inside the search space $\mathcal{X}$.</li>
+              <li><strong>$\mu_t(\mathbf{x}),\; \sigma_t^2(\mathbf{x})$ :</strong> GP posterior mean (best guess) and variance (squared uncertainty) after $t$ completed trials.</li>
+              <li><strong>$k(\mathbf{x}, \mathbf{x}'),\; \mathbf{K}$ :</strong> Similarity kernel function and the $t \times t$ table of pairwise similarities among past trials.</li>
+              <li><strong>$\Phi(Z),\; \phi(Z)$ :</strong> Standard normal bell-curve CDF (area to the left of $Z$) and PDF (height at $Z$).</li>
+              <li><strong>$\mathcal{O},\; \alpha_o^{(i,j)},\; p_o^{(i,j)}$ :</strong> Set of candidate ops on edge $(i,j)$, their raw learnable logits, and their Softmax blend weights.</li>
+              <li><strong>$\bar{o}^{(i,j)}(\mathbf{x})$ :</strong> "o-bar" — the mixed (blended) operation output on edge $(i,j)$.</li>
+              <li><strong>$w^*(\alpha)$ :</strong> Optimal network weights trained specifically for architecture $\alpha$.</li>
+              <li><strong>$\nabla_{\alpha,w}^2 \mathcal{L}$ :</strong> Cross-Hessian measuring how changing $\alpha$ shifts the weight gradient $\nabla_w \mathcal{L}$.</li>
+              <li><strong>$\Delta W = B A$ :</strong> Low-rank weight update factored into a tall thin matrix $B \in \mathbb{R}^{d \times r}$ and wide thin matrix $A \in \mathbb{R}^{r \times k}$.</li>
+              <li><strong>$r \ll \min(d, k)$ :</strong> Bottleneck rank $r$ is <em>much smaller than</em> both dimensions of $W_0$.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
 
       <!-- ================================================================
            LAYER 1: FIRST-PRINCIPLES MOTIVATION
@@ -79,10 +115,12 @@
         <h2>Why Manual Tuning &amp; Discrete Search Collapse at Scale</h2>
 
         <p>
+          Imagine dialing in an espresso machine with 8 knobs (grind size, water temperature, pressure, dose, tamp force,
+          brew time, pre-infusion, bean roast), except every single taste test takes <strong>6 hours on an expensive GPU</strong>.
           In Chapters 1 and 2, we learned how to meta-learn <em>weights</em> $\phi$ and <em>initializations</em> $\theta$
-          for a fixed neural network architecture. Yet in practice, a deep learning pipeline's performance depends just as
-          heavily on <strong>outer-loop design choices</strong>: learning rate schedules, weight decay, dropout, layer widths,
-          kernel sizes, and skip-connection topology. Treating these as manual trial-and-error fails catastrophically:
+          for a fixed architecture. Yet in practice, a deep learning system's accuracy depends just as heavily on these outer
+          <span class="glossary-term" data-def="Outer configuration dials you set BEFORE training starts—such as learning rate, weight decay, dropout, layer width, or choice of convolution kernel—as opposed to inner weights learned by SGD.">hyperparameters</span>
+          and architectural choices. Treating them as manual trial-and-error fails in three concrete ways:
         </p>
 
         <div class="callout warning">
@@ -97,23 +135,24 @@
           <li>
             <strong>Curse of Dimensionality in Grid Search:</strong>
             Testing just $5$ grid values across $D = 8$ hyperparameters requires $5^8 = 390{,}625$ full training runs.
-            Worse, Bergstra &amp; Bengio (2012) observed that deep network performance typically has <strong>low effective dimensionality</strong>:
-            only 1–2 hyperparameters (e.g., learning rate) dominate validation accuracy, while others barely matter. Grid search wastes
-            $90\%+$ of its budget re-evaluating the exact same few coordinates of the important axis!
+            Worse, Bergstra &amp; Bengio (2012) proved that deep network accuracy usually has
+            <span class="glossary-term" data-def="Even when you have 10+ hyperparameters, usually only 1–2 of them (like learning rate) strongly change validation accuracy while the other 8 barely move the needle.">low effective dimensionality</span>:
+            only 1–2 knobs dominate performance. Grid search wastes $90\%+$ of its compute re-testing the exact same few values of the critical knob!
           </li>
           <li>
             <strong>The $10^3$-GPU-Day Wall of Discrete NAS:</strong>
-            Early Neural Architecture Search (Zoph &amp; Le, ICLR 2017) treated architecture generation as a discrete
-            Reinforcement Learning / Evolutionary problem: sample a network, train it to convergence on CIFAR-10, observe
-            validation accuracy as reward, and repeat. Discovering a single strong cell required <strong>$1{,}800$–$3{,}150$ GPU-days</strong>!
+            Early <span class="glossary-term" data-def="Neural Architecture Search: automatically discovering which layers (Conv3x3, MaxPool, Skip) and wiring diagrams work best instead of hand-designing ResNets or Transformers.">Neural Architecture Search (NAS)</span>
+            (Zoph &amp; Le, ICLR 2017) treated architecture design as a discrete Reinforcement Learning / Evolutionary loop:
+            pick a network, train it to convergence on CIFAR-10, observe validation accuracy as reward, and repeat. Discovering
+            one strong cell cost <strong>$1{,}800$–$3{,}150$ GPU-days</strong>!
           </li>
           <li>
             <strong>The Foundation-Model Adaptation Bottleneck (2024–2026):</strong>
-            Modern LLMs have $P \sim 10^{10}\text{–}10^{11}$ parameters. Running full MAML bi-level backprop or full fine-tuning
-            on every downstream task is memory-prohibitive. Modern AI solves this with three breakthroughs:
-            <strong>In-Context Learning (ICL)</strong> (adapting in the forward pass with zero weight updates),
-            <strong>Test-Time Training (TTT)</strong> (self-supervised online updates at inference), and
-            <strong>LoRA / PEFT</strong> (restricting weight updates to a tiny low-rank subspace $\Delta W = BA$).
+            Modern LLMs have $P \sim 10^{10}\text{–}10^{11}$ parameters. Running full MAML bi-level backprop or updating every
+            weight on every downstream task is memory-prohibitive. Modern AI solves this with three breakthroughs:
+            <span class="glossary-term" data-def="Adapting a pretrained LLM to a new task simply by pasting a few input-output examples into the text prompt—zero weight updates required!">In-Context Learning (ICL)</span>,
+            <span class="glossary-term" data-def="Taking 1–few self-supervised gradient steps on an unlabeled test example right at inference time so the model adapts to distribution shift on the fly.">Test-Time Training (TTT)</span>, and
+            <span class="glossary-term" data-def="Low-Rank Adaptation: freezing the massive pretrained weight matrix W_0 and training only a tiny low-rank product ΔW = B·A (<1% of original parameters).">LoRA / PEFT</span>.
           </li>
         </ol>
 
@@ -313,11 +352,24 @@
 
         <!-- 3.1 HPO -->
         <h3>3.1 Hyperparameter Optimization: Bayesian Optimization &amp; Hyperband</h3>
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Wait — What Is a "Gaussian Process Surrogate" &amp; Why Does Its Uncertainty Band Pinch?</div>
+          <p>
+            Imagine trying to find the highest peak on a foggy mountain range by only drilling a few test holes. A
+            <span class="glossary-term" data-def="A fast, cheap mathematical approximation of an expensive black-box function (like neural network validation accuracy) that lets us predict scores without running full GPU training.">surrogate model</span>
+            is your sketch map of the mountain. A
+            <span class="glossary-term" data-def="A probabilistic surrogate model that outputs a full bell curve N(μ(x), σ²(x)) at every untested point x—giving both a best guess μ(x) and an uncertainty width σ(x).">Gaussian Process (GP)</span>
+            works like a flexible rubber sheet pinned down at every point you have already tested: right at each pin, your
+            uncertainty collapses to zero ($\sigma = 0$); halfway between two distant pins, the sheet can bow up or down
+            wildly ($\sigma$ is large!).
+          </p>
+        </div>
         <p>
           We want to maximize an expensive, noisy black-box validation score $f(\mathbf{x})$ (e.g., validation accuracy as a
           function of learning rate and weight decay $\mathbf{x} \in \mathcal{X}$). <strong>Bayesian Optimization</strong>
-          places a <strong>Gaussian Process (GP)</strong> prior over $f$ using a similarity kernel
-          $k(\mathbf{x}, \mathbf{x}') = \exp\!\big(-\frac{\|\mathbf{x}-\mathbf{x}'\|_2^2}{2\ell^2}\big)$ (RBF kernel).
+          places a GP prior over $f$ using a smooth similarity ruler called the
+          <span class="glossary-term" data-def="Radial Basis Function kernel k(x, x') = exp(-||x - x'||² / (2ℓ²)): returns 1 when x and x' are identical and smoothly decays toward 0 as they move farther apart than lengthscale ℓ.">RBF kernel</span>
+          $k(\mathbf{x}, \mathbf{x}') = \exp\!\big(-\frac{\|\mathbf{x}-\mathbf{x}'\|_2^2}{2\ell^2}\big)$:
         </p>
 
         <div class="scalar-warmup">
@@ -367,9 +419,10 @@
         </div>
 
         <p>
-          Given $(\mu_t(\mathbf{x}), \sigma_t(\mathbf{x}))$, an <strong>Acquisition Function</strong> picks the next hyperparameter
-          $\mathbf{x}_{t+1} = \arg\max_{\mathbf{x}} a(\mathbf{x})$ by trading off <em>exploitation</em> (high $\mu_t$) against
-          <em>exploration</em> (high $\sigma_t$):
+          Given $(\mu_t(\mathbf{x}), \sigma_t(\mathbf{x}))$, an
+          <span class="glossary-term" data-def="A cheap utility function a(x) that scores every untested hyperparameter x by combining its predicted value μ(x) and its uncertainty σ(x), telling Bayesian Optimization where to sample next.">Acquisition Function</span>
+          picks the next hyperparameter $\mathbf{x}_{t+1} = \arg\max_{\mathbf{x}} a(\mathbf{x})$ by trading off
+          <em>exploitation</em> (high $\mu_t$) against <em>exploration</em> (high $\sigma_t$):
         </p>
 
         <div class="eq-card">
@@ -412,11 +465,21 @@
 
         <!-- 3.2 DARTS -->
         <h3>3.2 Differentiable Architecture Search (DARTS — Liu et al., ICLR 2019)</h3>
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Wait — Why Can't Calculus Pick "Conv3×3 vs. MaxPool", and How Does DARTS Fix It?</div>
+          <p>
+            You cannot take a smooth derivative of a light switch—flipping a layer from `Conv3x3` to `SkipConnect` is a sudden
+            jump, so its slope is zero everywhere. DARTS replaces the hard switch with a smooth dimmer dial called a
+            <span class="glossary-term" data-def="Replacing a hard, non-differentiable discrete choice (0 or 1) with a smooth weighted average whose weights lie on the Softmax simplex (all positive, summing to 1) so gradient descent can tune them.">continuous relaxation</span>:
+            run <em>all</em> candidate operations in parallel and blend their outputs using Softmax weights on the
+            <span class="glossary-term" data-def="The geometric space of valid probability vectors (p₁, ..., p_K) where every weight p_k ≥ 0 and p₁ + ... + p_K = 1—a line segment for 2 ops, a triangle for 3 ops.">Softmax simplex</span>.
+            Once gradient descent finishes pushing the winning operation's dial close to $100\%$, we prune the rest!
+          </p>
+        </div>
         <p>
-          A neural cell is a Directed Acyclic Graph (DAG) of ordered feature nodes $x^{(0)}, \dots, x^{(M)}$. Each edge
-          $(i, j)$ must pick one discrete operation $o \in \mathcal{O}$ (e.g., `Conv3x3`, `DilConv5x5`, `SkipConnect`, `Zero`).
-          <strong>DARTS</strong> makes this discrete choice differentiable by placing a Softmax distribution over all
-          operations controlled by continuous architecture logits $\alpha^{(i,j)} \in \mathbb{R}^{|\mathcal{O}|}$:
+          Formally, a neural cell is a Directed Acyclic Graph (DAG) of ordered feature nodes $x^{(0)}, \dots, x^{(M)}$. Each edge
+          $(i, j)$ blends all candidate operations $o \in \mathcal{O}$ using continuous architecture logits
+          $\alpha^{(i,j)} \in \mathbb{R}^{|\mathcal{O}|}$:
         </p>
 
         <div class="eq-card">
@@ -520,10 +583,23 @@
           </p>
         </div>
 
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Wait — How Can a Frozen Transformer Run Gradient Descent Without Changing Any Weights?</div>
+          <p>
+            The secret is pure <strong>matrix associativity</strong>: $(A B)\, c = A\,(B c)$!
+            A standard gradient descent update builds a weight change matrix $\Delta W = \sum_i \mathbf{e}_i \mathbf{x}_i^\top$
+            and then multiplies it by the query $\mathbf{x}_q$.
+            <span class="glossary-term" data-def="When a Transformer's forward-pass self-attention over prompt examples produces the exact same output shift ΔW·x_q as taking a gradient descent step on those examples—without ever modifying stored weights!">Implicit gradient descent</span>
+            in linear attention simply re-groups the parentheses: it multiplies the prompt keys and query <em>first</em>
+            ($\mathbf{x}_i^\top \mathbf{x}_q$, a dot product!) and weights the error vectors $\mathbf{e}_i$—producing the
+            exact same answer $\Delta W \mathbf{x}_q$ purely inside activations!
+          </p>
+        </div>
+
         <p>
           <strong>1. In-Context Learning (ICL) as Implicit Gradient Descent (von Oswald et al., ICML 2023; Akyürek et al., ICLR 2023):</strong>
           When you paste 5 labeled prompt pairs $\{(x_i, y_i)\}_{i=1}^n$ followed by a query $x_q$ into an LLM, its weights
-          never change—yet it adapts immediately! How? Consider a single <strong>Linear Self-Attention</strong> layer
+          never change—yet it adapts immediately! Consider a single <strong>Linear Self-Attention</strong> layer
           $\text{Attn}(q) = W_V X (W_K X)^\top q$ operating on prompt tokens $e_i = [x_i;\; y_i]^\top$ and query token $e_q = [x_q;\; 0]^\top$:
         </p>
 
@@ -577,8 +653,9 @@
         <p>
           <strong>2. Test-Time Training (TTT — Sun et al., ICML 2020; TTT Layers, 2024):</strong>
           When a model encounters a shifted test input $x_{\text{test}}$ without labels, TTT updates a fast hidden weight
-          $\theta_{\text{fast}}$ via a self-supervised loss $\mathcal{L}_{\text{ssl}}$ (e.g., masked reconstruction) right at
-          inference time:
+          $\theta_{\text{fast}}$ via a
+          <span class="glossary-term" data-def="A label-free training objective constructed from the input itself—such as masking out part of an image or sentence and asking the model to reconstruct the missing piece.">self-supervised loss</span>
+          $\mathcal{L}_{\text{ssl}}$ right at inference time:
         </p>
 
         <div class="eq-card">
@@ -587,7 +664,10 @@
             <span class="eq-num-badge">Eq. (6)</span>
           </div>
           <div class="eq-card-body">
-            $$\theta^*(x_{\text{test}}) = \theta - \alpha\,\nabla_\theta \mathcal{L}_{\text{ssl}}(x_{\text{test}};\; \theta), \qquad \hat{y}_{\text{test}} = f_{\theta^*(x_{\text{test}})}(x_{\text{test}})$$
+            $$\begin{aligned}
+            \theta^*(x_{\text{test}}) &= \theta - \alpha\,\nabla_\theta \mathcal{L}_{\text{ssl}}(x_{\text{test}};\; \theta), \\[6pt]
+            \hat{y}_{\text{test}} &= f_{\theta^*(x_{\text{test}})}(x_{\text{test}})
+            \end{aligned}$$
           </div>
           <div class="plain-english">
             <strong>In Plain English:</strong> Before predicting on an unfamiliar test example, take 1 gradient step on a label-free self-supervised task (like reconstructing masked tokens) so the model adapts to the test distribution on the fly.
@@ -596,9 +676,11 @@
 
         <p>
           <strong>3. Low-Rank Adaptation (LoRA / PEFT — Hu et al., ICLR 2022):</strong>
-          Empirical intrinsic-dimensionality studies show that fine-tuning updates $\Delta W = W_{\text{ft}} - W_0$ for
-          pretrained foundation models live in a remarkably <em>low-rank subspace</em>. LoRA freezes the massive pretrained
-          matrix $W_0 \in \mathbb{R}^{d \times k}$ and parameterizes only a rank-$r$ update ($r \ll \min(d, k)$):
+          Empirical studies show that fine-tuning updates $\Delta W = W_{\text{ft}} - W_0$ for pretrained foundation models
+          live in a remarkably tiny
+          <span class="glossary-term" data-def="A matrix of rank r can be written as the product of two thin matrices B (d × r) and A (r × k), meaning all its columns are combinations of just r basis directions instead of thousands.">low-rank subspace</span>.
+          LoRA freezes the massive pretrained matrix $W_0 \in \mathbb{R}^{d \times k}$ and parameterizes only a rank-$r$
+          update ($r \ll \min(d, k)$):
         </p>
 
         <div class="eq-card">
