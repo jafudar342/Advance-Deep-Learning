@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced Deep Learning (CAI602C) — Living Textbook Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Navigation Bar (No GitHub Repo Button) -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="index.html">
+          <span class="nav-brand-badge">CAI602C</span>
+          <span>Advanced Deep Learning</span>
+        </a>
+        <span class="nav-breadcrumb">M.Tech AI · Living Interactive Textbook</span>
+      </div>
+
+      <div class="study-timer" data-study-timer role="timer" aria-live="off">
+        <span class="timer-dot" aria-hidden="true"></span>
+        <span class="timer-label">Study</span>
+        <span class="timer-display" data-timer-display>00:00</span>
+        <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+        <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+      </div>
+    </div>
+    <div class="reading-progress-track">
+      <div class="reading-progress-bar" data-reading-progress></div>
+    </div>
+  </header>
+
+  <main class="hub-container">
+    <!-- Hero Banner -->
+    <section class="hub-hero">
+      <div class="hero-eyebrow">M.Tech Artificial Intelligence · Course Hub</div>
+      <h1>Advanced Deep Learning (CAI602C)</h1>
+      <p class="hub-hero-lead">
+        A graduate-level interactive textbook pairing first-principles theory, zero-skip mathematical derivations,
+        and byte-by-byte numerical verifications with live HTML5 Canvas simulators and 2024–2026 frontier architectures.
+      </p>
+
+      <div class="hub-stats">
+        <div class="stat-card">
+          <div class="stat-value">5</div>
+          <div class="stat-label">Core Curriculum Units</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">15</div>
+          <div class="stat-label">Planned Chapters</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-live-count">1 / 15</div>
+          <div class="stat-label">Chapters Live</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">6-Layer</div>
+          <div class="stat-label">Pedagogical Standard</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search & Unit Filter Controls -->
+    <section class="hub-controls" aria-label="Filter chapters">
+      <div class="search-box">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="search"
+          id="chapter-search"
+          class="search-input"
+          placeholder="Search chapters, concepts, architectures (e.g., Prototypical, MAML, FlashAttention, Flow Matching, SHAP)..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="filter-chips" role="tablist" aria-label="Filter by unit">
+        <button type="button" class="filter-chip active" data-filter="all">All Units (15)</button>
+        <button type="button" class="filter-chip" data-filter="live">Live Now (1)</button>
+        <button type="button" class="filter-chip" data-filter="unit1">Unit 1 · Meta-Learning</button>
+        <button type="button" class="filter-chip" data-filter="unit2">Unit 2 · Attention &amp; LLMs</button>
+        <button type="button" class="filter-chip" data-filter="unit3">Unit 3 · Generative Models</button>
+        <button type="button" class="filter-chip" data-filter="unit4">Unit 4 · Graph Deep Learning</button>
+        <button type="button" class="filter-chip" data-filter="unit5">Unit 5 · XAI &amp; Mech Interp</button>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         UNIT 1: Meta-Learning, Adaptation & Modern ICL
+         ================================================================ -->
+    <section class="unit-section" data-unit="unit1">
+      <div class="unit-header">
+        <div class="unit-title-group">
+          <span class="unit-num">Unit 1</span>
+          <h2>Meta-Learning, Adaptation &amp; Modern Frontier ICL</h2>
+        </div>
+        <span class="unit-count">3 Chapters · 1 Live</span>
+      </div>
+
+      <div class="chapter-grid">
+        <a
+          class="chapter-card is-live"
+          href="unit1/01-meta-learning-foundations.html"
+          data-unit="unit1"
+          data-status="live"
+          data-search="unit 1 meta-learning few-shot one-shot zero-shot matching networks prototypical networks episodic training bregman divergence euclidean cosine metric space"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 1 · CH 01</span>
+            <span class="status-badge live">Live</span>
+          </div>
+          <h3>Meta-Learning Foundations: Few/One/Zero-Shot, Matching &amp; Prototypical Networks</h3>
+          <p>
+            Episodic N-way K-shot learning, Matching Networks with FCE attention kernels, Prototypical Networks as Bregman divergence classifiers, Zero-Shot semantic prototypes, and an interactive 2D Metric Space Explorer.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">Few/One/Zero-Shot</span>
+            <span class="tag">Matching Nets</span>
+            <span class="tag">ProtoNets</span>
+            <span class="tag">2D Simulator</span>
+          </div>
+          <span class="chapter-cta">Open Interactive Chapter →</span>
+        </a>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit1"
+          data-status="planned"
+          data-search="unit 1 maml bi-level optimization inner outer loop hessian-vector product fomaml reptile meta-rl continuous adaptation domain generalization"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 1 · CH 02</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>MAML Bi-Level Optimization, Meta-RL &amp; Domain Generalization</h3>
+          <p>
+            Second-order bi-level gradients, Hessian-vector products, FOMAML first-order approximation, gradient-based Meta-RL, continuous adaptation, and out-of-distribution domain generalization.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">MAML / FOMAML</span>
+            <span class="tag">Bi-Level Math</span>
+            <span class="tag">Meta-RL</span>
+            <span class="tag">Domain Gen</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit1/02-maml-and-meta-rl.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit1"
+          data-status="planned"
+          data-search="unit 1 nas darts neural architecture search hpo hyperparameter optimization modern frontier in-context learning icl implicit gradient descent test-time training ttt lora peft"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 1 · CH 03</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>NAS (DARTS), HPO &amp; Modern Frontier: ICL, TTT, LoRA/PEFT</h3>
+          <p>
+            Differentiable Architecture Search (DARTS), Bayesian HPO, and modern adaptation paradigms: In-Context Learning as implicit gradient descent, Test-Time Training (TTT), and LoRA / PEFT.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">DARTS &amp; HPO</span>
+            <span class="tag frontier">Frontier: ICL</span>
+            <span class="tag frontier">TTT</span>
+            <span class="tag frontier">LoRA / PEFT</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit1/03-nas-hpo-and-modern-icl.html</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         UNIT 2: Attention, Transformers & Modern LLMs
+         ================================================================ -->
+    <section class="unit-section" data-unit="unit2">
+      <div class="unit-header">
+        <div class="unit-title-group">
+          <span class="unit-num">Unit 2</span>
+          <h2>Attention Mechanisms, Transformers &amp; Modern LLMs</h2>
+        </div>
+        <span class="unit-count">3 Chapters · Planned</span>
+      </div>
+
+      <div class="chapter-grid">
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit2"
+          data-status="planned"
+          data-search="unit 2 scaled dot-product attention variance proof sqrt dk multi-head attention self-attention sinusoidal positional encoding"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 2 · CH 04</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Attention From Scratch: Scaled Dot-Product, Multi-Head &amp; Positional Encoding</h3>
+          <p>
+            Variance proof for the 1/&radic;d<sub>k</sub> scaling factor, Multi-Head Attention subspace projections, Self-Attention complexity, and Sinusoidal Positional Encoding linear shift geometry.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">1/&radic;d<sub>k</sub> Proof</span>
+            <span class="tag">Multi-Head</span>
+            <span class="tag">Sinusoidal PE</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit2/01-attention-from-scratch.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit2"
+          data-status="planned"
+          data-search="unit 2 encoder-decoder architecture nlp transformers vision transformers vit fine-tuning llms applications"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 2 · CH 05</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Encoder-Decoder Transformers, Vision Transformers (ViT) &amp; Fine-Tuning</h3>
+          <p>
+            Full Encoder-Decoder cross-attention mechanics, pre-LN vs post-LN gradient flow, NLP sequence-to-sequence models, Vision Transformer (ViT) patch embeddings, and LLM fine-tuning.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">Encoder-Decoder</span>
+            <span class="tag">ViT</span>
+            <span class="tag">Pre-LN vs Post-LN</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit2/02-transformers-and-vit.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit2"
+          data-status="planned"
+          data-search="unit 2 modern frontier llms rope rotary position embedding gqa mla flashattention io-awareness mixture of experts moe mamba state-space models ssm"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 2 · CH 06</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Modern LLM Frontier: RoPE, GQA/MLA, FlashAttention, MoE &amp; Mamba</h3>
+          <p>
+            Rotary Position Embeddings (RoPE), KV-cache compression via GQA &amp; Multi-Head Latent Attention (MLA), IO-aware tiled FlashAttention, sparse Mixture of Experts (MoE), and Mamba State-Space Models.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag frontier">RoPE &amp; GQA/MLA</span>
+            <span class="tag frontier">FlashAttention</span>
+            <span class="tag frontier">MoE &amp; Mamba</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit2/03-modern-llms-frontier.html</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         UNIT 3: Deep Generative Models — GANs to Flow Matching
+         ================================================================ -->
+    <section class="unit-section" data-unit="unit3">
+      <div class="unit-header">
+        <div class="unit-title-group">
+          <span class="unit-num">Unit 3</span>
+          <h2>Deep Generative Models: GANs, Diffusion &amp; Flow Matching</h2>
+        </div>
+        <span class="unit-count">3 Chapters · Planned</span>
+      </div>
+
+      <div class="chapter-grid">
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit3"
+          data-status="planned"
+          data-search="unit 3 gan theory math minimax game optimal discriminator proof jensen-shannon divergence mode collapse training stability"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 3 · CH 07</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>GAN Theory &amp; Math: Minimax Game, D*(x) Proof &amp; Jensen–Shannon Divergence</h3>
+          <p>
+            Variational derivation of the optimal discriminator D*(x), equivalence to Jensen–Shannon divergence, vanishing gradients under disjoint supports, mode collapse, and stability analysis.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">Minimax Game</span>
+            <span class="tag">JSD Proof</span>
+            <span class="tag">Mode Collapse</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit3/01-gan-theory-and-math.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit3"
+          data-status="planned"
+          data-search="unit 3 gan zoo metrics dcgan cgan infogan cyclegan stylegan biggan radialgan relativistic discriminator inception score is fid frechet inception distance"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 3 · CH 08</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>The GAN Zoo &amp; Evaluation Metrics: StyleGAN, CycleGAN, IS &amp; FID</h3>
+          <p>
+            Architectural evolution across DCGAN, CGAN, InfoGAN, CycleGAN, StyleGAN, BigGAN, RadialGAN, and Relativistic Discriminators, paired with exact Inception Score (IS) and FID derivations.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">DCGAN → StyleGAN</span>
+            <span class="tag">CycleGAN</span>
+            <span class="tag">IS &amp; FID Math</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit3/02-gan-zoo-and-metrics.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit3"
+          data-status="planned"
+          data-search="unit 3 modern frontier wgan-gp wasserstein ddpm variational bound elbo score matching flow matching rectified flows"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 3 · CH 09</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Modern Frontier: WGAN-GP, DDPM, Score Matching &amp; Flow Matching</h3>
+          <p>
+            Kantorovich–Rubinstein duality in WGAN-GP, Denoising Diffusion Probabilistic Models (DDPM) ELBO derivation, Denoising Score Matching, and Continuous Normalizing Flow / Rectified Flow Matching.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag frontier">WGAN-GP</span>
+            <span class="tag frontier">DDPM &amp; Score</span>
+            <span class="tag frontier">Flow Matching</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit3/03-diffusion-and-flow-matching.html</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         UNIT 4: Geometric & Graph Deep Learning
+         ================================================================ -->
+    <section class="unit-section" data-unit="unit4">
+      <div class="unit-header">
+        <div class="unit-title-group">
+          <span class="unit-num">Unit 4</span>
+          <h2>Geometric &amp; Graph Deep Learning</h2>
+        </div>
+        <span class="unit-count">3 Chapters · Planned</span>
+      </div>
+
+      <div class="chapter-grid">
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit4"
+          data-status="planned"
+          data-search="unit 4 graph representations deepwalk node2vec graph laplacian spectral graph theory chebyshev fourier"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 4 · CH 10</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Graph Embeddings &amp; Spectral Graph Theory</h3>
+          <p>
+            Adjacency and incidence representations, random-walk Skip-Gram embeddings (DeepWalk &amp; node2vec), combinatorial and normalized Graph Laplacians, Dirichlet energy, and Graph Fourier Transforms.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">DeepWalk / node2vec</span>
+            <span class="tag">Graph Laplacian</span>
+            <span class="tag">Spectral Theory</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit4/01-graph-embeddings-and-spectral.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit4"
+          data-status="planned"
+          data-search="unit 4 gnn architectures spatial message passing gcn semi-supervised ggnn gat graphsage diffpool graphrnn social recsys fraud"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 4 · CH 11</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>GNN Architectures: Message Passing, GCN, GAT, GraphSAGE &amp; DiffPool</h3>
+          <p>
+            Spatial Message Passing Neural Networks (MPNN), Semi-Supervised GCN, GGNN, Graph Attention Networks (GAT), inductive GraphSAGE, hierarchical DiffPool, GraphRNN, and industrial RecSys/Fraud pipelines.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">GCN &amp; GAT</span>
+            <span class="tag">GraphSAGE</span>
+            <span class="tag">DiffPool &amp; GraphRNN</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit4/02-gnn-architectures.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit4"
+          data-status="planned"
+          data-search="unit 4 modern frontier 1-wl weisfeiler-lehman expressivity limits graph transformers laplacian positional encodings graphrag"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 4 · CH 12</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Modern Frontier: 1-WL Expressivity, Graph Transformers &amp; GraphRAG</h3>
+          <p>
+            Weisfeiler–Lehman (1-WL) isomorphism upper bounds and GIN, over-smoothing &amp; over-squashing, global Graph Transformers with Laplacian Positional Encodings, and GraphRAG for LLM reasoning.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag frontier">1-WL Limits</span>
+            <span class="tag frontier">Graph Transformers</span>
+            <span class="tag frontier">GraphRAG</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit4/03-graph-transformers-and-wl.html</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         UNIT 5: Explainable AI & Mechanistic Interpretability
+         ================================================================ -->
+    <section class="unit-section" data-unit="unit5">
+      <div class="unit-header">
+        <div class="unit-title-group">
+          <span class="unit-num">Unit 5</span>
+          <h2>Explainable AI &amp; Mechanistic Interpretability</h2>
+        </div>
+        <span class="unit-count">3 Chapters · Planned</span>
+      </div>
+
+      <div class="chapter-grid">
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit5"
+          data-status="planned"
+          data-search="unit 5 post-hoc xai math feature permutation importance pdp partial dependence lime local surrogate shap shapley value axioms"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 5 · CH 13</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Post-Hoc XAI Math: Permutation Importance, PDPs, LIME &amp; SHAP</h3>
+          <p>
+            Global feature &amp; permutation importance, Partial Dependence Plots (PDPs), LIME local weighted surrogate optimization, and cooperative game-theoretic Shapley Value axioms powering SHAP.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">LIME</span>
+            <span class="tag">SHAP &amp; Shapley</span>
+            <span class="tag">PDPs</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit5/01-post-hoc-xai-math.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit5"
+          data-status="planned"
+          data-search="unit 5 vision nlp tcav saliency maps grad-cam attention interpretability concept activation vectors confidence profiles"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 5 · CH 14</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Vision &amp; NLP Interpretability: Saliency, Grad-CAM, Attention &amp; TCAV</h3>
+          <p>
+            Input-gradient saliency maps and sanity checks, Grad-CAM spatial localization, NLP attention attribution debates, Testing with Concept Activation Vectors (TCAV), and calibration confidence profiles.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag">Grad-CAM</span>
+            <span class="tag">NLP Attention</span>
+            <span class="tag">TCAV</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit5/02-vision-nlp-and-tcav.html</span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="unit5"
+          data-status="planned"
+          data-search="unit 5 modern frontier mechanistic interpretability circuits polysemanticity superposition sparse autoencoders saes activation patching"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">UNIT 5 · CH 15</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Modern Frontier: Mechanistic Interpretability, Superposition &amp; SAEs</h3>
+          <p>
+            Reverse-engineering transformer circuits (induction heads), polysemanticity &amp; linear feature superposition geometry, Sparse Autoencoders (SAEs) dictionary learning, and causal Activation Patching.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag frontier">Circuits</span>
+            <span class="tag frontier">Superposition</span>
+            <span class="tag frontier">SAEs &amp; Patching</span>
+          </div>
+          <span class="chapter-cta">Scheduled · unit5/03-mechanistic-interpretability.html</span>
+        </article>
+      </div>
+    </section>
+
+    <div class="empty-state" id="empty-state">
+      <strong>No matching chapters found.</strong> Try clearing your search query or switching back to <em>All Units</em>.
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <span>Advanced Deep Learning (CAI602C) · M.Tech AI Living Textbook</span>
+    <span>6-Layer Pedagogical Standard · Pure Static HTML/CSS/JS + KaTeX</span>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const searchInput = document.getElementById('chapter-search');
+      const chips = Array.from(document.querySelectorAll('.filter-chip'));
+      const sections = Array.from(document.querySelectorAll('.unit-section'));
+      const cards = Array.from(document.querySelectorAll('.chapter-card'));
+      const emptyState = document.getElementById('empty-state');
+
+      let activeFilter = 'all';
+
+      function applyFilters() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        let totalVisible = 0;
+
+        cards.forEach((card) => {
+          const unit = card.getAttribute('data-unit');
+          const status = card.getAttribute('data-status');
+          const haystack = (
+            card.getAttribute('data-search') + ' ' + card.textContent
+          ).toLowerCase();
+
+          const matchesChip =
+            activeFilter === 'all' ||
+            (activeFilter === 'live' && status === 'live') ||
+            activeFilter === unit;
+
+          const matchesQuery = !query || haystack.includes(query);
+          const show = matchesChip && matchesQuery;
+
+          card.style.display = show ? '' : 'none';
+          if (show) totalVisible += 1;
+        });
+
+        sections.forEach((sec) => {
+          const visibleInUnit = sec.querySelectorAll('.chapter-card:not([style*="display: none"])').length;
+          sec.style.display = visibleInUnit > 0 ? '' : 'none';
+        });
+
+        emptyState.style.display = totalVisible === 0 ? 'block' : 'none';
+      }
+
+      chips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          activeFilter = chip.getAttribute('data-filter');
+          chips.forEach((c) => c.classList.toggle('active', c === chip));
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener('input', applyFilters);
+    })();
+  </script>
+</body>
+</html>

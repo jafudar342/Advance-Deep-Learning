@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch 1: Meta-Learning Foundations — Advanced Deep Learning (CAI602C)</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Navigation Bar (No GitHub Repo Button) -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-back-link" href="../index.html">← Back to Course Hub</a>
+        <span class="nav-breadcrumb"><strong>Unit 1 · Ch 01</strong> — Meta-Learning Foundations</span>
+      </div>
+
+      <div class="study-timer" data-study-timer role="timer" aria-live="off">
+        <span class="timer-dot" aria-hidden="true"></span>
+        <span class="timer-label">Study</span>
+        <span class="timer-display" data-timer-display>00:00</span>
+        <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+        <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+      </div>
+    </div>
+    <div class="reading-progress-track">
+      <div class="reading-progress-bar" data-reading-progress></div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Chapter Contents</div>
+      <ul class="toc-list">
+        <li><a href="#layer-1">1. First-Principles Motivation</a></li>
+        <li><a href="#layer-2">2. Intuitive Geometry First</a></li>
+        <li><a href="#layer-3">3. Zero-Skip Mathematical Derivations</a></li>
+        <li><a href="#layer-4">4. Byte-by-Byte Worked Example</a></li>
+        <li><a href="#layer-5">5. Interactive Metric Space Explorer</a></li>
+        <li><a href="#layer-6">6. PyTorch Code &amp; Viva Checkpoints</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 1 · Chapter 01</span>
+          <span class="meta-pill secondary">Metric-Based Meta-Learning</span>
+          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+        </div>
+        <h1>Meta-Learning Foundations: Few-Shot, One-Shot &amp; Zero-Shot Learning, Matching &amp; Prototypical Networks</h1>
+        <p class="chapter-abstract">
+          Why standard empirical risk minimization collapses in low-data regimes, how episodic task distributions
+          reframe learning as "learning to compare," and the exact metric-space geometry linking Matching Networks,
+          Prototypical Networks, Bregman divergences, and Zero-Shot semantic prototypes.
+        </p>
+      </header>
+
+      <!-- ================================================================
+           LAYER 1: FIRST-PRINCIPLES MOTIVATION
+           ================================================================ -->
+      <section class="chapter-section" id="layer-1">
+        <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
+        <h2>Why Standard Deep Learning Fails in the Low-Data Regime</h2>
+
+        <p>
+          Standard supervised deep learning solves <strong>Empirical Risk Minimization (ERM)</strong> over a fixed label space
+          $\mathcal{Y} = \{1, \dots, C\}$ by optimizing parameters $\theta \in \mathbb{R}^P$ on a large i.i.d. dataset
+          $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^{M}$:
+          $$\hat{\theta}_{\text{ERM}} = \arg\min_{\theta} \frac{1}{M} \sum_{i=1}^{M} \ell\big(f_\theta(\mathbf{x}_i), y_i\big).$$
+          This paradigm succeeds when $M \gg 10^3$ per class, because the gradient signal averages out nuisance variations
+          (pose, lighting, background, phrasing) and forces the network to learn class-discriminative features.
+        </p>
+
+        <div class="callout warning">
+          <div class="callout-title">Exact Failure Modes When $K \in \{0, 1, 5\}$ Examples Per Class</div>
+          <p>
+            Suppose a medical imaging system must recognize a newly discovered rare pathology from only $K = 1$ or $K = 5$
+            annotated scans. Standard ERM and naive fine-tuning break down in three concrete ways:
+          </p>
+        </div>
+
+        <ol>
+          <li>
+            <strong>Severe Under-Determination &amp; Memorization ($M \ll P$):</strong>
+            A modern vision backbone has $P \sim 10^7\text{–}10^8$ parameters. With $N=5$ classes and $K=1$ example per class
+            ($M = 5$ total samples), minimizing cross-entropy drives training loss to zero almost instantaneously by
+            memorizing background pixels or sensor noise rather than semantic structure.
+          </li>
+          <li>
+            <strong>High-Variance Gradient Estimates &amp; Catastrophic Representation Collapse:</strong>
+            Updating a pretrained network's final linear layer $\mathbf{W} \in \mathbb{R}^{N \times d}$ (or full weights)
+            with stochastic gradient descent on $K=1$ sample produces an extremely noisy gradient estimator
+            $\widehat{\nabla}_\theta \mathcal{L}$. Without heavy regularization, the backbone's general features drift away
+            from the true data manifold before converging.
+          </li>
+          <li>
+            <strong>Rigid Closed-World Output Head:</strong>
+            A standard softmax classifier hard-codes the number of classes $C$ into the weight matrix
+            $\mathbf{W} \in \mathbb{R}^{C \times d}$. Introducing a novel class $C+1$ at test time requires altering the
+            architecture and retraining—making <strong>Zero-Shot Learning ($K=0$)</strong> structurally impossible.
+          </li>
+        </ol>
+
+        <h3>The Meta-Learning Reframing: Episodic Learning Over Tasks</h3>
+        <p>
+          Instead of learning a single mapping $\mathbf{x} \mapsto y$ for a fixed set of classes, <strong>meta-learning</strong>
+          ("learning to learn") trains a model across a <em>distribution of tasks</em> $p(\mathcal{T})$ so that it acquires a
+          general-purpose rapid-adaptation mechanism. Each task (or <strong>episode</strong>) $\mathcal{T}_i \sim p(\mathcal{T})$
+          is an <strong>$N$-way $K$-shot</strong> classification problem consisting of:
+        </p>
+        <ul>
+          <li>
+            <strong>Support Set $\mathcal{S}$:</strong> $N$ distinct classes sampled from the available pool, with $K$ labeled
+            examples per class ($|\mathcal{S}| = N \times K$). This acts as the mini "training set" for episode $\mathcal{T}_i$.
+          </li>
+          <li>
+            <strong>Query Set $\mathcal{Q}$:</strong> $Q$ unseen examples drawn from the <em>same</em> $N$ classes. The model is
+            evaluated on $\mathcal{Q}$ conditioned on $\mathcal{S}$, and the meta-loss on $\mathcal{Q}$ updates the shared meta-parameters $\phi$.
+          </li>
+        </ul>
+
+        <div class="callout">
+          <div class="callout-title">Strict Disjointness Principle (Meta-Train vs. Meta-Test)</div>
+          <p>
+            Unlike standard train/test splits where examples are disjoint but classes are identical, meta-learning requires
+            <strong>disjoint class sets</strong>: $\mathcal{C}_{\text{meta-train}} \cap \mathcal{C}_{\text{meta-test}} = \emptyset$.
+            The meta-learner is tested on <em>brand-new classes it has never seen during training</em>.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Regime</th>
+                <th>Support Examples ($K$)</th>
+                <th>Auxiliary Class Signal</th>
+                <th>Core Challenge</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Few-Shot Learning (FSL)</strong></td>
+                <td class="mono">K &isin; {2, ..., 10}</td>
+                <td>None (images/text only)</td>
+                <td>Estimating class distribution from tiny sample size without overfitting.</td>
+              </tr>
+              <tr>
+                <td><strong>One-Shot Learning (OSL)</strong></td>
+                <td class="mono">K = 1</td>
+                <td>None</td>
+                <td>Zero intra-class variance observable; must rely entirely on learned metric invariance.</td>
+              </tr>
+              <tr>
+                <td><strong>Zero-Shot Learning (ZSL)</strong></td>
+                <td class="mono">K = 0</td>
+                <td>Semantic attributes, class descriptions, or text embeddings $\psi(y)$</td>
+                <td>Cross-modal alignment between visual/input space and semantic space without target samples.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 2: INTUITIVE GEOMETRY FIRST
+           ================================================================ -->
+      <section class="chapter-section" id="layer-2">
+        <span class="layer-badge">Layer 2 · Intuitive Geometry First</span>
+        <h2>Metric Space Geometry: Non-Parametric Kernels vs. Voronoi Prototypes</h2>
+
+        <p>
+          Before writing a single matrix equation, visualize what <strong>metric-based meta-learning</strong> actually does.
+          Rather than learning a fixed linear classifier on top of features, we learn a nonlinear embedding function
+          $f_\phi: \mathcal{X} \to \mathbb{R}^d$ that warps raw inputs (pixels, spectrograms, sentences) into a geometric
+          embedding space where <em>semantic similarity equals spatial proximity</em>.
+        </p>
+
+        <!-- SVG 1: Episodic N-way K-shot Paradigm -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 820 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Episodic N-way K-shot training and testing diagram">
+            <defs>
+              <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+              </marker>
+            </defs>
+
+            <!-- Meta-Train Box -->
+            <rect x="14" y="14" width="380" height="232" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="32" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">META-TRAINING (Classes C_train)</text>
+            <text x="32" y="58" font-family="Inter, sans-serif" font-size="11" fill="#64748b">Episode T_i: 3-way 2-shot task (e.g., Dog, Bird, Car)</text>
+
+            <!-- Support Set -->
+            <rect x="30" y="72" width="165" height="156" rx="8" fill="#eff6ff" stroke="#bfdbfe" />
+            <text x="44" y="92" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1d4ed8">Support Set S (3×2)</text>
+            <circle cx="58" cy="118" r="9" fill="#1d4ed8" /><circle cx="88" cy="118" r="9" fill="#1d4ed8" />
+            <text x="108" y="122" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 1 (2 shots)</text>
+            <circle cx="58" cy="154" r="9" fill="#059669" /><circle cx="88" cy="154" r="9" fill="#059669" />
+            <text x="108" y="158" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 2 (2 shots)</text>
+            <circle cx="58" cy="190" r="9" fill="#7c3aed" /><circle cx="88" cy="190" r="9" fill="#7c3aed" />
+            <text x="108" y="194" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 3 (2 shots)</text>
+
+            <!-- Query Set -->
+            <rect x="212" y="72" width="166" height="156" rx="8" fill="#fff1f2" stroke="#fecdd3" />
+            <text x="226" y="92" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#e11d48">Query Set Q</text>
+            <polygon points="244,118 254,128 244,138 234,128" fill="#e11d48" />
+            <text x="264" y="132" font-family="Inter, sans-serif" font-size="11" fill="#334155">Query x* (y* = ?)</text>
+            <text x="226" y="164" font-family="Inter, sans-serif" font-size="11" fill="#475569">Predict p(y | x*, S)</text>
+            <text x="226" y="182" font-family="Inter, sans-serif" font-size="11" fill="#475569">Backprop loss J(φ)</text>
+            <text x="226" y="200" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#e11d48">Updates encoder f_φ</text>
+
+            <!-- Center Disjoint Barrier -->
+            <line x1="410" y1="24" x2="410" y2="236" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 5" />
+            <rect x="372" y="114" width="76" height="30" rx="15" fill="#fef3c7" stroke="#f59e0b" />
+            <text x="410" y="133" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#b45309">C_tr ∩ C_te=∅</text>
+
+            <!-- Meta-Test Box -->
+            <rect x="426" y="14" width="380" height="232" rx="12" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.5" />
+            <text x="444" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#059669">META-TESTING (Unseen Classes C_test)</text>
+            <text x="444" y="58" font-family="Inter, sans-serif" font-size="11" fill="#64748b">Novel 3-way 1-shot task (e.g., Platypus, Bonsai, Harp)</text>
+
+            <!-- Test Support -->
+            <rect x="442" y="72" width="165" height="156" rx="8" fill="#ecfdf5" stroke="#a7f3d0" />
+            <text x="456" y="92" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#059669">Novel Support S_test</text>
+            <rect x="460" y="109" width="16" height="16" rx="3" fill="#0284c7" />
+            <text x="486" y="122" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel A (1 shot)</text>
+            <rect x="460" y="145" width="16" height="16" rx="3" fill="#d97706" />
+            <text x="486" y="158" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel B (1 shot)</text>
+            <rect x="460" y="181" width="16" height="16" rx="3" fill="#db2777" />
+            <text x="486" y="194" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel C (1 shot)</text>
+
+            <!-- Test Query -->
+            <rect x="624" y="72" width="166" height="156" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
+            <text x="638" y="92" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0f172a">Test Query Q_test</text>
+            <polygon points="656,118 666,128 656,138 646,128" fill="#0f172a" />
+            <text x="676" y="132" font-family="Inter, sans-serif" font-size="11" fill="#334155">Unseen Query x*</text>
+            <text x="638" y="164" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#059669">Frozen encoder f_φ</text>
+            <text x="638" y="182" font-family="Inter, sans-serif" font-size="11" fill="#475569">Zero gradient steps!</text>
+            <text x="638" y="200" font-family="Inter, sans-serif" font-size="11" fill="#475569">Instant metric inference</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1.1 — Episodic Training Matches Test Conditions:</strong> Training episodes simulate the exact
+            low-shot test-time inference structure. Crucially, meta-test classes are completely disjoint from meta-train classes,
+            forcing $f_\phi$ to learn a transferable similarity metric rather than memorizing training class boundaries.
+          </figcaption>
+        </figure>
+
+        <!-- SVG 2: Geometric Comparison (Matching vs Prototypical vs Zero-Shot) -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 820 275" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Geometric comparison of Matching Networks, Prototypical Networks, and Zero-Shot Learning">
+            <!-- Panel 1: Matching Networks -->
+            <rect x="10" y="10" width="256" height="255" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+            <text x="138" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" fill="#1d4ed8">A. Matching Networks</text>
+            <text x="138" y="50" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Attention over EVERY support point</text>
+
+            <!-- Attention lines from query to all supports -->
+            <line x1="138" y1="150" x2="62" y2="95" stroke="#1d4ed8" stroke-width="2.5" stroke-opacity="0.7" />
+            <line x1="138" y1="150" x2="90" y2="122" stroke="#1d4ed8" stroke-width="3" stroke-opacity="0.9" />
+            <line x1="138" y1="150" x2="68" y2="195" stroke="#059669" stroke-width="1.3" stroke-dasharray="3 3" stroke-opacity="0.6" />
+            <line x1="138" y1="150" x2="105" y2="220" stroke="#059669" stroke-width="1.1" stroke-dasharray="3 3" stroke-opacity="0.5" />
+            <line x1="138" y1="150" x2="210" y2="112" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="3 3" stroke-opacity="0.6" />
+            <line x1="138" y1="150" x2="225" y2="188" stroke="#7c3aed" stroke-width="1.1" stroke-dasharray="3 3" stroke-opacity="0.5" />
+
+            <!-- Support points -->
+            <circle cx="62" cy="95" r="7" fill="#1d4ed8" /><circle cx="90" cy="122" r="7" fill="#1d4ed8" />
+            <circle cx="68" cy="195" r="7" fill="#059669" /><circle cx="105" cy="220" r="7" fill="#059669" />
+            <circle cx="210" cy="112" r="7" fill="#7c3aed" /><circle cx="225" cy="188" r="7" fill="#7c3aed" />
+
+            <!-- Query point -->
+            <polygon points="138,139 149,150 138,161 127,150" fill="#e11d48" stroke="#fff" stroke-width="1.5" />
+            <text x="153" y="154" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#e11d48">z*</text>
+            <text x="138" y="250" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#475569">Differentiable k-NN · Cost O(NK)</text>
+
+            <!-- Panel 2: Prototypical Networks -->
+            <rect x="282" y="10" width="256" height="255" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+            <text x="410" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" fill="#059669">B. Prototypical Networks</text>
+            <text x="410" y="50" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Linear Voronoi boundaries around c_k</text>
+
+            <!-- Voronoi decision boundaries -->
+            <line x1="415" y1="158" x2="415" y2="62" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
+            <line x1="415" y1="158" x2="294" y2="178" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
+            <line x1="415" y1="158" x2="528" y2="215" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
+
+            <!-- Support points (faded) -->
+            <circle cx="334" cy="95" r="5" fill="#93c5fd" /><circle cx="362" cy="122" r="5" fill="#93c5fd" />
+            <circle cx="340" cy="195" r="5" fill="#6ee7b7" /><circle cx="377" cy="220" r="5" fill="#6ee7b7" />
+            <circle cx="482" cy="112" r="5" fill="#c4b5fd" /><circle cx="497" cy="188" r="5" fill="#c4b5fd" />
+
+            <!-- Distance lines from query to prototypes -->
+            <line x1="406" y1="145" x2="348" y2="108" stroke="#1d4ed8" stroke-width="2" />
+            <line x1="406" y1="145" x2="358" y2="207" stroke="#059669" stroke-width="1.4" stroke-dasharray="3 3" />
+            <line x1="406" y1="145" x2="489" y2="150" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="3 3" />
+
+            <!-- Prototypes (ringed) -->
+            <circle cx="348" cy="108" r="9" fill="#1d4ed8" stroke="#ffffff" stroke-width="2" />
+            <text x="331" y="96" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">c₁</text>
+            <circle cx="358" cy="207" r="9" fill="#059669" stroke="#ffffff" stroke-width="2" />
+            <text x="339" y="227" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#059669">c₂</text>
+            <circle cx="489" cy="150" r="9" fill="#7c3aed" stroke="#ffffff" stroke-width="2" />
+            <text x="502" y="154" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#7c3aed">c₃</text>
+
+            <!-- Query point -->
+            <polygon points="406,134 417,145 406,156 395,145" fill="#e11d48" stroke="#fff" stroke-width="1.5" />
+            <text x="418" y="138" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#e11d48">z*</text>
+            <text x="410" y="250" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#475569">Centroid Classifier · Cost O(N)</text>
+
+            <!-- Panel 3: Zero-Shot Semantic Prototypes -->
+            <rect x="554" y="10" width="256" height="255" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+            <text x="682" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" fill="#7c3aed">C. Zero-Shot Prototypes (K=0)</text>
+            <text x="682" y="50" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Text/Attribute encoder h_ψ(v_k) → c_k</text>
+
+            <!-- Text boxes projecting into embedding space -->
+            <rect x="570" y="72" width="84" height="24" rx="5" fill="#eff6ff" stroke="#93c5fd" />
+            <text x="612" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1d4ed8">"striped, 4-leg"</text>
+            <line x1="654" y1="84" x2="704" y2="108" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arrow-slate)" />
+
+            <rect x="570" y="198" width="84" height="24" rx="5" fill="#ecfdf5" stroke="#6ee7b7" />
+            <text x="612" y="214" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#059669">"wings, beak"</text>
+            <line x1="654" y1="210" x2="704" y2="195" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-slate)" />
+
+            <!-- Projected Semantic Prototypes -->
+            <circle cx="716" cy="112" r="9" fill="#1d4ed8" stroke="#fff" stroke-width="2" />
+            <text x="730" y="116" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1d4ed8">h(v₁)</text>
+            <circle cx="716" cy="192" r="9" fill="#059669" stroke="#fff" stroke-width="2" />
+            <text x="730" y="196" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#059669">h(v₂)</text>
+
+            <!-- Query image embedded into same space -->
+            <line x1="760" y1="142" x2="722" y2="116" stroke="#e11d48" stroke-width="1.8" />
+            <polygon points="762,133 772,143 762,153 752,143" fill="#e11d48" stroke="#fff" stroke-width="1.5" />
+            <text x="762" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#e11d48">f_φ(x*)</text>
+
+            <text x="682" y="250" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#475569">Joint Visual-Semantic Space (cf. CLIP)</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1.2 — Geometric Unification:</strong> (A) Matching Networks compute an attention-weighted combination
+            over every individual support embedding (non-parametric kernel density). (B) Prototypical Networks summarize each class
+            by a single mean centroid $\mathbf{c}_k$, inducing linear Voronoi partitions under squared Euclidean distance.
+            (C) Zero-Shot Learning replaces visual centroids with semantic prototypes projected from attributes or language.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ================================================================
+           LAYER 3: ZERO-SKIP MATHEMATICAL DERIVATIONS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-3">
+        <span class="layer-badge">Layer 3 · Zero-Skip Mathematical Derivations</span>
+        <h2>Formal Derivations &amp; Theoretical Guarantees</h2>
+
+        <p>Throughout this section, we use consistent color-coding so you can track the exact physical role of every symbol:</p>
+        <div class="math-legend" aria-label="Color-coded equation legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#e11d48"></span> Query embedding $\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#1d4ed8"></span> Support embeddings $\textcolor{#1d4ed8}{f_\phi(\mathbf{x}_i)}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#059669"></span> Class prototype $\textcolor{#059669}{\mathbf{c}_k}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#7c3aed"></span> Metric / Attention $\textcolor{#7c3aed}{d(\cdot,\cdot),\, a(\cdot,\cdot)}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#d97706"></span> Posterior $\textcolor{#d97706}{p_\phi(y=k \mid \mathbf{x}^*)}$</span>
+        </div>
+
+        <!-- 3.1 Matching Networks -->
+        <h3>3.1 Matching Networks (Vinyals et al., NeurIPS 2016)</h3>
+        <p>
+          Matching Networks formulate few-shot classification as a <strong>differentiable attention-based kernel</strong>
+          over the support set $\mathcal{S} = \{(\mathbf{x}_i, \mathbf{y}_i)\}_{i=1}^{NK}$, where $\mathbf{y}_i \in \{0,1\}^N$
+          is the one-hot label vector of support example $i$. The predicted label distribution for a query $\mathbf{x}^*$ is:
+        </p>
+        <div class="math-block">
+          $$\textcolor{#d97706}{\hat{\mathbf{y}}(\mathbf{x}^*)} = \sum_{i=1}^{NK} \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)}\,\mathbf{y}_i, \qquad \text{where}\quad \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)} = \frac{\exp\!\Big(\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_i)}\big)\Big)}{\sum_{j=1}^{NK} \exp\!\Big(\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_j)}\big)\Big)}$$
+        </div>
+        <p>
+          Here, $\cos(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u}^\top \mathbf{v}}{\|\mathbf{u}\|_2 \|\mathbf{v}\|_2}$ is cosine
+          similarity. Because $\sum_{i=1}^{NK} a(\mathbf{x}^*, \mathbf{x}_i) = 1$ and $a \ge 0$, $\hat{\mathbf{y}}$ is a valid
+          probability distribution over the $N$ classes—essentially a learned <em>Nadaraya–Watson kernel regressor</em> in
+          embedding space.
+        </p>
+        <p>
+          <strong>Full Context Embeddings (FCE):</strong> Encoding each support example independently ignores the rest of the
+          episode (e.g., classifying a "husky" is harder when "wolf" is also in $\mathcal{S}$ than when "airplane" is). Vinyals
+          et al. therefore optionally contextualize embeddings using the full support set:
+        </p>
+        <ul>
+          <li>
+            <strong>Support Encoder $g_\theta(\mathbf{x}_i; \mathcal{S})$:</strong> A bidirectional LSTM runs over the base CNN
+            features $g'(\mathbf{x}_i)$ of all support examples, yielding contextualized embeddings
+            $g(\mathbf{x}_i; \mathcal{S}) = \overrightarrow{\mathbf{h}}_i + \overleftarrow{\mathbf{h}}_i + g'(\mathbf{x}_i)$.
+          </li>
+          <li>
+            <strong>Query Encoder $f_\theta(\mathbf{x}^*; \mathcal{S})$:</strong> An <em>attLSTM</em> performs $T$ read steps of
+            content-based attention over the support set $\mathcal{S}$, iteratively refining the query representation before
+            computing final cosine similarities.
+          </li>
+        </ul>
+
+        <!-- 3.2 Prototypical Networks -->
+        <h3>3.2 Prototypical Networks (Snell et al., NeurIPS 2017)</h3>
+        <p>
+          Prototypical Networks impose a stronger, cleaner inductive bias: there exists an embedding space $\mathbb{R}^d$ in which
+          all examples of class $k$ cluster around a single representative point—its <strong>prototype $\mathbf{c}_k$</strong>.
+          Let $\mathcal{S}_k \subset \mathcal{S}$ denote the $K$ support examples belonging to class $k$. The prototype is the
+          arithmetic mean of their embeddings:
+        </p>
+        <div class="math-block">
+          $$\textcolor{#059669}{\mathbf{c}_k} = \frac{1}{|\mathcal{S}_k|} \sum_{(\mathbf{x}_i, y_i) \in \mathcal{S}_k} \textcolor{#1d4ed8}{f_\phi(\mathbf{x}_i)} \;\in\; \mathbb{R}^d$$
+        </div>
+        <p>
+          Given a distance function $d: \mathbb{R}^d \times \mathbb{R}^d \to [0, +\infty)$, the class posterior for a query
+          $\mathbf{x}^*$ is a softmax over the <em>negative distances</em> to all $N$ prototypes:
+        </p>
+        <div class="math-block">
+          $$\textcolor{#d97706}{p_\phi(y = k \mid \mathbf{x}^*)} = \frac{\exp\!\Big(-\textcolor{#7c3aed}{d}\big(\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)},\, \textcolor{#059669}{\mathbf{c}_k}\big)\Big)}{\sum_{k'=1}^{N} \exp\!\Big(-\textcolor{#7c3aed}{d}\big(\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)},\, \textcolor{#059669}{\mathbf{c}_{k'}}\big)\Big)}$$
+        </div>
+        <p>
+          The encoder parameters $\phi$ are trained end-to-end by minimizing the episodic negative log-likelihood over the query set:
+        </p>
+        <div class="math-block">
+          $$J(\phi) = -\frac{1}{|\mathcal{Q}|} \sum_{(\mathbf{x}^*, y^*) \in \mathcal{Q}} \log \textcolor{#d97706}{p_\phi(y = y^* \mid \mathbf{x}^*)}$$
+        </div>
+
+        <!-- PROOF 1 -->
+        <details class="proof">
+          <summary>Theorem 1.1 &amp; Proof: Squared-Euclidean ProtoNets Are Exact Linear Classifiers &amp; Regular Exponential Family Mixtures</summary>
+          <div class="proof-body">
+            <p>
+              <strong>Claim:</strong> Let $\mathbf{z} = f_\phi(\mathbf{x}^*) \in \mathbb{R}^d$ and choose squared Euclidean distance
+              $d(\mathbf{z}, \mathbf{c}_k) = \|\mathbf{z} - \mathbf{c}_k\|_2^2$. Then:
+              (a) the Prototypical Network posterior is algebraically identical to a linear softmax classifier with weights
+              $\mathbf{w}_k = 2\mathbf{c}_k$ and biases $b_k = -\|\mathbf{c}_k\|_2^2$; and
+              (b) for any regular Bregman divergence $D_\varphi$, the sample mean $\mathbf{c}_k$ is the unique minimizer of
+              intra-class divergence.
+            </p>
+            <p><strong>Proof (Part a — Linearization):</strong> Expand the negative squared Euclidean logit:</p>
+            $$-\|\mathbf{z} - \mathbf{c}_k\|_2^2 = -(\mathbf{z} - \mathbf{c}_k)^\top (\mathbf{z} - \mathbf{c}_k) = -\|\mathbf{z}\|_2^2 + 2\mathbf{c}_k^\top \mathbf{z} - \|\mathbf{c}_k\|_2^2.$$
+            <p>
+              Notice that $-\|\mathbf{z}\|_2^2$ is <em>independent of the class index $k$</em>. Because the softmax function is
+              shift-invariant ($\text{softmax}(\mathbf{u} + \alpha\mathbf{1}) = \text{softmax}(\mathbf{u})$), the quadratic term
+              $\exp(-\|\mathbf{z}\|_2^2)$ factors out and cancels identically from numerator and denominator:
+            </p>
+            $$p_\phi(y=k \mid \mathbf{z}) = \frac{\exp(-\|\mathbf{z}\|_2^2)\exp(2\mathbf{c}_k^\top \mathbf{z} - \|\mathbf{c}_k\|_2^2)}{\exp(-\|\mathbf{z}\|_2^2)\sum_{k'} \exp(2\mathbf{c}_{k'}^\top \mathbf{z} - \|\mathbf{c}_{k'}\|_2^2)} = \frac{\exp(\mathbf{w}_k^\top \mathbf{z} + b_k)}{\sum_{k'} \exp(\mathbf{w}_{k'}^\top \mathbf{z} + b_{k'})},$$
+            <p>
+              where $\mathbf{w}_k = 2\mathbf{c}_k$ and $b_k = -\|\mathbf{c}_k\|_2^2$. Thus, every decision boundary
+              $\{\mathbf{z} : p(y=k \mid \mathbf{z}) = p(y=j \mid \mathbf{z})\}$ is the hyperplane
+              $2(\mathbf{c}_k - \mathbf{c}_j)^\top \mathbf{z} = \|\mathbf{c}_k\|_2^2 - \|\mathbf{c}_j\|_2^2$—the exact
+              perpendicular bisector of segment $\overline{\mathbf{c}_k \mathbf{c}_j}$! All nonlinearity lives strictly inside $f_\phi$.
+            </p>
+            <p><strong>Proof (Part b — Bregman Divergence Optimality):</strong></p>
+            <p>
+              For a strictly convex, differentiable generator $\varphi: \mathbb{R}^d \to \mathbb{R}$, the Bregman divergence is
+              $D_\varphi(\mathbf{z}, \mathbf{c}) = \varphi(\mathbf{z}) - \varphi(\mathbf{c}) - (\mathbf{z} - \mathbf{c})^\top \nabla\varphi(\mathbf{c})$.
+              (For $\varphi(\mathbf{u}) = \|\mathbf{u}\|_2^2$, $D_\varphi(\mathbf{z}, \mathbf{c}) = \|\mathbf{z} - \mathbf{c}\|_2^2$.)
+              Consider minimizing the total cluster divergence $F(\mathbf{c}) = \sum_{i \in \mathcal{S}_k} D_\varphi(\mathbf{z}_i, \mathbf{c})$.
+              By the Banerjee et al. (2005) identity, using $\bar{\mathbf{z}}_k = \frac{1}{|\mathcal{S}_k|}\sum_{i \in \mathcal{S}_k} \mathbf{z}_i$:
+            </p>
+            $$F(\mathbf{c}) - F(\bar{\mathbf{z}}_k) = \sum_{i \in \mathcal{S}_k} \Big[\varphi(\bar{\mathbf{z}}_k) - \varphi(\mathbf{c}) - (\mathbf{z}_i - \mathbf{c})^\top \nabla\varphi(\mathbf{c}) + (\mathbf{z}_i - \bar{\mathbf{z}}_k)^\top \nabla\varphi(\bar{\mathbf{z}}_k)\Big].$$
+            <p>
+              Since $\sum_{i \in \mathcal{S}_k} (\mathbf{z}_i - \bar{\mathbf{z}}_k) = \mathbf{0}$ and
+              $\sum_{i \in \mathcal{S}_k} (\mathbf{z}_i - \mathbf{c}) = |\mathcal{S}_k|(\bar{\mathbf{z}}_k - \mathbf{c})$, this collapses to:
+            </p>
+            $$F(\mathbf{c}) - F(\bar{\mathbf{z}}_k) = |\mathcal{S}_k|\,D_\varphi(\bar{\mathbf{z}}_k, \mathbf{c}) \ge 0,$$
+            <p>
+              with equality if and only if $\mathbf{c} = \bar{\mathbf{z}}_k$ (strict convexity of $\varphi$). Moreover, under a
+              regular exponential family mixture with isotropic Gaussian likelihood $p(\mathbf{z} \mid y=k) = \mathcal{N}(\mathbf{z}; \mathbf{c}_k, \frac{1}{2}\mathbf{I})$
+              and uniform prior $p(y=k) = 1/N$, Bayes' rule directly recovers the exact Prototypical Network posterior!
+            </p>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <!-- PROOF 2 -->
+        <details class="proof">
+          <summary>Theorem 1.2 &amp; Proof: Why Squared Euclidean Outperforms Cosine Distance (Unless Normalized + Scaled)</summary>
+          <div class="proof-body">
+            <p>
+              <strong>Empirical Observation (Snell et al., 2017):</strong> Replacing cosine distance with squared Euclidean distance
+              consistently boosted both Prototypical Networks and Matching Networks on Omniglot and miniImageNet. Why?
+            </p>
+            <ol>
+              <li>
+                <strong>Cosine Distance Is Not a Bregman Divergence:</strong>
+                Define $d_{\cos}(\mathbf{z}, \mathbf{c}) = 1 - \frac{\mathbf{z}^\top \mathbf{c}}{\|\mathbf{z}\|_2 \|\mathbf{c}\|_2}$.
+                Because $d_{\cos}(\lambda \mathbf{z}, \mathbf{c}) = d_{\cos}(\mathbf{z}, \mathbf{c})$ for all $\lambda > 0$, it is
+                scale-invariant and fails the strict convexity requirement of Bregman divergences. Consequently, the Euclidean
+                arithmetic mean $\mathbf{c}_k = \frac{1}{K}\sum_i \mathbf{z}_i$ is <em>not</em> the minimizer of $\sum_i d_{\cos}(\mathbf{z}_i, \mathbf{c})$
+                (the true Fréchet mean on the unit sphere requires normalizing each $\mathbf{z}_i$ first).
+              </li>
+              <li>
+                <strong>Bounded Dynamic Range &amp; Softmax Saturation Failure:</strong>
+                Cosine distance is strictly bounded in $[0, 2]$. Without a learnable inverse-temperature scale $\gamma = 1/\tau \gg 1$,
+                the maximum possible logit difference between the closest and farthest class is only $2$, capping the maximum
+                achievable probability in an $N$-way task at $\frac{1}{1 + (N-1)e^{-2}}$ (for $N=20$, at most $28.0\%$ confidence!).
+              </li>
+              <li>
+                <strong>Exact Equivalence on the Hypersphere $\mathbb{S}^{d-1}$:</strong>
+                If both query and prototype are $\ell_2$-normalized ($\hat{\mathbf{z}} = \mathbf{z}/\|\mathbf{z}\|_2$, $\hat{\mathbf{c}}_k = \mathbf{c}_k/\|\mathbf{c}_k\|_2$), then:
+                $$\|\hat{\mathbf{z}} - \hat{\mathbf{c}}_k\|_2^2 = \|\hat{\mathbf{z}}\|_2^2 + \|\hat{\mathbf{c}}_k\|_2^2 - 2\hat{\mathbf{z}}^\top \hat{\mathbf{c}}_k = 2\big(1 - \cos(\hat{\mathbf{z}}, \hat{\mathbf{c}}_k)\big) = 2\,d_{\cos}(\mathbf{z}, \mathbf{c}_k).$$
+                Hence, <strong>temperature-scaled cosine similarity</strong> ($\gamma \cos(\mathbf{z}, \mathbf{c}_k)$) is geometrically
+                identical to squared Euclidean distance restricted to the hypersphere of radius $\sqrt{\gamma / 2}$.
+              </li>
+            </ol>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <!-- PROOF 3 -->
+        <details class="proof">
+          <summary>Proposition 1.3 &amp; Proof: Exact Equivalence of Matching &amp; Prototypical Networks in One-Shot Learning ($K=1$)</summary>
+          <div class="proof-body">
+            <p>
+              <strong>Claim:</strong> When $K = 1$ (one-shot learning), $f_\theta = g_\theta = f_\phi$ (no FCE), and both models use
+              the same distance/similarity metric $s(\mathbf{u}, \mathbf{v}) = -d(\mathbf{u}, \mathbf{v})$, Matching Networks and
+              Prototypical Networks produce <em>identical</em> class posteriors.
+            </p>
+            <p><strong>Proof:</strong></p>
+            <p>
+              When $K=1$, each class $k \in \{1, \dots, N\}$ has exactly one support example $(\mathbf{x}_k, \mathbf{e}_k)$,
+              where $\mathbf{e}_k$ is the $k$-th standard basis vector. Thus:
+            </p>
+            $$\mathbf{c}_k = \frac{1}{1} f_\phi(\mathbf{x}_k) = f_\phi(\mathbf{x}_k).$$
+            <p>
+              In Matching Networks, the $k$-th component of $\hat{\mathbf{y}} = \sum_{i=1}^{N} a(\mathbf{x}^*, \mathbf{x}_i)\mathbf{e}_i$
+              picks out solely the single term $i = k$:
+            </p>
+            $$\hat{y}_k = a(\mathbf{x}^*, \mathbf{x}_k) = \frac{\exp(-d(f_\phi(\mathbf{x}^*), f_\phi(\mathbf{x}_k)))}{\sum_{j=1}^{N} \exp(-d(f_\phi(\mathbf{x}^*), f_\phi(\mathbf{x}_j)))} = \frac{\exp(-d(f_\phi(\mathbf{x}^*), \mathbf{c}_k))}{\sum_{j=1}^{N} \exp(-d(f_\phi(\mathbf{x}^*), \mathbf{c}_j))} = p_\phi^{\text{Proto}}(y=k \mid \mathbf{x}^*).$$
+            <p>
+              <strong>Where they diverge ($K > 1$):</strong> Matching Networks sum probabilities over all $K$ support points in class $k$
+              ($\sum_{i \in \mathcal{S}_k} \exp(-d(\mathbf{z}^*, \mathbf{z}_i))$), acting as a <em>multimodal kernel density estimator</em>
+              (log-sum-exp of negative distances). Prototypical Networks average the embeddings <em>before</em> computing distance
+              ($\exp(-d(\mathbf{z}^*, \frac{1}{K}\sum_{i \in \mathcal{S}_k} \mathbf{z}_i))$), acting as a <em>unimodal centroid classifier</em>
+              with lower variance when classes are convex clusters.
+            </p>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <!-- 3.3 Zero-Shot Learning -->
+        <h3>3.3 Zero-Shot Learning ($K = 0$) via Semantic Prototypes</h3>
+        <p>
+          When $K = 0$, we have no visual support set $\mathcal{S}_k$. Instead, each class $k$ is specified by a
+          <strong>semantic descriptor</strong> $\mathbf{v}_k \in \mathbb{R}^{d_s}$ (e.g., a binary attribute vector such as
+          <code>[has_stripes, has_tail, lives_in_water]</code> or a pretrained language embedding of a text prompt like
+          <code>"a photo of a snow leopard"</code>). Prototypical Networks generalize seamlessly to Zero-Shot Learning by
+          learning a semantic projection network $h_\psi: \mathbb{R}^{d_s} \to \mathbb{R}^d$ that generates the prototype directly:
+        </p>
+        <div class="math-block">
+          $$\textcolor{#059669}{\mathbf{c}_k^{\text{ZSL}}} = h_\psi(\mathbf{v}_k), \qquad \textcolor{#d97706}{p_{\phi,\psi}(y=k \mid \mathbf{x}^*)} = \frac{\exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_k)}\|_2^2\big)}{\sum_{k'=1}^{N} \exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_{k'})}\|_2^2\big)}$$
+        </div>
+        <p>
+          Modern vision-language foundation models like <strong>CLIP</strong> (Radford et al., 2021) are direct large-scale
+          descendants of this formulation: they replace squared Euclidean distance with $\ell_2$-normalized cosine similarity
+          scaled by a learnable inverse temperature $\gamma = \exp(t)$, pairing an image encoder $f_\phi$ with a Transformer
+          text encoder $h_\psi$.
+        </p>
+      </section>
+
+      <!-- ================================================================
+           LAYER 4: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-4">
+        <span class="layer-badge">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
+        <h2>Hand-Computed 3-Way 2-Shot Episode in $\mathbb{R}^2$</h2>
+
+        <p>
+          Let us trace a complete forward and backward pass of a Prototypical Network on a concrete <strong>3-way 2-shot</strong>
+          episode where the encoder outputs 2D vectors ($d = 2$). Every single intermediate number, probability, loss, and
+          gradient below is verifiable by hand.
+        </p>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">1</span> Compute Exact Class Prototypes $\mathbf{c}_k \in \mathbb{R}^2$</div>
+          <p>Suppose $f_\phi$ embeds the $3 \times 2 = 6$ support examples as follows:</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Class $k$</th>
+                  <th>Shot 1: $\mathbf{z}_{k,1}$</th>
+                  <th>Shot 2: $\mathbf{z}_{k,2}$</th>
+                  <th>Prototype $\mathbf{c}_k = \frac{1}{2}(\mathbf{z}_{k,1} + \mathbf{z}_{k,2})$</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Class 1 (Blue)</strong></td>
+                  <td class="mono">[ 1.0,  2.0 ]ᵀ</td>
+                  <td class="mono">[ 3.0,  2.0 ]ᵀ</td>
+                  <td class="mono"><strong>c₁ = [ 2.0,  2.0 ]ᵀ</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Class 2 (Emerald)</strong></td>
+                  <td class="mono">[-1.0,  1.5 ]ᵀ</td>
+                  <td class="mono">[ 1.0,  2.5 ]ᵀ</td>
+                  <td class="mono"><strong>c₂ = [ 0.0,  2.0 ]ᵀ</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Class 3 (Violet)</strong></td>
+                  <td class="mono">[ 1.0, -0.5 ]ᵀ</td>
+                  <td class="mono">[ 2.0,  0.5 ]ᵀ</td>
+                  <td class="mono"><strong>c₃ = [ 1.5,  0.0 ]ᵀ</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">2</span> Compute Distances to Query $\mathbf{z}^* = [1.5,\; 1.5]^\top$ (True Label $y^* = 1$)</div>
+          <p><strong>Squared Euclidean Distance $d_k = \|\mathbf{z}^* - \mathbf{c}_k\|_2^2$:</strong></p>
+          <ul>
+            <li>$d_1 = (1.5 - 2.0)^2 + (1.5 - 2.0)^2 = (-0.5)^2 + (-0.5)^2 = 0.25 + 0.25 = \mathbf{0.50}$</li>
+            <li>$d_2 = (1.5 - 0.0)^2 + (1.5 - 2.0)^2 = (1.5)^2 + (-0.5)^2 = 2.25 + 0.25 = \mathbf{2.50}$</li>
+            <li>$d_3 = (1.5 - 1.5)^2 + (1.5 - 0.0)^2 = (0.0)^2 + (1.5)^2 = 0.00 + 2.25 = \mathbf{2.25}$</li>
+          </ul>
+          <p><strong>Comparison — Unscaled Cosine Distance $d_k^{\cos} = 1 - \frac{\mathbf{z}^{*\top}\mathbf{c}_k}{\|\mathbf{z}^*\|_2\|\mathbf{c}_k\|_2}$:</strong></p>
+          <ul>
+            <li>$\mathbf{z}^* = [1.5, 1.5]^\top$ and $\mathbf{c}_1 = [2.0, 2.0]^\top$ are collinear ($\theta_1 = 0^\circ$) $\implies d_1^{\cos} = \mathbf{0.0000}$.</li>
+            <li>$\mathbf{c}_2 = [0, 2]^\top$ and $\mathbf{c}_3 = [1.5, 0]^\top$ both form a $45^\circ$ angle with $\mathbf{z}^*$ $\implies d_2^{\cos} = d_3^{\cos} = 1 - \frac{1}{\sqrt{2}} \approx \mathbf{0.2929}$.</li>
+          </ul>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">3</span> Softmax Class Probabilities &amp; Cross-Entropy Loss</div>
+          <p>For Squared Euclidean, compute unnormalized weights $w_k = \exp(-d_k)$ and partition function $Z = \sum_k w_k$:</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Class $k$</th>
+                  <th>$d_k$ (Sq. Euc)</th>
+                  <th>$w_k = e^{-d_k}$</th>
+                  <th>$p_k^{\text{Euc}} = w_k / Z$</th>
+                  <th>$p_k^{\cos}$ (Unscaled)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Class 1 (True)</strong></td>
+                  <td class="mono">0.50</td>
+                  <td class="mono">0.606531</td>
+                  <td class="mono"><strong>0.763878 (76.4%)</strong></td>
+                  <td class="mono">0.401251 (40.1%)</td>
+                </tr>
+                <tr>
+                  <td><strong>Class 2</strong></td>
+                  <td class="mono">2.50</td>
+                  <td class="mono">0.082085</td>
+                  <td class="mono">0.103380 (10.3%)</td>
+                  <td class="mono">0.299374 (29.9%)</td>
+                </tr>
+                <tr>
+                  <td><strong>Class 3</strong></td>
+                  <td class="mono">2.25</td>
+                  <td class="mono">0.105399</td>
+                  <td class="mono">0.132742 (13.3%)</td>
+                  <td class="mono">0.299374 (29.9%)</td>
+                </tr>
+                <tr>
+                  <td><strong>Sum / Partition $Z$</strong></td>
+                  <td class="mono">—</td>
+                  <td class="mono">Z = 0.794015</td>
+                  <td class="mono">1.000000</td>
+                  <td class="mono">1.000000</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong>Episodic NLL Loss (Squared Euclidean):</strong>
+            $$J = -\log p_1^{\text{Euc}} = -\ln(0.763878) \approx \mathbf{0.269347}.$$
+            Notice how unscaled cosine distance yields a much flatter posterior ($40.1\%$ vs $29.9\%$, loss $= 0.9132$) strictly
+            because $d^{\cos} \in [0, 2]$ compresses logit differences—confirming Theorem 1.2 numerically!
+          </p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">4</span> Exact Backward Pass: Contrastive Pull-Push Gradients</div>
+          <p>
+            Differentiating $J = \|\mathbf{z}^* - \mathbf{c}_{y^*}\|_2^2 + \log \sum_{k=1}^N \exp(-\|\mathbf{z}^* - \mathbf{c}_k\|_2^2)$
+            with respect to $\mathbf{z}^*$ and each prototype $\mathbf{c}_k$:
+          </p>
+          $$\frac{\partial J}{\partial \mathbf{z}^*} = 2(\mathbf{z}^* - \mathbf{c}_1) - 2\sum_{k=1}^{3} p_k(\mathbf{z}^* - \mathbf{c}_k) = 2\Bigg(\underbrace{\sum_{k=1}^{3} p_k \mathbf{c}_k}_{\mathbb{E}_p[\mathbf{c}]} - \mathbf{c}_1\Bigg), \qquad \frac{\partial J}{\partial \mathbf{c}_k} = 2\big(p_k - \mathbb{I}[k = y^*]\big)(\mathbf{z}^* - \mathbf{c}_k).$$
+          <p>Plugging in our exact numbers:</p>
+          <ul>
+            <li>
+              Expected prototype: $\mathbb{E}_p[\mathbf{c}] = 0.763878[2,2]^\top + 0.103380[0,2]^\top + 0.132742[1.5,0]^\top = [1.726870,\; 1.734516]^\top$.
+            </li>
+            <li>
+              Query gradient: $\frac{\partial J}{\partial \mathbf{z}^*} = 2([1.726870, 1.734516]^\top - [2, 2]^\top) = \mathbf{[-0.546261,\; -0.530969]^\top}$.
+              A descent step $-\eta \frac{\partial J}{\partial \mathbf{z}^*}$ moves $\mathbf{z}^*$ by $[+0.546\eta,\; +0.531\eta]^\top$—directly toward $\mathbf{c}_1 = [2, 2]^\top$!
+            </li>
+            <li>
+              Prototype gradients:
+              $\frac{\partial J}{\partial \mathbf{c}_1} = \mathbf{[+0.2361,\; +0.2361]^\top}$ (descent pulls $\mathbf{c}_1$ down-left toward $\mathbf{z}^*$);
+              $\frac{\partial J}{\partial \mathbf{c}_2} = \mathbf{[+0.3101,\; -0.1034]^\top}$ (descent pushes $\mathbf{c}_2$ up-left away from $\mathbf{z}^*$);
+              $\frac{\partial J}{\partial \mathbf{c}_3} = \mathbf{[0.0000,\; +0.3982]^\top}$ (descent pushes $\mathbf{c}_3$ downward away from $\mathbf{z}^*$).
+            </li>
+            <li>
+              Because $\mathbf{c}_k = \frac{1}{K}\sum_{j=1}^K \mathbf{z}_{k,j}$, each support embedding receives $\frac{\partial J}{\partial \mathbf{z}_{k,j}} = \frac{1}{K}\frac{\partial J}{\partial \mathbf{c}_k}$.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 5: INTERACTIVE 2D METRIC SPACE EXPLORER
+           ================================================================ -->
+      <section class="chapter-section" id="layer-5">
+        <span class="layer-badge">Layer 5 · Interactive Simulator</span>
+        <h2>2D Prototypical Embedding &amp; Metric Space Explorer</h2>
+
+        <p>
+          Drag any <strong>support point</strong> (colored circles) or the <strong>query point $\mathbf{z}^*$</strong>
+          (rose diamond) directly on the 2D embedding plane. Toggle between <strong>Squared Euclidean</strong> and
+          <strong>Cosine Distance</strong>, adjust the Softmax inverse temperature $\gamma = 1/\tau$, or switch between
+          <strong>Prototypical</strong> and <strong>Matching Network</strong> inference to watch decision boundaries,
+          prototypes $\mathbf{c}_k$, and class posteriors update live.
+        </p>
+
+        <div class="sim-card" id="proto-sim">
+          <div class="sim-toolbar">
+            <div class="sim-control-group">
+              <span class="sim-label">Metric:</span>
+              <button type="button" class="sim-btn active" data-metric="euclidean">Squared Euclidean</button>
+              <button type="button" class="sim-btn" data-metric="cosine">Cosine Distance</button>
+            </div>
+
+            <div class="sim-control-group">
+              <span class="sim-label">Model:</span>
+              <button type="button" class="sim-btn active" data-model="proto">Prototypical Net</button>
+              <button type="button" class="sim-btn" data-model="matching">Matching Net</button>
+            </div>
+
+            <div class="sim-control-group">
+              <span class="sim-label">Preset:</span>
+              <button type="button" class="sim-btn" data-preset="default">Balanced</button>
+              <button type="button" class="sim-btn" data-preset="radial">Radial (Euc vs Cos)</button>
+              <button type="button" class="sim-btn" data-preset="bimodal">Bimodal Class</button>
+              <button type="button" class="sim-btn" data-preset="oneshot">1-Shot (K=1)</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-canvas-wrap">
+              <canvas id="metric-canvas" width="560" height="420" aria-label="Interactive 2D Metric Space Canvas"></canvas>
+              <div class="sim-hint">
+                <span>Drag <strong>● Support Points</strong> or <strong>◆ Query z*</strong></span>
+                <span>Origin (0,0) marked by crosshair <strong>+</strong></span>
+              </div>
+            </div>
+
+            <div class="sim-panel">
+              <div class="sim-panel-section">
+                <h4>Softmax Class Posteriors $p(y=k \mid \mathbf{z}^*)$</h4>
+
+                <div class="prob-row">
+                  <div class="prob-row-top">
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#1d4ed8"></span>Class A</span>
+                    <span class="prob-metrics" id="prob-text-0">0.0% · d=0.00</span>
+                  </div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-0" style="width:0%;background:#1d4ed8"></div></div>
+                </div>
+
+                <div class="prob-row">
+                  <div class="prob-row-top">
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#059669"></span>Class B</span>
+                    <span class="prob-metrics" id="prob-text-1">0.0% · d=0.00</span>
+                  </div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-1" style="width:0%;background:#059669"></div></div>
+                </div>
+
+                <div class="prob-row">
+                  <div class="prob-row-top">
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#7c3aed"></span>Class C</span>
+                    <span class="prob-metrics" id="prob-text-2">0.0% · d=0.00</span>
+                  </div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-2" style="width:0%;background:#7c3aed"></div></div>
+                </div>
+              </div>
+
+              <div class="sim-panel-section">
+                <h4>Inverse Temperature $\gamma = 1/\tau$</h4>
+                <div class="slider-row">
+                  <input type="range" id="sim-scale" min="0.5" max="12" step="0.5" value="1.5" />
+                  <span class="prob-metrics" id="sim-scale-val">γ = 1.5</span>
+                </div>
+              </div>
+
+              <div class="sim-panel-section">
+                <h4>Live Geometry Readout</h4>
+                <div class="sim-readout-grid">
+                  <div class="sim-mini-stat">
+                    <span class="k">Predicted Class</span>
+                    <span class="v" id="sim-pred">—</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">Entropy H(p)</span>
+                    <span class="v" id="sim-entropy">0.00 bits</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">Query z*</span>
+                    <span class="v" id="sim-query-coord">(0.0, 0.0)</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">Support Shots</span>
+                    <span class="v" id="sim-shots">3-way 3-shot</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sim-panel-section" style="font-size:0.8rem;color:var(--ink-muted);line-height:1.45;">
+                <strong>Try this experiment:</strong> Click <em>Radial (Euc vs Cos)</em> and toggle between
+                <em>Squared Euclidean</em> and <em>Cosine Distance</em>. Watch Cosine create radial wedges radiating from
+                the origin (ignoring vector norms!), while Squared Euclidean creates linear Voronoi bisectors. Then click
+                <em>Bimodal Class</em> and switch between <em>Prototypical</em> and <em>Matching Net</em>!
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 6: MINIMAL PYTORCH CODE + GRADUATE VIVA CHECKPOINTS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-6">
+        <span class="layer-badge">Layer 6 · Minimal PyTorch &amp; Graduate Viva</span>
+        <h2>From-Scratch PyTorch Implementation &amp; Viva Checkpoints</h2>
+
+        <p>
+          Below is a clean, self-contained PyTorch implementation of both <strong>Prototypical Networks</strong> and
+          <strong>Matching Networks</strong> using vectorized pairwise distance computations—no external meta-learning
+          wrappers required.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">protonet_and_matchingnet.py — Pure PyTorch (Vectorized)</span>
+            <button type="button" class="copy-code-btn">Copy</button>
+          </div>
+          <pre><code>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class Conv4Encoder(nn.Module):
+    """Standard 4-block CNN backbone used in Omniglot / miniImageNet benchmarks."""
+    def __init__(self, in_channels: int = 3, hidden_dim: int = 64):
+        super().__init__()
+        def conv_block(c_in, c_out):
+            return nn.Sequential(
+                nn.Conv2d(c_in, c_out, kernel_size=3, padding=1),
+                nn.BatchNorm2d(c_out),
+                nn.ReLU(inplace=True),
+                nn.MaxPool2d(2),
+            )
+        self.net = nn.Sequential(
+            conv_block(in_channels, hidden_dim),
+            conv_block(hidden_dim, hidden_dim),
+            conv_block(hidden_dim, hidden_dim),
+            conv_block(hidden_dim, hidden_dim),
+        )
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        return self.net(x).flatten(1)  # [B, D]
+
+
+class PrototypicalNetwork(nn.Module):
+    """Metric-based N-way K-shot classifier with Squared Euclidean or Cosine metric."""
+    def __init__(self, encoder: nn.Module, metric: str = "euclidean", scale: float = 1.0):
+        super().__init__()
+        self.encoder = encoder
+        self.metric = metric
+        self.scale = scale  # Inverse temperature gamma (crucial when metric == 'cosine')
+
+    def forward(
+        self,
+        support_x: torch.Tensor,  # [N * K, C, H, W]
+        support_y: torch.Tensor,  # [N * K] in {0, ..., N-1}
+        query_x: torch.Tensor,    # [Q, C, H, W]
+        n_way: int,
+    ) -&gt; torch.Tensor:
+        z_support = self.encoder(support_x)  # [N*K, D]
+        z_query = self.encoder(query_x)      # [Q, D]
+
+        # Compute class prototypes c_k = mean(z_i for y_i == k) -&gt; [N, D]
+        prototypes = torch.stack([
+            z_support[support_y == k].mean(dim=0) for k in range(n_way)
+        ])
+
+        if self.metric == "euclidean":
+            # Squared Euclidean distance matrix [Q, N] via broadcasting
+            dists = torch.cdist(z_query, prototypes, p=2).pow(2)
+            logits = -self.scale * dists
+        elif self.metric == "cosine":
+            z_q = F.normalize(z_query, p=2, dim=-1)
+            c_k = F.normalize(prototypes, p=2, dim=-1)
+            logits = self.scale * (z_q @ c_k.T)  # [Q, N]
+        else:
+            raise ValueError(f"Unknown metric: {self.metric}")
+
+        return logits  # Pass directly to F.cross_entropy(logits, query_y)
+
+
+class MatchingNetwork(nn.Module):
+    """Differentiable cosine-attention k-NN over individual support embeddings."""
+    def __init__(self, encoder: nn.Module, scale: float = 10.0):
+        super().__init__()
+        self.encoder = encoder
+        self.scale = scale
+
+    def forward(
+        self,
+        support_x: torch.Tensor,  # [N * K, C, H, W]
+        support_y: torch.Tensor,  # [N * K] in {0, ..., N-1}
+        query_x: torch.Tensor,    # [Q, C, H, W]
+        n_way: int,
+    ) -&gt; torch.Tensor:
+        z_s = F.normalize(self.encoder(support_x), p=2, dim=-1)  # [N*K, D]
+        z_q = F.normalize(self.encoder(query_x), p=2, dim=-1)    # [Q, D]
+
+        # Attention weights a(x*, x_i) over all support points: [Q, N*K]
+        attn = F.softmax(self.scale * (z_q @ z_s.T), dim=-1)
+
+        # Aggregate attention probabilities by one-hot support labels: [N*K, N]
+        y_onehot = F.one_hot(support_y, num_classes=n_way).float()
+        probs = attn @ y_onehot  # [Q, N]
+        return torch.log(probs.clamp_min(1e-12))  # Pass to F.nll_loss(log_probs, query_y)
+
+
+# --- Quick Sanity Check (5-way 2-shot, 15 queries) ---
+if __name__ == "__main__":
+    enc = Conv4Encoder(in_channels=3, hidden_dim=64)
+    model = PrototypicalNetwork(enc, metric="euclidean")
+
+    n_way, k_shot, q_per_class = 5, 2, 3
+    sx = torch.randn(n_way * k_shot, 3, 84, 84)
+    sy = torch.arange(n_way).repeat_interleave(k_shot)
+    qx = torch.randn(n_way * q_per_class, 3, 84, 84)
+    qy = torch.arange(n_way).repeat_interleave(q_per_class)
+
+    logits = model(sx, sy, qx, n_way=n_way)
+    loss = F.cross_entropy(logits, qy)
+    loss.backward()
+    print(f"Logits shape: {tuple(logits.shape)} | Episodic Loss: {loss.item():.4f}")</code></pre>
+        </div>
+
+        <h3>Graduate Viva Checkpoints</h3>
+        <p>
+          Test your mastery of first-principles metric meta-learning. Try formulating your own proof or explanation before
+          expanding each model answer.
+        </p>
+
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q1</span>Why must $\mathcal{C}_{\text{meta-train}}$ and $\mathcal{C}_{\text{meta-test}}$ be strictly disjoint? What fails if we evaluate on seen classes?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Meta-learning evaluates <em>task-level generalization</em>—the ability to classify novel concepts from a handful
+                of examples. If test classes overlap with training classes, the encoder $f_\phi$ can simply memorize fixed class
+                clusters during meta-training and achieve near-100% accuracy without learning a transferable similarity metric.
+                Disjoint classes ensure that the model has never seen any example of the test classes prior to receiving $\mathcal{S}_{\text{test}}$.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q2</span>When does a Prototypical Network fundamentally fail, even with a good encoder $f_\phi$, and how do Matching Networks behave in that exact scenario?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Prototypical Networks assume each class forms a <strong>unimodal, convex cluster</strong> in embedding space
+                (equivalent to an isotropic Gaussian density). If a class is <strong>multimodal</strong>—for instance, the class
+                "vehicle" containing both bicycles and cargo ships, or two distant clusters flanking another class—its arithmetic
+                mean prototype $\mathbf{c}_k$ falls in empty space (or inside a rival class's region!). Matching Networks avoid
+                this collapse because their attention kernel sums similarities over <em>individual</em> support points, modeling
+                multimodal distributions naturally (which you can verify directly using the <em>Bimodal Class</em> preset in Layer 5).
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q3</span>Why did Snell et al. (2017) observe that training with a higher way ($N_{\text{train}} = 20$) than testing ($N_{\text{test}} = 5$) significantly improves test accuracy?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Increasing $N_{\text{train}}$ makes each training episode strictly harder: the query embedding $\mathbf{z}^*$ must
+                beat $N_{\text{train}} - 1$ competing prototypes instead of $4$. Geometrically, higher-way training packs more
+                prototypes into $\mathbb{R}^d$, forcing $f_\phi$ to learn tighter intra-class variance and larger inter-class
+                margins. Conversely, Snell et al. recommend matching the <em>shot</em> count ($K_{\text{train}} = K_{\text{test}}$)
+                so the prototype estimator's sampling variance matches test time.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q4</span>Prove in two lines why squared Euclidean distance on $\ell_2$-normalized embeddings is equivalent to temperature-scaled cosine similarity.</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                For unit vectors $\|\hat{\mathbf{z}}\|_2 = \|\hat{\mathbf{c}}_k\|_2 = 1$,
+                $$-\gamma \|\hat{\mathbf{z}} - \hat{\mathbf{c}}_k\|_2^2 = -\gamma(1 + 1 - 2\hat{\mathbf{z}}^\top \hat{\mathbf{c}}_k) = 2\gamma\,\cos(\mathbf{z}, \mathbf{c}_k) - 2\gamma.$$
+                Since the constant $-2\gamma$ cancels inside the softmax across all classes $k$, the resulting posterior is
+                identical to softmax over $2\gamma \cos(\mathbf{z}, \mathbf{c}_k)$.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q5</span>What is the "hubness problem" in high-dimensional Zero-Shot Learning, and why does it degrade nearest-prototype retrieval?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                In high-dimensional spaces ($\mathbb{R}^d$, $d \gg 100$), distance concentration causes a small subset of points
+                (called <strong>hubs</strong>) to appear as nearest neighbors of a disproportionately large number of query points.
+                When projecting visual features into a semantic attribute/text space via ridge regression or MSE, predictions shrink
+                toward the mean of the semantic space, exacerbating hubness. Mapping <em>semantic prototypes into visual space</em>
+                (or using contrastive InfoNCE loss with $\ell_2$-normalized embeddings and temperature scaling, as in CLIP)
+                mitigates hubness substantially.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q6</span>From our Layer 4 gradient derivation $\nabla_{\mathbf{z}^*} J = 2(\mathbb{E}_p[\mathbf{c}] - \mathbf{c}_{y^*})$, what happens to the gradient magnitude when the model is already confident vs. wrong?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                When the model is confident and correct ($p_{y^*} \to 1$, $p_{k \neq y^*} \to 0$), the expected prototype converges to
+                $\mathbb{E}_p[\mathbf{c}] \to \mathbf{c}_{y^*}$, so $\nabla_{\mathbf{z}^*} J \to \mathbf{0}$ smoothly. When the
+                model is confidently <em>wrong</em> (say $p_j \approx 1$ for some $j \neq y^*$), $\mathbb{E}_p[\mathbf{c}] \approx \mathbf{c}_j$,
+                producing a large gradient $2(\mathbf{c}_j - \mathbf{c}_{y^*})$ that simultaneously pulls $\mathbf{z}^*$ toward
+                $\mathbf{c}_{y^*}$ and pushes it directly away from the confusable imposter $\mathbf{c}_j$—acting as an
+                automatic hard-negative contrastive update.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 1 · Chapter 01 — Meta-Learning Foundations · CAI602C</span>
+    <a href="../index.html">← Return to Course Hub</a>
+  </footer>
+
+  <!-- Shared Textbook Runtime -->
+  <script src="../assets/app.js"></script>
+
+  <!-- Layer 5 Interactive 2D Prototypical Embedding & Metric Space Explorer -->
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('metric-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const CLASSES = [
+        { name: 'Class A', color: '#1d4ed8', rgb: [29, 78, 216] },
+        { name: 'Class B', color: '#059669', rgb: [5, 150, 105] },
+        { name: 'Class C', color: '#7c3aed', rgb: [124, 58, 237] },
+      ];
+
+      // World coordinate bounds [-4, 4] x [-3, 3]
+      const X_MIN = -4.0, X_MAX = 4.0;
+      const Y_MIN = -3.0, Y_MAX = 3.0;
+
+      const PRESETS = {
+        default: {
+          scale: 1.5,
+          query: { x: 0.4, y: 0.35 },
+          supports: [
+            { cls: 0, x: -2.4, y: 1.6 }, { cls: 0, x: -1.6, y: 1.9 }, { cls: 0, x: -2.0, y: 0.9 },
+            { cls: 1, x: -1.8, y: -1.6 }, { cls: 1, x: -0.9, y: -1.9 }, { cls: 1, x: -1.3, y: -1.0 },
+            { cls: 2, x: 2.0, y: 0.7 }, { cls: 2, x: 2.5, y: -0.4 }, { cls: 2, x: 1.6, y: -0.7 },
+          ],
+        },
+        radial: {
+          scale: 2.5,
+          query: { x: 1.4, y: 1.2 },
+          supports: [
+            // Class A: close to origin along +45 deg ray
+            { cls: 0, x: 0.6, y: 0.5 }, { cls: 0, x: 0.9, y: 0.8 },
+            // Class B: far from origin along same +45 deg ray!
+            { cls: 1, x: 2.6, y: 2.2 }, { cls: 1, x: 3.1, y: 2.5 },
+            // Class C: negative quadrant
+            { cls: 2, x: -1.8, y: -1.2 }, { cls: 2, x: -2.3, y: -0.7 },
+          ],
+        },
+        bimodal: {
+          scale: 2.0,
+          query: { x: 0.0, y: 0.0 },
+          supports: [
+            // Class A split into two opposite lobes! Mean falls right on origin (inside Class B)
+            { cls: 0, x: -2.8, y: 1.6 }, { cls: 0, x: -2.4, y: 1.9 },
+            { cls: 0, x: 2.8, y: -1.6 }, { cls: 0, x: 2.4, y: -1.9 },
+            // Class B sits right at the center
+            { cls: 1, x: -0.4, y: 0.3 }, { cls: 1, x: 0.4, y: -0.3 }, { cls: 1, x: 0.1, y: 0.4 },
+            // Class C upper right
+            { cls: 2, x: 2.2, y: 1.7 }, { cls: 2, x: 2.7, y: 1.4 },
+          ],
+        },
+        oneshot: {
+          scale: 1.5,
+          query: { x: 0.2, y: 0.2 },
+          supports: [
+            { cls: 0, x: -2.1, y: 1.4 },
+            { cls: 1, x: -1.5, y: -1.6 },
+            { cls: 2, x: 2.2, y: 0.1 },
+          ],
+        },
+      };
+
+      let state = {
+        metric: 'euclidean', // 'euclidean' | 'cosine'
+        model: 'proto',      // 'proto' | 'matching'
+        scale: 1.5,
+        query: { x: 0.4, y: 0.35 },
+        supports: [],
+        dragging: null, // { type: 'query' } | { type: 'support', index: number }
+      };
+
+      function loadPreset(key) {
+        const p = PRESETS[key] || PRESETS.default;
+        state.query = { x: p.query.x, y: p.query.y };
+        state.supports = p.supports.map((s) => ({ cls: s.cls, x: s.x, y: s.y }));
+        state.scale = p.scale;
+        scaleSlider.value = String(p.scale);
+        scaleValEl.textContent = `γ = ${p.scale.toFixed(1)}`;
+        render();
+      }
+
+      // Coordinate transforms
+      function worldToCanvas(wx, wy, w, h) {
+        const cx = ((wx - X_MIN) / (X_MAX - X_MIN)) * w;
+        const cy = ((Y_MAX - wy) / (Y_MAX - Y_MIN)) * h;
+        return { x: cx, y: cy };
+      }
+
+      function canvasToWorld(cx, cy, w, h) {
+        const wx = X_MIN + (cx / w) * (X_MAX - X_MIN);
+        const wy = Y_MAX - (cy / h) * (Y_MAX - Y_MIN);
+        return {
+          x: Math.max(X_MIN + 0.1, Math.min(X_MAX - 0.1, wx)),
+          y: Math.max(Y_MIN + 0.1, Math.min(Y_MAX - 0.1, wy)),
+        };
+      }
+
+      function computePrototypes() {
+        const protos = CLASSES.map(() => ({ x: 0, y: 0, count: 0 }));
+        for (const s of state.supports) {
+          protos[s.cls].x += s.x;
+          protos[s.cls].y += s.y;
+          protos[s.cls].count += 1;
+        }
+        return protos.map((p) => ({
+          x: p.count > 0 ? p.x / p.count : 0,
+          y: p.count > 0 ? p.y / p.count : 0,
+          count: p.count,
+        }));
+      }
+
+      function distance(ax, ay, bx, by) {
+        if (state.metric === 'euclidean') {
+          const dx = ax - bx;
+          const dy = ay - by;
+          return dx * dx + dy * dy;
+        }
+        // Cosine distance = 1 - cos(theta)
+        const na = Math.hypot(ax, ay);
+        const nb = Math.hypot(bx, by);
+        if (na < 1e-6 || nb < 1e-6) return 1.0;
+        const cos = (ax * bx + ay * by) / (na * nb);
+        return 1.0 - Math.max(-1, Math.min(1, cos));
+      }
+
+      function evaluatePoint(wx, wy, protos) {
+        if (state.model === 'proto') {
+          const dists = protos.map((c) => distance(wx, wy, c.x, c.y));
+          const logits = dists.map((d) => -state.scale * d);
+          const maxL = Math.max(...logits);
+          const exps = logits.map((l) => Math.exp(l - maxL));
+          const sumE = exps.reduce((a, b) => a + b, 0);
+          const probs = exps.map((e) => e / sumE);
+          return { probs, dists };
+        } else {
+          // Matching Network: softmax attention over EVERY support point
+          const logits = state.supports.map((s) => -state.scale * distance(wx, wy, s.x, s.y));
+          const maxL = Math.max(...logits);
+          const exps = logits.map((l) => Math.exp(l - maxL));
+          const sumE = exps.reduce((a, b) => a + b, 0);
+          const probs = [0, 0, 0];
+          const minDists = [Infinity, Infinity, Infinity];
+          state.supports.forEach((s, idx) => {
+            probs[s.cls] += exps[idx] / sumE;
+            const d = distance(wx, wy, s.x, s.y);
+            if (d < minDists[s.cls]) minDists[s.cls] = d;
+          });
+          return { probs, dists: minDists };
+        }
+      }
+
+      // Offscreen coarse grid for silky-smooth decision surface rendering
+      const gridCanvas = document.createElement('canvas');
+      const GRID_W = 140;
+      const GRID_H = 105;
+      gridCanvas.width = GRID_W;
+      gridCanvas.height = GRID_H;
+      const gridCtx = gridCanvas.getContext('2d');
+
+      function renderDecisionSurface(protos, w, h) {
+        const img = gridCtx.createImageData(GRID_W, GRID_H);
+        const data = img.data;
+        let ptr = 0;
+
+        for (let gy = 0; gy < GRID_H; gy++) {
+          const wy = Y_MAX - ((gy + 0.5) / GRID_H) * (Y_MAX - Y_MIN);
+          for (let gx = 0; gx < GRID_W; gx++) {
+            const wx = X_MIN + ((gx + 0.5) / GRID_W) * (X_MAX - X_MIN);
+            const { probs } = evaluatePoint(wx, wy, protos);
+
+            // Soft blend of class colors against white background
+            let r = 255, g = 255, b = 255;
+            let bestCls = 0;
+            if (probs[1] > probs[bestCls]) bestCls = 1;
+            if (probs[2] > probs[bestCls]) bestCls = 2;
+
+            const confidence = Math.max(0, (probs[bestCls] - 1 / 3) / (2 / 3));
+            const alpha = 0.08 + 0.22 * confidence;
+            const rgb = CLASSES[bestCls].rgb;
+
+            r = Math.round(255 * (1 - alpha) + rgb[0] * alpha);
+            g = Math.round(255 * (1 - alpha) + rgb[1] * alpha);
+            b = Math.round(255 * (1 - alpha) + rgb[2] * alpha);
+
+            data[ptr++] = r;
+            data[ptr++] = g;
+            data[ptr++] = b;
+            data[ptr++] = 255;
+          }
+        }
+        gridCtx.putImageData(img, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(gridCanvas, 0, 0, w, h);
+      }
+
+      function render() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(300, Math.round(rect.width));
+        const h = Math.max(260, Math.round(rect.height));
+
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const protos = computePrototypes();
+        renderDecisionSurface(protos, w, h);
+
+        // Coordinate grid & axes
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        ctx.lineWidth = 1;
+        for (let gx = Math.ceil(X_MIN); gx <= Math.floor(X_MAX); gx++) {
+          const p = worldToCanvas(gx, 0, w, h);
+          ctx.beginPath();
+          ctx.moveTo(p.x, 0);
+          ctx.lineTo(p.x, h);
+          ctx.stroke();
+        }
+        for (let gy = Math.ceil(Y_MIN); gy <= Math.floor(Y_MAX); gy++) {
+          const p = worldToCanvas(0, gy, w, h);
+          ctx.beginPath();
+          ctx.moveTo(0, p.y);
+          ctx.lineTo(w, p.y);
+          ctx.stroke();
+        }
+
+        // Origin crosshair
+        const origin = worldToCanvas(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.55)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(origin.x - 8, origin.y);
+        ctx.lineTo(origin.x + 8, origin.y);
+        ctx.moveTo(origin.x, origin.y - 8);
+        ctx.lineTo(origin.x, origin.y + 8);
+        ctx.stroke();
+
+        // If cosine mode, draw faint radial rays from origin to prototypes
+        if (state.metric === 'cosine' && state.model === 'proto') {
+          protos.forEach((c, k) => {
+            const pc = worldToCanvas(c.x, c.y, w, h);
+            ctx.save();
+            ctx.strokeStyle = CLASSES[k].color;
+            ctx.globalAlpha = 0.25;
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(origin.x, origin.y);
+            ctx.lineTo(pc.x, pc.y);
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        const qPos = worldToCanvas(state.query.x, state.query.y, w, h);
+
+        // Draw distance/attention links
+        if (state.model === 'proto') {
+          protos.forEach((c, k) => {
+            const pc = worldToCanvas(c.x, c.y, w, h);
+            ctx.save();
+            ctx.strokeStyle = CLASSES[k].color;
+            ctx.setLineDash([5, 4]);
+            ctx.lineWidth = 1.8;
+            ctx.globalAlpha = 0.72;
+            ctx.beginPath();
+            ctx.moveTo(qPos.x, qPos.y);
+            ctx.lineTo(pc.x, pc.y);
+            ctx.stroke();
+            ctx.restore();
+          });
+        } else {
+          // Matching net: draw weighted lines to every support point
+          const logits = state.supports.map((s) => -state.scale * distance(state.query.x, state.query.y, s.x, s.y));
+          const maxL = Math.max(...logits);
+          const exps = logits.map((l) => Math.exp(l - maxL));
+          const sumE = exps.reduce((a, b) => a + b, 0);
+          state.supports.forEach((s, idx) => {
+            const wAttn = exps[idx] / sumE;
+            const ps = worldToCanvas(s.x, s.y, w, h);
+            ctx.save();
+            ctx.strokeStyle = CLASSES[s.cls].color;
+            ctx.globalAlpha = Math.max(0.12, Math.min(0.95, wAttn * 2.2));
+            ctx.lineWidth = 1 + wAttn * 4.5;
+            ctx.beginPath();
+            ctx.moveTo(qPos.x, qPos.y);
+            ctx.lineTo(ps.x, ps.y);
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // Draw support points
+        state.supports.forEach((s) => {
+          const ps = worldToCanvas(s.x, s.y, w, h);
+          ctx.beginPath();
+          ctx.arc(ps.x, ps.y, 7.5, 0, Math.PI * 2);
+          ctx.fillStyle = CLASSES[s.cls].color;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        });
+
+        // Draw prototypes (only in ProtoNet mode, or faint ghost in Matching mode)
+        protos.forEach((c, k) => {
+          const pc = worldToCanvas(c.x, c.y, w, h);
+          ctx.save();
+          ctx.globalAlpha = state.model === 'proto' ? 1.0 : 0.35;
+          ctx.beginPath();
+          ctx.arc(pc.x, pc.y, 12, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = CLASSES[k].color;
+          ctx.stroke();
+
+          ctx.fillStyle = CLASSES[k].color;
+          ctx.font = '700 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`c${k + 1}`, pc.x, pc.y + 0.5);
+          ctx.restore();
+        });
+
+        // Draw query diamond z*
+        ctx.save();
+        ctx.translate(qPos.x, qPos.y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#e11d48';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(-8.5, -8.5, 17, 17);
+        ctx.strokeRect(-8.5, -8.5, 17, 17);
+        ctx.restore();
+
+        ctx.fillStyle = '#e11d48';
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('z*', qPos.x + 13, qPos.y - 8);
+
+        ctx.restore();
+
+        // Update live DOM metrics
+        const { probs, dists } = evaluatePoint(state.query.x, state.query.y, protos);
+        let bestCls = 0;
+        let entropy = 0;
+
+        probs.forEach((p, k) => {
+          if (p > probs[bestCls]) bestCls = k;
+          if (p > 1e-12) entropy -= p * Math.log2(p);
+          const pct = (p * 100).toFixed(1);
+          const barEl = document.getElementById(`prob-bar-${k}`);
+          const textEl = document.getElementById(`prob-text-${k}`);
+          if (barEl) barEl.style.width = `${pct}%`;
+          if (textEl) {
+            const dLabel = state.model === 'proto' ? 'd' : 'd_min';
+            textEl.textContent = `${pct}% · ${dLabel}=${dists[k].toFixed(2)}`;
+          }
+        });
+
+        const predEl = document.getElementById('sim-pred');
+        if (predEl) {
+          predEl.textContent = CLASSES[bestCls].name;
+          predEl.style.color = CLASSES[bestCls].color;
+        }
+        const entEl = document.getElementById('sim-entropy');
+        if (entEl) entEl.textContent = `${entropy.toFixed(2)} bits`;
+
+        const qEl = document.getElementById('sim-query-coord');
+        if (qEl) qEl.textContent = `(${state.query.x.toFixed(2)}, ${state.query.y.toFixed(2)})`;
+
+        const shotEl = document.getElementById('sim-shots');
+        if (shotEl) {
+          const counts = protos.map((p) => p.count);
+          const uniform = counts.every((c) => c === counts[0]);
+          shotEl.textContent = uniform ? `3-way ${counts[0]}-shot` : `3-way (${counts.join('/')})`;
+        }
+      }
+
+      // Pointer drag interactions (mouse + touch)
+      function getPointerPos(evt) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: evt.clientX - rect.left,
+          y: evt.clientY - rect.top,
+          w: rect.width,
+          h: rect.height,
+        };
+      }
+
+      canvas.addEventListener('pointerdown', (evt) => {
+        const { x, y, w, h } = getPointerPos(evt);
+        const qPos = worldToCanvas(state.query.x, state.query.y, w, h);
+
+        if (Math.hypot(x - qPos.x, y - qPos.y) <= 18) {
+          state.dragging = { type: 'query' };
+          canvas.setPointerCapture(evt.pointerId);
+          return;
+        }
+
+        let bestIdx = -1;
+        let bestDist = 18;
+        state.supports.forEach((s, idx) => {
+          const ps = worldToCanvas(s.x, s.y, w, h);
+          const d = Math.hypot(x - ps.x, y - ps.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = idx;
+          }
+        });
+
+        if (bestIdx !== -1) {
+          state.dragging = { type: 'support', index: bestIdx };
+          canvas.setPointerCapture(evt.pointerId);
+        }
+      });
+
+      canvas.addEventListener('pointermove', (evt) => {
+        if (!state.dragging) return;
+        const { x, y, w, h } = getPointerPos(evt);
+        const world = canvasToWorld(x, y, w, h);
+
+        if (state.dragging.type === 'query') {
+          state.query.x = world.x;
+          state.query.y = world.y;
+        } else if (state.dragging.type === 'support') {
+          state.supports[state.dragging.index].x = world.x;
+          state.supports[state.dragging.index].y = world.y;
+        }
+        render();
+      });
+
+      function endDrag() {
+        state.dragging = null;
+      }
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      // UI Controls
+      const scaleSlider = document.getElementById('sim-scale');
+      const scaleValEl = document.getElementById('sim-scale-val');
+
+      document.querySelectorAll('[data-metric]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.metric = btn.getAttribute('data-metric');
+          document.querySelectorAll('[data-metric]').forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-model]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.model = btn.getAttribute('data-model');
+          document.querySelectorAll('[data-model]').forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          loadPreset(btn.getAttribute('data-preset'));
+        });
+      });
+
+      scaleSlider.addEventListener('input', () => {
+        state.scale = parseFloat(scaleSlider.value);
+        scaleValEl.textContent = `γ = ${state.scale.toFixed(1)}`;
+        render();
+      });
+
+      window.addEventListener('resize', render);
+      loadPreset('default');
+    })();
+  </script>
+</body>
+</html>
