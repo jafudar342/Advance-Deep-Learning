@@ -119,29 +119,57 @@
 
         <h3>The Meta-Learning Reframing: Episodic Learning Over Tasks</h3>
         <p>
-          Instead of learning a single mapping $\mathbf{x} \mapsto y$ for a fixed set of classes, <strong>meta-learning</strong>
-          ("learning to learn") trains a model across a <em>distribution of tasks</em> $p(\mathcal{T})$ so that it acquires a
-          general-purpose rapid-adaptation mechanism. Each task (or <strong>episode</strong>) $\mathcal{T}_i \sim p(\mathcal{T})$
-          is an <strong>$N$-way $K$-shot</strong> classification problem consisting of:
+          Instead of learning a single fixed mapping $\mathbf{x} \mapsto y$ for a closed list of classes,
+          <strong>meta-learning</strong> ("learning to learn") trains a network across thousands of tiny simulated
+          low-data problems called <strong>episodes</strong>. Imagine training a doctor not by showing them 10,000
+          photos of the same 3 diseases, but by giving them 10,000 <em>mini-quizzes</em>—each quiz introduces 5 brand-new
+          conditions with only 1–5 reference scans each, and asks them to diagnose a new patient scan from those references.
         </p>
-        <ul>
-          <li>
-            <strong>Support Set $\mathcal{S}$:</strong> $N$ distinct classes sampled from the available pool, with $K$ labeled
-            examples per class ($|\mathcal{S}| = N \times K$). This acts as the mini "training set" for episode $\mathcal{T}_i$.
-          </li>
-          <li>
-            <strong>Query Set $\mathcal{Q}$:</strong> $Q$ unseen examples drawn from the <em>same</em> $N$ classes. The model is
-            evaluated on $\mathcal{Q}$ conditioned on $\mathcal{S}$, and the meta-loss on $\mathcal{Q}$ updates the shared meta-parameters $\phi$.
-          </li>
-        </ul>
 
-        <div class="callout motivation">
-          <div class="callout-title">Strict Disjointness Principle (Meta-Train vs. Meta-Test)</div>
-          <p>
-            Unlike standard train/test splits where examples are disjoint but classes are identical, meta-learning requires
-            <strong>disjoint class sets</strong>: $\mathcal{C}_{\text{meta-train}} \cap \mathcal{C}_{\text{meta-test}} = \emptyset$.
-            The meta-learner is tested on <em>brand-new classes it has never seen during training</em>.
-          </p>
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Episodic Task Sampling ($N$-Way $K$-Shot Formulation)</span>
+            <span class="eq-num-badge">Setup</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathcal{T}_i &= (\mathcal{S}_i,\; \mathcal{Q}_i) \sim p(\mathcal{T}), \quad |\mathcal{S}_i| = N \cdot K, \\[4pt]
+            \mathcal{C}_{\text{meta-train}} &\cap \mathcal{C}_{\text{meta-test}} = \emptyset
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Draw a mini-task $\mathcal{T}_i$ from the distribution of all possible tasks $p(\mathcal{T})$. Give the model $K$ labeled reference examples for each of $N$ classes (the Support Set $\mathcal{S}_i$), then grade its accuracy on fresh examples of those same $N$ classes (the Query Set $\mathcal{Q}_i$)—making sure test-time classes were never seen during training.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\sim$</td><td>"is sampled from"</td><td>Randomly draw a task episode from task distribution $p(\mathcal{T})$</td></tr>
+                <tr><td class="sym-col">$N$ (Way)</td><td>Number of classes per episode</td><td>Integer (e.g., $N=5$ classes in a 5-way quiz)</td></tr>
+                <tr><td class="sym-col">$K$ (Shot)</td><td>Labeled examples per class in $\mathcal{S}_i$</td><td>Integer (e.g., $K=1$ one-shot, $K=5$ few-shot, $K=0$ zero-shot)</td></tr>
+                <tr><td class="sym-col">$\mathcal{S}_i$</td><td>Support Set (mini training set)</td><td class="shape-col">Inputs: [N·K, C, H, W] → Emb: [N, K, d]</td></tr>
+                <tr><td class="sym-col">$\mathcal{Q}_i$</td><td>Query Set (mini validation set)</td><td class="shape-col">Inputs: [N_q, C, H, W] → Emb: [N_q, d]</td></tr>
+                <tr><td class="sym-col">$\mathcal{C}_{\text{train}} \cap \mathcal{C}_{\text{test}} = \emptyset$</td><td>Zero class overlap</td><td>Meta-test classes are strictly unseen during meta-training</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If... (Episodic Setup Diagnostics)</div>
+          <ul>
+            <li>
+              <strong>What breaks if $\mathcal{C}_{\text{meta-train}}$ and $\mathcal{C}_{\text{meta-test}}$ overlap?</strong>
+              Suppose "golden retriever" appears in both meta-train and meta-test. The encoder $f_\phi$ can cheat: instead of learning <em>how to compare arbitrary unseen objects</em>, it simply memorizes a fixed cluster for golden retrievers during training. Accuracy on seen classes looks like 99%, while true generalization to a genuinely novel class (e.g., "platypus") collapses to near-random guessing.
+            </li>
+            <li>
+              <strong>What breaks if you compute the meta-loss on the Support Set $\mathcal{S}_i$ instead of the Query Set $\mathcal{Q}_i$?</strong>
+              In a 1-shot episode ($K=1$), the prototype of class $k$ <em>is</em> the single support point itself ($\mathbf{c}_k = f_\phi(\mathbf{x}_k)$). Its distance to itself is trivially $d(\mathbf{c}_k, \mathbf{c}_k) = 0$, yielding zero loss with zero learning signal! Evaluating on held-out queries $\mathcal{Q}_i$ forces the embedding to generalize across different instances of the same class.
+            </li>
+          </ul>
         </div>
 
         <div class="table-wrap">
@@ -386,63 +414,201 @@
         <!-- 3.1 Matching Networks -->
         <h3>3.1 Matching Networks (Vinyals et al., NeurIPS 2016)</h3>
         <p>
-          Matching Networks formulate few-shot classification as a <strong>differentiable attention-based kernel</strong>
-          over the support set $\mathcal{S} = \{(\mathbf{x}_i, \mathbf{y}_i)\}_{i=1}^{NK}$, where $\mathbf{y}_i \in \{0,1\}^N$
-          is the one-hot label vector of support example $i$. The predicted label distribution for a query $\mathbf{x}^*$ is:
+          Suppose you are given a labeled support set $\mathcal{S} = \{(\mathbf{x}_i, \mathbf{y}_i)\}_{i=1}^{NK}$ and a new
+          query image $\mathbf{x}^*$. The simplest non-parametric idea in machine learning is $k$-Nearest Neighbors: compare
+          $\mathbf{x}^*$ to every support image and let the closest neighbors vote on the label. Matching Networks make this
+          entire voting process <strong>smooth and differentiable</strong> by turning neighbor weights into a Softmax
+          attention kernel over cosine similarities:
         </p>
-        <div class="math-block">
-          $$\begin{aligned}
-          \textcolor{#d97706}{\hat{\mathbf{y}}(\mathbf{x}^*)} &= \sum_{i=1}^{NK} \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)}\,\mathbf{y}_i, \\[8pt]
-          \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)} &= \frac{\exp\!\Big(\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_i)}\big)\Big)}{\sum_{j=1}^{NK} \exp\!\Big(\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_j)}\big)\Big)}
-          \end{aligned}$$
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Matching Networks — Differentiable Attention Kernel</span>
+            <span class="eq-num-badge">Eq. (1)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \textcolor{#d97706}{\hat{\mathbf{y}}(\mathbf{x}^*)} &= \sum_{i=1}^{NK} \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)}\,\mathbf{y}_i, \\[8pt]
+            \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)} &= \frac{\exp\!\Big(\gamma\,\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_i)}\big)\Big)}{\sum_{j=1}^{NK} \exp\!\Big(\gamma\,\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_j)}\big)\Big)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Compare the query's embedding against <em>every individual</em> support example using cosine similarity, turn those scores into attention weights that sum to 1, and predict the query's class distribution as a weighted average of the support labels.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathbf{y}_i$</td><td>One-hot label of support sample $i$</td><td class="shape-col">Vector [N], stacked [N·K, N]</td></tr>
+                <tr><td class="sym-col">$f_\theta(\mathbf{x}^*),\, g_\theta(\mathbf{x}_i)$</td><td>Query &amp; support embedding encoders</td><td class="shape-col">[N_q, d] and [N·K, d]</td></tr>
+                <tr><td class="sym-col">$\cos(\mathbf{u}, \mathbf{v})$</td><td>$\frac{\mathbf{u}^\top \mathbf{v}}{\|\mathbf{u}\|_2 \|\mathbf{v}\|_2}$ (cosine of angle)</td><td class="shape-col">Scalar in [-1, 1]</td></tr>
+                <tr><td class="sym-col">$a(\mathbf{x}^*, \mathbf{x}_i)$</td><td>Attention weight on support point $i$</td><td class="shape-col">Matrix [N_q, N·K], rows sum to 1</td></tr>
+                <tr><td class="sym-col">$\gamma$</td><td>Inverse temperature scale ($1/\tau$)</td><td class="shape-col">Positive scalar (sharpens Softmax)</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <p>
-          Here, $\cos(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u}^\top \mathbf{v}}{\|\mathbf{u}\|_2 \|\mathbf{v}\|_2}$ is cosine
-          similarity. Because $\sum_{i=1}^{NK} a(\mathbf{x}^*, \mathbf{x}_i) = 1$ and $a \ge 0$, $\hat{\mathbf{y}}$ is a valid
-          probability distribution over the $N$ classes—essentially a learned <em>Nadaraya–Watson kernel regressor</em> in
-          embedding space.
-        </p>
+
         <p>
           <strong>Full Context Embeddings (FCE):</strong> Encoding each support example independently ignores the rest of the
-          episode (e.g., classifying a "husky" is harder when "wolf" is also in $\mathcal{S}$ than when "airplane" is). Vinyals
-          et al. therefore optionally contextualize embeddings using the full support set:
+          episode (distinguishing a "husky" from a "wolf" requires sharper facial cues than distinguishing a "husky" from a
+          "school bus"). Vinyals et al. optionally contextualize embeddings using the full support set: a bidirectional LSTM
+          refines support embeddings $g_\theta(\mathbf{x}_i; \mathcal{S}) = \overrightarrow{\mathbf{h}}_i + \overleftarrow{\mathbf{h}}_i + g'(\mathbf{x}_i)$,
+          while an <em>attLSTM</em> performs $T$ content-based attention reads over $\mathcal{S}$ to refine $f_\theta(\mathbf{x}^*; \mathcal{S})$.
         </p>
-        <ul>
-          <li>
-            <strong>Support Encoder $g_\theta(\mathbf{x}_i; \mathcal{S})$:</strong> A bidirectional LSTM runs over the base CNN
-            features $g'(\mathbf{x}_i)$ of all support examples, yielding contextualized embeddings
-            $g(\mathbf{x}_i; \mathcal{S}) = \overrightarrow{\mathbf{h}}_i + \overleftarrow{\mathbf{h}}_i + g'(\mathbf{x}_i)$.
-          </li>
-          <li>
-            <strong>Query Encoder $f_\theta(\mathbf{x}^*; \mathcal{S})$:</strong> An <em>attLSTM</em> performs $T$ read steps of
-            content-based attention over the support set $\mathcal{S}$, iteratively refining the query representation before
-            computing final cosine similarities.
-          </li>
-        </ul>
 
         <!-- 3.2 Prototypical Networks -->
         <h3>3.2 Prototypical Networks (Snell et al., NeurIPS 2017)</h3>
         <p>
-          Prototypical Networks impose a stronger, cleaner inductive bias: there exists an embedding space $\mathbb{R}^d$ in which
-          all examples of class $k$ cluster around a single representative point—its <strong>prototype $\mathbf{c}_k$</strong>.
-          Let $\mathcal{S}_k \subset \mathcal{S}$ denote the $K$ support examples belonging to class $k$. The prototype is the
-          arithmetic mean of their embeddings:
+          Matching Networks compare every query against all $N \cdot K$ support points, costing $O(NK)$ per query and
+          storing every support vector. <strong>Prototypical Networks</strong> ask a simpler, stronger question:
+          <em>what if each class $k$ can be summarized by a single representative vector—its arithmetic mean (prototype) $\mathbf{c}_k$?</em>
         </p>
-        <div class="math-block">
-          $$\textcolor{#059669}{\mathbf{c}_k} = \frac{1}{|\mathcal{S}_k|} \sum_{(\mathbf{x}_i, y_i) \in \mathcal{S}_k} \textcolor{#1d4ed8}{f_\phi(\mathbf{x}_i)} \;\in\; \mathbb{R}^d$$
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Class Prototype Computation (Mean Centroid)</span>
+            <span class="eq-num-badge">Eq. (2)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\textcolor{#059669}{\mathbf{c}_k} = \frac{1}{|\mathcal{S}_k|} \sum_{(\mathbf{x}_i, y_i) \in \mathcal{S}_k} \textcolor{#1d4ed8}{f_\phi(\mathbf{x}_i)} \;\in\; \mathbb{R}^d$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Embed all $K$ support examples belonging to class $k$ into $\mathbb{R}^d$ and average their coordinates to obtain one clean center-of-mass point $\mathbf{c}_k$ for that class.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathcal{S}_k$</td><td>Subset of support examples with label $k$</td><td class="shape-col">Size $|\mathcal{S}_k| = K$</td></tr>
+                <tr><td class="sym-col">$f_\phi(\mathbf{x}_i)$</td><td>Neural encoder (e.g., Conv4 / ViT)</td><td class="shape-col">All supports: [N, K, d]</td></tr>
+                <tr><td class="sym-col">$\mathbf{c}_k$</td><td>Class-$k$ prototype (centroid vector)</td><td class="shape-col">Stacked prototypes: [N, d]</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <p>
-          Given a distance function $d: \mathbb{R}^d \times \mathbb{R}^d \to [0, +\infty)$, the class posterior for a query
-          $\mathbf{x}^*$ is a softmax over the <em>negative distances</em> to all $N$ prototypes:
-        </p>
-        <div class="math-block">
-          $$\textcolor{#d97706}{p_\phi(y = k \mid \mathbf{x}^*)} = \frac{\exp\!\Big(-\textcolor{#7c3aed}{d}\big(\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)},\, \textcolor{#059669}{\mathbf{c}_k}\big)\Big)}{\sum_{k'=1}^{N} \exp\!\Big(-\textcolor{#7c3aed}{d}\big(\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)},\, \textcolor{#059669}{\mathbf{c}_{k'}}\big)\Big)}$$
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Prototypical Posterior &amp; Episodic Negative Log-Likelihood</span>
+            <span class="eq-num-badge">Eq. (3) &amp; (4)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \textcolor{#d97706}{p_\phi(y = k \mid \mathbf{x}^*)} &= \frac{\exp\!\Big(-\textcolor{#7c3aed}{d}\big(\textcolor{#e11d48}{\mathbf{z}^*},\, \textcolor{#059669}{\mathbf{c}_k}\big)\Big)}{\sum_{k'=1}^{N} \exp\!\Big(-\textcolor{#7c3aed}{d}\big(\textcolor{#e11d48}{\mathbf{z}^*},\, \textcolor{#059669}{\mathbf{c}_{k'}}\big)\Big)}, \qquad \text{(Eq. 3)} \\[10pt]
+            J(\phi) &= -\log \textcolor{#d97706}{p_\phi(y = y^* \mid \mathbf{x}^*)} = d(\mathbf{z}^*, \mathbf{c}_{y^*}) + \log \sum_{k=1}^{N} \exp\!\big(-d(\mathbf{z}^*, \mathbf{c}_k)\big) \qquad \text{(Eq. 4)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Measure the distance from the query $\mathbf{z}^* = f_\phi(\mathbf{x}^*)$ to every class prototype $\mathbf{c}_k$, negate the distances so <em>closer = higher score</em>, apply Softmax to get class probabilities, and penalize the model with cross-entropy loss $-\log p(y^*)$ on the true class.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathbf{z}^* = f_\phi(\mathbf{x}^*)$</td><td>Embedded query vector</td><td class="shape-col">Single [d], Query batch [N_q, d]</td></tr>
+                <tr><td class="sym-col">$d(\mathbf{z}^*, \mathbf{c}_k)$</td><td>Squared Euclidean $\|\mathbf{z}^* - \mathbf{c}_k\|_2^2$</td><td class="shape-col">Distance matrix [N_q, N]</td></tr>
+                <tr><td class="sym-col">$p_\phi(y=k \mid \mathbf{x}^*)$</td><td>Predicted probability that query is class $k$</td><td class="shape-col">Probability matrix [N_q, N]</td></tr>
+                <tr><td class="sym-col">$J(\phi)$</td><td>Cross-entropy (NLL) loss for true label $y^*$</td><td class="shape-col">Scalar loss (minimized via SGD)</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <p>
-          The encoder parameters $\phi$ are trained end-to-end by minimizing the episodic negative log-likelihood over the query set:
-        </p>
-        <div class="math-block">
-          $$J(\phi) = -\frac{1}{|\mathcal{Q}|} \sum_{(\mathbf{x}^*, y^*) \in \mathcal{Q}} \log \textcolor{#d97706}{p_\phi(y = y^* \mid \mathbf{x}^*)}$$
+
+        <!-- Scalar-First Intuition + Zero-Leap Gradient Derivation -->
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">Scalar-First Warmup &amp; Zero-Leap Derivation: Differentiating the Prototypical Loss $J(\phi)$</div>
+          <p>
+            Before differentiating with vectors, check the <strong>1D scalar case</strong> ($z, c_k \in \mathbb{R}$):
+            the squared distance is $d(z, c_k) = (z - c_k)^2$, whose derivative is simply $\frac{\partial d}{\partial z} = 2(z - c_k)$
+            and $\frac{\partial d}{\partial c_k} = -2(z - c_k)$. Every vector gradient below follows this exact same rule component-by-component!
+          </p>
+          <p>
+            Now let us differentiate $J = d(\mathbf{z}^*, \mathbf{c}_{y^*}) + \log \sum_{k=1}^N \exp(-d(\mathbf{z}^*, \mathbf{c}_k))$
+            with respect to $\mathbf{z}^*$ <strong>without skipping a single algebra step</strong>:
+          </p>
+          $$\begin{aligned}
+          \frac{\partial J}{\partial \mathbf{z}^*}
+          &= \frac{\partial}{\partial \mathbf{z}^*} d(\mathbf{z}^*, \mathbf{c}_{y^*})
+           + \frac{\partial}{\partial \mathbf{z}^*} \log \sum_{k=1}^{N} \exp\!\big(-d(\mathbf{z}^*, \mathbf{c}_k)\big)
+           && \text{(Sum Rule)} \\[8pt]
+          &= 2(\mathbf{z}^* - \mathbf{c}_{y^*})
+           + \frac{1}{\sum_{j=1}^{N} \exp(-d_j)} \sum_{k=1}^{N} \frac{\partial}{\partial \mathbf{z}^*} \exp\!\big(-d(\mathbf{z}^*, \mathbf{c}_k)\big)
+           && \text{(Log Derivative } \tfrac{d}{du}\log u = \tfrac{1}{u}\text{)} \\[8pt]
+          &= 2(\mathbf{z}^* - \mathbf{c}_{y^*})
+           + \sum_{k=1}^{N} \frac{\exp(-d_k)}{\sum_{j=1}^{N} \exp(-d_j)} \cdot \Big(-\frac{\partial}{\partial \mathbf{z}^*} d(\mathbf{z}^*, \mathbf{c}_k)\Big)
+           && \text{(Chain Rule on } e^{-d_k}\text{)} \\[8pt]
+          &= 2(\mathbf{z}^* - \mathbf{c}_{y^*})
+           - \sum_{k=1}^{N} p_k \cdot 2(\mathbf{z}^* - \mathbf{c}_k)
+           && \text{(Substitute } p_k = \tfrac{e^{-d_k}}{\sum_j e^{-d_j}}\text{)} \\[8pt]
+          &= 2\mathbf{z}^* - 2\mathbf{c}_{y^*} - 2\Big(\underbrace{\sum_{k=1}^{N} p_k}_{= 1}\Big)\mathbf{z}^* + 2\sum_{k=1}^{N} p_k \mathbf{c}_k
+           && \text{(Expand \& use } \textstyle\sum_k p_k = 1\text{)} \\[8pt]
+          &= 2\Bigg(\underbrace{\sum_{k=1}^{N} p_k \mathbf{c}_k}_{\mathbb{E}_p[\mathbf{c}]} - \mathbf{c}_{y^*}\Bigg)
+           && \text{(Cancel } 2\mathbf{z}^*\text{ \& factor } \mathbb{E}_p[\mathbf{c}]\text{)}
+          \end{aligned}$$
+          <p>
+            <strong>Physical Meaning of $\mathbb{E}_p[\mathbf{c}]$:</strong>
+            The term $\mathbb{E}_p[\mathbf{c}] = \sum_{k=1}^N p_k \mathbf{c}_k$ is the <em>probability-weighted center of mass of all prototypes</em>—literally where the model currently "thinks" the query belongs.
+            Since gradient descent updates $\mathbf{z}^* \leftarrow \mathbf{z}^* - \eta \frac{\partial J}{\partial \mathbf{z}^*} = \mathbf{z}^* + 2\eta(\mathbf{c}_{y^*} - \mathbb{E}_p[\mathbf{c}])$,
+            every training step pulls $\mathbf{z}^*$ <strong>toward the true prototype $\mathbf{c}_{y^*}$</strong> and pushes it <strong>away from the model's mistaken center of mass</strong>!
+          </p>
+          <p>
+            By the exact same chain rule with respect to any prototype $\mathbf{c}_k$ (using indicator $\mathbb{I}[k = y^*] = 1$ if $k = y^*$ else $0$):
+          </p>
+          $$\begin{aligned}
+          \frac{\partial J}{\partial \mathbf{c}_k}
+          &= \mathbb{I}[k = y^*] \cdot \big(-2(\mathbf{z}^* - \mathbf{c}_k)\big) + p_k \cdot \big(+2(\mathbf{z}^* - \mathbf{c}_k)\big)
+           && \text{(Chain Rule on } d_k\text{)} \\[6pt]
+          &= 2\big(p_k - \mathbb{I}[k = y^*]\big)(\mathbf{z}^* - \mathbf{c}_k).
+           && \text{(Factor } 2(\mathbf{z}^* - \mathbf{c}_k)\text{)}
+          \end{aligned}$$
+        </div>
+
+        <!-- Step-by-Step Linear Voronoi Boundary Derivation -->
+        <div class="callout intuition">
+          <div class="callout-title">Why Squared Euclidean Distance Creates Linear Voronoi Boundaries (Zero-Skip Algebra)</div>
+          <p>
+            Where is the decision boundary between Class 1 ($\mathbf{c}_1$) and Class 2 ($\mathbf{c}_2$)? It is the set of points
+            $\mathbf{z}$ that are equidistant from both prototypes: $\|\mathbf{z} - \mathbf{c}_1\|_2^2 - \|\mathbf{z} - \mathbf{c}_2\|_2^2 = 0$.
+            Expand both squares step by step:
+          </p>
+          $$\begin{aligned}
+          \|\mathbf{z} - \mathbf{c}_1\|_2^2 - \|\mathbf{z} - \mathbf{c}_2\|_2^2 &= 0 \\[6pt]
+          \big(\|\mathbf{z}\|_2^2 - 2\mathbf{c}_1^\top \mathbf{z} + \|\mathbf{c}_1\|_2^2\big) - \big(\|\mathbf{z}\|_2^2 - 2\mathbf{c}_2^\top \mathbf{z} + \|\mathbf{c}_2\|_2^2\big) &= 0 && \text{(Expand } \|\mathbf{a}-\mathbf{b}\|_2^2\text{)} \\[6pt]
+          \underbrace{2(\mathbf{c}_2 - \mathbf{c}_1)^\top}_{\mathbf{w}^\top} \mathbf{z} + \underbrace{\big(\|\mathbf{c}_1\|_2^2 - \|\mathbf{c}_2\|_2^2\big)}_{b} &= 0 && \text{(Cancel } \|\mathbf{z}\|_2^2\text{!)}
+          \end{aligned}$$
+          <p>
+            The quadratic term $\|\mathbf{z}\|_2^2$ cancels out completely! What remains is a pure linear hyperplane
+            $\mathbf{w}^\top \mathbf{z} + b = 0$—the exact perpendicular bisector between $\mathbf{c}_1$ and $\mathbf{c}_2$.
+            That is why a Prototypical Network is a <strong>linear classifier in the learned embedding space</strong> (all nonlinearity lives inside $f_\phi$).
+          </p>
+        </div>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If... (Prototypical &amp; Metric Diagnostics)</div>
+          <ul>
+            <li>
+              <strong>What breaks if you use unscaled Cosine distance ($d_{\cos} = 1 - \cos\theta$) without a temperature scale $\gamma$?</strong>
+              Cosine distance is strictly trapped in $[0, 2]$. Even if the query aligns $100\%$ with the true prototype ($d_{\cos}=0$) and is completely opposite to every other class ($d_{\cos}=2$), the Softmax ratio $e^0 / e^{-2} = e^2 \approx 7.39$ caps confidence in a 20-way task at $28\%$! Multiplying logits by a learnable inverse temperature $\gamma = 1/\tau$ (e.g., $\gamma \in [10, 20]$) restores sharp decision boundaries.
+            </li>
+            <li>
+              <strong>What breaks if a class is multimodal (e.g., two distant sub-clusters)?</strong>
+              Averaging two opposite clusters places the prototype $\mathbf{c}_k$ right in the empty midpoint between them—possibly inside a rival class's territory! Matching Networks avoid this because their attention kernel evaluates every individual support point (you can test this live with the <em>Bimodal Class</em> preset in Layer 5).
+            </li>
+            <li>
+              <strong>What breaks in 1-Shot ($K=1$) if the single support image is noisy or occluded?</strong>
+              With $K=1$, $\mathbf{c}_k = f_\phi(\mathbf{x}_k)$ has zero variance averaging. The entire Voronoi cell shifts with that one outlier—making strong pretrained/meta-learned invariance in $f_\phi$ essential.
+            </li>
+          </ul>
         </div>
 
         <!-- PROOF 1 -->
@@ -563,23 +729,84 @@
         <!-- 3.3 Zero-Shot Learning -->
         <h3>3.3 Zero-Shot Learning ($K = 0$) via Semantic Prototypes</h3>
         <p>
-          When $K = 0$, we have no visual support set $\mathcal{S}_k$. Instead, each class $k$ is specified by a
-          <strong>semantic descriptor</strong> $\mathbf{v}_k \in \mathbb{R}^{d_s}$ (e.g., a binary attribute vector such as
-          <code>[has_stripes, has_tail, lives_in_water]</code> or a pretrained language embedding of a text prompt like
-          <code>"a photo of a snow leopard"</code>). Prototypical Networks generalize seamlessly to Zero-Shot Learning by
-          learning a semantic projection network $h_\psi: \mathbb{R}^{d_s} \to \mathbb{R}^d$ that generates the prototype directly:
+          When $K = 0$, we have no visual support images $\mathcal{S}_k$ at all. Instead, each class $k$ is described by a
+          <strong>semantic vector</strong> $\mathbf{v}_k \in \mathbb{R}^{d_s}$—such as a binary attribute profile
+          <code>[has_stripes, has_tail, lives_in_water]</code> or a language embedding of <code>"a photo of a snow leopard"</code>.
+          Zero-Shot Prototypical Networks replace the visual average $\mathbf{c}_k$ with a learned semantic projection $h_\psi(\mathbf{v}_k)$:
         </p>
-        <div class="math-block">
-          $$\begin{aligned}
-          \textcolor{#059669}{\mathbf{c}_k^{\text{ZSL}}} &= h_\psi(\mathbf{v}_k), \\[8pt]
-          \textcolor{#d97706}{p_{\phi,\psi}(y=k \mid \mathbf{x}^*)} &= \frac{\exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_k)}\|_2^2\big)}{\sum_{k'=1}^{N} \exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_{k'})}\|_2^2\big)}
-          \end{aligned}$$
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Zero-Shot Semantic Prototypes ($K = 0$)</span>
+            <span class="eq-num-badge">Eq. (5)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \textcolor{#059669}{\mathbf{c}_k^{\text{ZSL}}} &= h_\psi(\mathbf{v}_k), \\[8pt]
+            \textcolor{#d97706}{p_{\phi,\psi}(y=k \mid \mathbf{x}^*)} &= \frac{\exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_k)}\|_2^2\big)}{\sum_{k'=1}^{N} \exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_{k'})}\|_2^2\big)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Project each class's text or attribute description $\mathbf{v}_k$ directly into the visual embedding space to synthesize its prototype $\mathbf{c}_k^{\text{ZSL}}$, then classify query images by nearest semantic prototype.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathbf{v}_k$</td><td>Class-$k$ attribute or text descriptor</td><td class="shape-col">Semantic matrix [N, d_s]</td></tr>
+                <tr><td class="sym-col">$h_\psi(\cdot)$</td><td>Semantic projection network (MLP / Text Transformer)</td><td class="shape-col">Maps [N, d_s] → [N, d]</td></tr>
+                <tr><td class="sym-col">$\mathbf{c}_k^{\text{ZSL}}$</td><td>Synthesized zero-shot class prototype</td><td class="shape-col">Prototype matrix [N, d]</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
+
+        <h3>3.4 Conceptual Comparison: Matching vs. Prototypical vs. Zero-Shot</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Architecture</th>
+                <th>Class Representation</th>
+                <th>Query Cost</th>
+                <th>Multimodal Classes?</th>
+                <th>Key Trade-Off</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Matching Networks</strong></td>
+                <td>All $K$ individual support points</td>
+                <td class="mono">O(N · K)</td>
+                <td>Yes (differentiable $k$-NN kernel)</td>
+                <td>Flexible shapes, but higher memory &amp; noise sensitivity.</td>
+              </tr>
+              <tr>
+                <td><strong>Prototypical Networks</strong></td>
+                <td>Single mean centroid $\mathbf{c}_k$</td>
+                <td class="mono">O(N)</td>
+                <td>No (unimodal linear Voronoi)</td>
+                <td>Low variance &amp; fast $O(N)$ inference; ideal for convex clusters.</td>
+              </tr>
+              <tr>
+                <td><strong>Zero-Shot ProtoNets / CLIP</strong></td>
+                <td>Projected semantic vector $h_\psi(\mathbf{v}_k)$</td>
+                <td class="mono">O(N)</td>
+                <td>No (single text/attribute anchor)</td>
+                <td>Requires $K=0$ images, but faces visual–semantic domain shift.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
         <div class="callout frontier">
           <div class="callout-title">Modern Frontier Bridge · From Zero-Shot ProtoNets to CLIP &amp; Multimodal Foundation Models</div>
           <p>
             Modern vision-language foundation models like <strong>CLIP</strong> (Radford et al., 2021) and <strong>SigLIP</strong>
-            are direct large-scale descendants of this formulation: they replace squared Euclidean distance with $\ell_2$-normalized
+            are direct large-scale descendants of Eq. (5): they replace squared Euclidean distance with $\ell_2$-normalized
             cosine similarity scaled by a learnable inverse temperature $\gamma = \exp(t)$, pairing an image encoder $f_\phi$ with
             a Transformer text encoder $h_\psi$ whose prompt embeddings act as zero-shot class prototypes.
           </p>
@@ -595,9 +822,15 @@
 
         <p>
           Let us trace a complete forward and backward pass of a Prototypical Network on a concrete <strong>3-way 2-shot</strong>
-          episode where the encoder outputs 2D vectors ($d = 2$). Every single intermediate number, probability, loss, and
-          gradient below is verifiable by hand.
+          episode ($N=3$, $K=2$, $N_q=1$, embedding dimension $d = 2$). Follow the exact tensor shape pipeline from start to finish:
         </p>
+        <div class="callout worked">
+          <div class="callout-title">End-to-End Tensor Shape Pipeline</div>
+          <p class="mono" style="font-family:var(--font-mono);font-size:0.86rem;">
+            Support Emb <strong>[N=3, K=2, d=2]</strong> &rarr; Mean over K (Eq. 2) &rarr; Prototypes <strong>[N=3, d=2]</strong>
+            &rarr; Pairwise Dist w/ Query <strong>[N_q=1, d=2]</strong> (Eq. 3) &rarr; Logits/Probs <strong>[N_q=1, N=3]</strong> &rarr; Scalar NLL Loss (Eq. 4)
+          </p>
+        </div>
 
         <div class="step-card">
           <div class="step-header"><span class="step-num">1</span> Compute Exact Class Prototypes $\mathbf{c}_k \in \mathbb{R}^2$</div>
@@ -913,31 +1146,32 @@ class PrototypicalNetwork(nn.Module):
 
     def forward(
         self,
-        support_x: torch.Tensor,  # [N * K, C, H, W]
-        support_y: torch.Tensor,  # [N * K] in {0, ..., N-1}
-        query_x: torch.Tensor,    # [Q, C, H, W]
+        support_x: torch.Tensor,  # Shape: [N * K, C, H, W]
+        support_y: torch.Tensor,  # Shape: [N * K] with class ids in {0, ..., N-1}
+        query_x: torch.Tensor,    # Shape: [N_q, C, H, W]
         n_way: int,
     ) -&gt; torch.Tensor:
-        z_support = self.encoder(support_x)  # [N*K, D]
-        z_query = self.encoder(query_x)      # [Q, D]
+        z_support = self.encoder(support_x)  # f_phi(x_i), shape: [N*K, d]
+        z_query = self.encoder(query_x)      # f_phi(x*),  shape: [N_q, d]
 
-        # Compute class prototypes c_k = mean(z_i for y_i == k) -&gt; [N, D]
+        # Eq. (2) — Class prototypes c_k = mean over K shots -> shape: [N, d]
         prototypes = torch.stack([
             z_support[support_y == k].mean(dim=0) for k in range(n_way)
         ])
 
         if self.metric == "euclidean":
-            # Squared Euclidean distance matrix [Q, N] via broadcasting
+            # Eq. (3) — Squared Euclidean distances d(z*, c_k), shape: [N_q, N]
             dists = torch.cdist(z_query, prototypes, p=2).pow(2)
-            logits = -self.scale * dists
+            logits = -self.scale * dists     # Negative distance logits, shape: [N_q, N]
         elif self.metric == "cosine":
-            z_q = F.normalize(z_query, p=2, dim=-1)
-            c_k = F.normalize(prototypes, p=2, dim=-1)
-            logits = self.scale * (z_q @ c_k.T)  # [Q, N]
+            # Theorem 1.2 — L2-normalized cosine similarity scaled by gamma
+            z_q = F.normalize(z_query, p=2, dim=-1)      # [N_q, d]
+            c_k = F.normalize(prototypes, p=2, dim=-1)   # [N, d]
+            logits = self.scale * (z_q @ c_k.T)          # [N_q, N]
         else:
             raise ValueError(f"Unknown metric: {self.metric}")
 
-        return logits  # Pass directly to F.cross_entropy(logits, query_y)
+        return logits  # Pass to F.cross_entropy(logits, query_y) for Eq. (4) NLL loss
 
 
 class MatchingNetwork(nn.Module):
@@ -949,20 +1183,20 @@ class MatchingNetwork(nn.Module):
 
     def forward(
         self,
-        support_x: torch.Tensor,  # [N * K, C, H, W]
-        support_y: torch.Tensor,  # [N * K] in {0, ..., N-1}
-        query_x: torch.Tensor,    # [Q, C, H, W]
+        support_x: torch.Tensor,  # Shape: [N * K, C, H, W]
+        support_y: torch.Tensor,  # Shape: [N * K] in {0, ..., N-1}
+        query_x: torch.Tensor,    # Shape: [N_q, C, H, W]
         n_way: int,
     ) -&gt; torch.Tensor:
-        z_s = F.normalize(self.encoder(support_x), p=2, dim=-1)  # [N*K, D]
-        z_q = F.normalize(self.encoder(query_x), p=2, dim=-1)    # [Q, D]
+        z_s = F.normalize(self.encoder(support_x), p=2, dim=-1)  # g_theta(x_i), [N*K, d]
+        z_q = F.normalize(self.encoder(query_x), p=2, dim=-1)    # f_theta(x*),  [N_q, d]
 
-        # Attention weights a(x*, x_i) over all support points: [Q, N*K]
+        # Eq. (1) — Softmax cosine attention a(x*, x_i) over all supports, shape: [N_q, N*K]
         attn = F.softmax(self.scale * (z_q @ z_s.T), dim=-1)
 
-        # Aggregate attention probabilities by one-hot support labels: [N*K, N]
+        # Eq. (1) — Weighted average of one-hot support labels [N*K, N] -> probs [N_q, N]
         y_onehot = F.one_hot(support_y, num_classes=n_way).float()
-        probs = attn @ y_onehot  # [Q, N]
+        probs = attn @ y_onehot  # [N_q, N]
         return torch.log(probs.clamp_min(1e-12))  # Pass to F.nll_loss(log_probs, query_y)
 
 

@@ -1237,6 +1237,177 @@ a:hover {
 }
 
 /* ==========================================================================
+   Deep Clarity Pedagogical Blocks (Plain English, Symbol Decoder, Scalar Warmup, What Breaks)
+   ========================================================================== */
+.eq-card {
+  border: 1.5px solid #ddd6fe;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  margin: 1.35rem 0;
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.eq-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 1rem;
+  background: linear-gradient(90deg, #eef2ff, #f5f3ff);
+  border-bottom: 1px solid #ddd6fe;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #4338ca;
+  letter-spacing: 0.03em;
+}
+
+.eq-num-badge {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: #4f46e5;
+  color: #ffffff;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.eq-card-body {
+  padding: 0.85rem 1.25rem;
+  background: linear-gradient(180deg, #fafaff 0%, #ffffff 100%);
+  text-align: center;
+  min-width: 0;
+}
+
+.plain-english {
+  padding: 0.85rem 1.15rem;
+  background: #f0fdfa;
+  border-top: 1px solid #ccfbf1;
+  font-size: 0.92rem;
+  line-height: 1.75;
+  color: #134e4a;
+}
+
+.plain-english strong {
+  color: #0f766e;
+}
+
+.symbol-decoder {
+  border-top: 1px solid var(--border-light);
+  padding: 0.75rem 1.15rem 0.9rem;
+  background: #f8fafc;
+}
+
+.symbol-decoder-title {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  margin-bottom: 0.5rem;
+}
+
+.symbol-decoder table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.symbol-decoder th,
+.symbol-decoder td {
+  padding: 0.42rem 0.6rem;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.6;
+}
+
+.symbol-decoder th {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.symbol-decoder tr:last-child td {
+  border-bottom: none;
+}
+
+.symbol-decoder .sym-col {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.symbol-decoder .shape-col {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: #4f46e5;
+  white-space: nowrap;
+}
+
+.scalar-warmup {
+  border: 1.5px solid #99f6e4;
+  border-left: 5px solid #0d9488;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 45%);
+  padding: 1.2rem 1.35rem;
+  margin: 1.35rem 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.scalar-warmup-title {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #0f766e;
+  margin-bottom: 0.6rem;
+}
+
+.what-breaks {
+  border: 1.5px solid #fecdd3;
+  border-left: 5px solid #e11d48;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #fff1f2 0%, #ffffff 45%);
+  padding: 1.15rem 1.35rem;
+  margin: 1.35rem 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.what-breaks-title {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #be123c;
+  margin-bottom: 0.6rem;
+}
+
+.what-breaks ul {
+  margin: 0;
+  padding-left: 1.35rem;
+}
+
+.what-breaks li {
+  margin-bottom: 0.75rem;
+  line-height: 1.85;
+}
+
+.what-breaks li:last-child {
+  margin-bottom: 0;
+}
+
+/* ==========================================================================
    Collapsible Proof Drawers (Slate / Indigo Interactive Accordion)
    ========================================================================== */
 details.proof {

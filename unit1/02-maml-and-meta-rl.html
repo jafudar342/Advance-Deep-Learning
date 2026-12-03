@@ -114,14 +114,28 @@
         </ol>
 
         <div class="callout motivation">
-          <div class="callout-title">The MAML Paradigm: Learning an Initialization for Rapid Gradient Descent</div>
+          <div class="callout-title">The MAML Paradigm: "A Good Starting Point" vs. "A Good Compromise Model"</div>
           <p>
-            <strong>Model-Agnostic Meta-Learning (MAML)</strong> (Finn et al., ICML 2017) asks a radically general question:
-            <em>Can we directly optimize an initial parameter vector $\theta$ so that taking just $K \in \{1,\dots,5\}$ steps
-            of gradient descent on a new task's support set lands directly at that task's optimum?</em>
-            Because gradient descent works on any differentiable loss—classification, regression, or RL policy gradients—MAML
+            Standard multi-task pretraining asks: <em>"Which single parameter vector $\theta_{\text{MTL}}$ performs least badly across all tasks right now?"</em>
+            <strong>Model-Agnostic Meta-Learning (MAML)</strong> (Finn et al., ICML 2017) asks a fundamentally different question:
+            <em>"Which starting point $\theta_{\text{MAML}}$ is only <strong>1 to 5 gradient steps away</strong> from the optimal solution of every task?"</em>
+            Because gradient descent works on any differentiable objective—classification, regression, or RL policy gradients—MAML
             is completely <strong>model-agnostic</strong>.
           </p>
+        </div>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If... (Pretraining vs. Optimization-Based Meta-Learning)</div>
+          <ul>
+            <li>
+              <strong>What breaks if you just pretrain a multi-task model and fine-tune it on 5 examples?</strong>
+              Multi-task ERM pulls $\theta_{\text{MTL}}$ toward the steepest, highest-loss tasks to minimize <em>zero-shot</em> error. If a new task has flatter curvature or conflicting gradients, 1–5 fine-tuning steps barely budge $\theta_{\text{MTL}}$—or worse, overfit the 5 examples and destroy pretrained features.
+            </li>
+            <li>
+              <strong>What breaks if you try to apply Prototypical Networks to robotic locomotion or sinusoid regression?</strong>
+              There are no discrete class centroids $\mathbf{c}_k$ to average! A quadruped robot adapting to icy terrain needs to update its continuous policy weights $\pi_\theta(a \mid s)$ via gradient steps—not measure Euclidean distance to an image prototype.
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -257,59 +271,138 @@
           <span class="legend-item"><span class="legend-swatch" style="background:#d97706"></span> Query loss $\textcolor{#d97706}{\mathcal{L}_i^{\text{val}}}$</span>
         </div>
 
-        <h3>3.1 The MAML Bi-Level Optimization Problem</h3>
-        <p>
-          Given a task distribution $p(\mathcal{T})$, each sampled task $\mathcal{T}_i \sim p(\mathcal{T})$ provides a
-          support set $\mathcal{D}_i^{\text{tr}}$ and query set $\mathcal{D}_i^{\text{val}}$. MAML optimizes a nested
-          (bi-level) objective:
-        </p>
-        <div class="math-block">
-          $$\min_{\textcolor{#4f46e5}{\theta}} \;\sum_{\mathcal{T}_i \sim p(\mathcal{T})} \textcolor{#d97706}{\mathcal{L}_{\mathcal{T}_i}^{\text{val}}}\!\big(\textcolor{#0d9488}{\theta_i'}\big) \qquad \text{subject to}\qquad \textcolor{#0d9488}{\theta_i'} = \textcolor{#4f46e5}{\theta} - \textcolor{#f97316}{\alpha} \nabla_{\textcolor{#4f46e5}{\theta}} \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{T}_i}^{\text{tr}}}(\textcolor{#4f46e5}{\theta})$$
-        </div>
-        <p>
-          In the <strong>outer loop</strong>, we update the meta-initialization $\theta$ by differentiating the query loss
-          $\mathcal{L}_i^{\text{val}}(\theta_i')$ with respect to the <em>original</em> parameter $\theta$:
-        </p>
-        <div class="math-block">
-          $$\textcolor{#4f46e5}{\theta} \;\leftarrow\; \textcolor{#4f46e5}{\theta} - \textcolor{#e11d48}{\beta} \nabla_{\textcolor{#4f46e5}{\theta}} \sum_{\mathcal{T}_i \sim p(\mathcal{T})} \textcolor{#d97706}{\mathcal{L}_{\mathcal{T}_i}^{\text{val}}}\!\Big(\textcolor{#4f46e5}{\theta} - \textcolor{#f97316}{\alpha} \nabla_{\textcolor{#4f46e5}{\theta}} \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{T}_i}^{\text{tr}}}(\textcolor{#4f46e5}{\theta})\Big)$$
+        <!-- 1D Scalar Toy MAML Warmup BEFORE multivariable equations -->
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">Scalar-First Warmup: 1D Toy MAML ($f_\theta(x) = \theta x$) With Every Arithmetic Step</div>
+          <p>
+            Before touching Jacobians or Hessians, watch MAML work on a <strong>1-number model</strong> $f_\theta(x) = \theta x$
+            ($\theta \in \mathbb{R}$) starting at $\theta = 0$, with inner LR $\alpha = 0.1$ and outer LR $\beta = 0.2$, across two tiny tasks:
+          </p>
+          <ul>
+            <li>
+              <strong>Task 1 (Gentle Slope $+2$):</strong> Support $(x=1, y=2) \implies \mathcal{L}_1^{\text{tr}}(\theta) = \frac{1}{2}(\theta - 2)^2$;
+              Query $(x=2, y=4) \implies \mathcal{L}_1^{\text{val}}(\theta'_1) = \frac{1}{2}(2\theta'_1 - 4)^2 = 2(\theta'_1 - 2)^2$.
+            </li>
+            <li>
+              <strong>Task 2 (Steep Slope $-1$):</strong> Support $(x=2, y=-2) \implies \mathcal{L}_2^{\text{tr}}(\theta) = \frac{1}{2}(2\theta + 2)^2 = 2(\theta + 1)^2$;
+              Query $(x=1, y=-1) \implies \mathcal{L}_2^{\text{val}}(\theta'_2) = \frac{1}{2}(\theta'_2 + 1)^2$.
+            </li>
+          </ul>
+          <p><strong>Step A — Inner Loop (1 SGD step per task):</strong></p>
+          $$\begin{aligned}
+          \theta'_1 &= \theta - \alpha \frac{d\mathcal{L}_1^{\text{tr}}}{d\theta} = 0 - 0.1(\theta - 2)\big|_{\theta=0} = 0 - 0.1(-2) = \mathbf{0.2} && \text{(Task 1 inner step)} \\[6pt]
+          \theta'_2 &= \theta - \alpha \frac{d\mathcal{L}_2^{\text{tr}}}{d\theta} = 0 - 0.1\cdot 4(\theta + 1)\big|_{\theta=0} = 0 - 0.1(4) = \mathbf{-0.4} && \text{(Task 2 inner step)}
+          \end{aligned}$$
+          <p><strong>Step B — Outer Loop (Chain Rule through $\theta'_i(\theta)$):</strong></p>
+          $$\begin{aligned}
+          \frac{d\mathcal{L}_1^{\text{val}}(\theta'_1)}{d\theta}
+          &= \underbrace{\frac{d\mathcal{L}_1^{\text{val}}}{d\theta'_1}}_{4(0.2 - 2) = -7.2} \cdot \underbrace{\frac{d\theta'_1}{d\theta}}_{1 - \alpha \frac{d^2\mathcal{L}_1^{\text{tr}}}{d\theta^2} = 1 - 0.1(1) = 0.9}
+          = (-7.2)(0.9) = \mathbf{-6.48} && \text{(1D Chain Rule)} \\[8pt]
+          \frac{d\mathcal{L}_2^{\text{val}}(\theta'_2)}{d\theta}
+          &= \underbrace{\frac{d\mathcal{L}_2^{\text{val}}}{d\theta'_2}}_{(-0.4 + 1) = +0.6} \cdot \underbrace{\frac{d\theta'_2}{d\theta}}_{1 - \alpha \frac{d^2\mathcal{L}_2^{\text{tr}}}{d\theta^2} = 1 - 0.1(4) = 0.6}
+          = (+0.6)(0.6) = \mathbf{+0.36} && \text{(1D Chain Rule)} \\[8pt]
+          \theta_{\text{new}} &= \theta - \beta\big(-6.48 + 0.36\big) = 0 - 0.2(-6.12) = \mathbf{+1.224} && \text{(Outer meta-update)}
+          \end{aligned}$$
+          <p>
+            <strong>Aha! Moment:</strong> Look at the factor $1 - \alpha \frac{d^2\mathcal{L}^{\text{tr}}}{d\theta^2}$.
+            Task 2's valley is $4\times$ steeper (curvature $= 4$), so its inner step already jumped $40\%$ of the way to $-1$!
+            The second-derivative factor $(1 - 0.4) = 0.6$ automatically tells the outer loop: <em>"Task 2 adapts quickly on its own—pull $\theta$ mostly toward the slower-adapting Task 1!"</em>
+          </p>
         </div>
 
-        <!-- PROOF 1: Exact 2nd-Order Gradient & HVP -->
+        <h3>3.1 The MAML Bi-Level Optimization Problem</h3>
+        <p>
+          Now lift that exact 1D mechanism to a full neural network with parameter vector $\theta \in \mathbb{R}^P$.
+          Each task $\mathcal{T}_i \sim p(\mathcal{T})$ supplies a support set $\mathcal{D}_i^{\text{tr}}$ and a query set $\mathcal{D}_i^{\text{val}}$.
+          MAML optimizes a nested (bi-level) objective:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>MAML Bi-Level Objective (Inner Adaptation + Outer Meta-Update)</span>
+            <span class="eq-num-badge">Eq. (1)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \text{Inner Loop:} \quad \textcolor{#0d9488}{\theta_i'} &= \textcolor{#4f46e5}{\theta} - \textcolor{#f97316}{\alpha} \nabla_{\textcolor{#4f46e5}{\theta}} \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{T}_i}^{\text{tr}}}(\textcolor{#4f46e5}{\theta}) \\[8pt]
+            \text{Outer Loop:} \quad \textcolor{#4f46e5}{\theta} &\leftarrow \textcolor{#4f46e5}{\theta} - \textcolor{#e11d48}{\beta} \nabla_{\textcolor{#4f46e5}{\theta}} \sum_{\mathcal{T}_i \sim p(\mathcal{T})} \textcolor{#d97706}{\mathcal{L}_{\mathcal{T}_i}^{\text{val}}}\!\big(\textcolor{#0d9488}{\theta_i'}\big)
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> For every task in a meta-batch, take a temporary gradient step on its support data ($\theta \to \theta_i'$), measure how well the <em>adapted</em> weights perform on held-out query data, and differentiate that query loss all the way back through the adaptation step to update the shared starting point $\theta$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathcal{T}_i \sim p(\mathcal{T})$</td><td>Task $i$ sampled from task distribution</td><td>Meta-batch of $B$ distinct tasks</td></tr>
+                <tr><td class="sym-col">$\theta$</td><td>Shared meta-initialization weights</td><td class="shape-col">Vector [P] (all network weights)</td></tr>
+                <tr><td class="sym-col">$\theta_i'$</td><td>Task-specific adapted weights after inner step</td><td class="shape-col">Vector [P] (temporary per task)</td></tr>
+                <tr><td class="sym-col">$\alpha,\; \beta$</td><td>Inner adaptation LR &amp; Outer meta LR</td><td class="shape-col">Positive scalars (or per-param $\boldsymbol{\alpha}$)</td></tr>
+                <tr><td class="sym-col">$\nabla_\theta \mathcal{L}$</td><td>Gradient vector of partial derivatives</td><td class="shape-col">Vector [P] pointing steepest uphill</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Zero-Leap Exact Second-Order Meta-Gradient Expansion</span>
+            <span class="eq-num-badge">Eq. (2)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \nabla_{\textcolor{#4f46e5}{\theta}} \textcolor{#d97706}{\mathcal{L}_i^{\text{val}}}\!\big(\textcolor{#0d9488}{\theta_i'(\theta)}\big)
+            &= \left(\frac{\partial \textcolor{#0d9488}{\theta_i'}}{\partial \textcolor{#4f46e5}{\theta}}\right)^{\!\top} \nabla_{\textcolor{#0d9488}{\theta_i'}} \textcolor{#d97706}{\mathcal{L}_i^{\text{val}}}(\textcolor{#0d9488}{\theta_i'})
+             && \text{(Multivariable Chain Rule)} \\[8pt]
+            &= \left(\frac{\partial}{\partial \theta}\Big[\theta - \alpha \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)\Big]\right)^{\!\top} g_i^{\text{val}}
+             && \text{(Substitute Inner Step } \theta_i'\text{)} \\[8pt]
+            &= \Big(I - \textcolor{#f97316}{\alpha} \nabla_{\textcolor{#4f46e5}{\theta}}^2 \textcolor{#7c3aed}{\mathcal{L}_i^{\text{tr}}}(\textcolor{#4f46e5}{\theta})\Big)^{\!\top} g_i^{\text{val}}
+             && \text{(Differentiate } \theta \to I,\; \nabla \to \nabla^2\text{)} \\[8pt]
+            &= \Big(I - \textcolor{#f97316}{\alpha} H_i(\theta)\Big)\, g_i^{\text{val}}
+             && \text{(Hessian is symmetric: } H_i^\top = H_i\text{)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> The exact MAML meta-gradient starts with the post-adaptation query gradient $g_i^{\text{val}}$ and rescales/rotates it by the curvature matrix $(I - \alpha H_i)$, damping directions where the inner loss valley is already steep and preserving directions where adaptation is slow.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$I$</td><td>Identity matrix (direct skip connection $\theta \to \theta_i'$)</td><td class="shape-col">Implicit [P, P]</td></tr>
+                <tr><td class="sym-col">$H_i(\theta) = \nabla_\theta^2 \mathcal{L}_i^{\text{tr}}$</td><td>Hessian matrix of 2nd derivatives (local curvature)</td><td class="shape-col">Conceptual [P, P] (never materialized!)</td></tr>
+                <tr><td class="sym-col">$g_i^{\text{val}}$</td><td>Query gradient evaluated at adapted weights $\theta_i'$</td><td class="shape-col">Vector [P]</td></tr>
+                <tr><td class="sym-col">$H_i(\theta)\, g_i^{\text{val}}$</td><td>Hessian-vector product (HVP) via Pearlmutter's trick</td><td class="shape-col">Vector [P] — computed in O(P)!</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- PROOF 1: K-step product & Pearlmutter HVP -->
         <details class="proof">
-          <summary>Theorem 2.1 &amp; Proof: Exact Second-Order Meta-Gradient, $K$-Step Product &amp; $O(P)$ Hessian-Vector Product</summary>
+          <summary>Theorem 2.1 &amp; Proof: $K$-Step Unrolled Jacobian Product &amp; $O(P)$ Pearlmutter Hessian-Vector Product</summary>
           <div class="proof-body">
             <p>
-              <strong>Claim:</strong> For a 1-step inner update $\theta_i' = \theta - \alpha \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)$,
-              the exact meta-gradient is:
-              $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') = \Big(I - \alpha \nabla_\theta^2 \mathcal{L}_i^{\text{tr}}(\theta)\Big)\, \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i').$$
-            </p>
-            <p><strong>Proof:</strong></p>
-            <p>
-              Apply the multivariable chain rule to the composite function $\theta \mapsto \theta_i'(\theta) \mapsto \mathcal{L}_i^{\text{val}}(\theta_i'(\theta))$:
-            </p>
-            $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') = \left(\frac{\partial \theta_i'}{\partial \theta}\right)^\top \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i').$$
-            <p>
-              Differentiating $\theta_i'(\theta) = \theta - \alpha \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)$ with respect to $\theta$ yields the Jacobian:
-            </p>
-            $$\frac{\partial \theta_i'}{\partial \theta} = \frac{\partial \theta}{\partial \theta} - \alpha \frac{\partial}{\partial \theta}\Big(\nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)\Big) = I - \alpha H_i(\theta),$$
-            <p>
-              where $H_i(\theta) = \nabla_\theta^2 \mathcal{L}_i^{\text{tr}}(\theta) \in \mathbb{R}^{P \times P}$ is the symmetric Hessian
-              of the support loss ($H_i^\top = H_i$). Substituting back gives:
-            </p>
-            $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') = \Big(I - \alpha H_i(\theta)\Big) g_i^{\text{val}}, \qquad \text{where } g_i^{\text{val}} = \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i').$$
-            <p>
-              <strong>Extension to $K$ Inner Steps:</strong> Letting $\theta_i^{(k+1)} = \theta_i^{(k)} - \alpha \nabla \mathcal{L}_i^{\text{tr}}(\theta_i^{(k)})$
+              <strong>1. Extension to $K$ Inner Steps:</strong> Letting $\theta_i^{(k+1)} = \theta_i^{(k)} - \alpha \nabla \mathcal{L}_i^{\text{tr}}(\theta_i^{(k)})$
               with $\theta_i^{(0)} = \theta$, repeated application of the chain rule produces the ordered matrix product:
             </p>
             $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i^{(K)}) = \Bigg[\prod_{k=0}^{K-1} \Big(I - \alpha \nabla^2 \mathcal{L}_i^{\text{tr}}(\theta_i^{(k)})\Big)\Bigg] \nabla_{\theta_i^{(K)}} \mathcal{L}_i^{\text{val}}(\theta_i^{(K)}).$$
             <p>
-              <strong>Pearlmutter's $O(P)$ HVP Trick:</strong> Explicitly forming $H_i \in \mathbb{R}^{P \times P}$ costs $O(P^2)$
-              memory—impossible for a 10M-parameter network ($10^{14}$ floats!). However, MAML only ever needs the
-              <em>Hessian-vector product</em> $H_i v$ for $v = g_i^{\text{val}}$. Treating $v$ as a constant (detached from the graph):
+              <strong>2. Why We Never Build the $P \times P$ Hessian (Pearlmutter's $O(P)$ Trick):</strong>
+              Explicitly forming $H_i \in \mathbb{R}^{P \times P}$ costs $O(P^2)$ memory—for a 10M-parameter network, that would be
+              $10^{14}$ floats ($\sim 400$ terabytes!). Fortunately, Eq. (2) only needs the <em>Hessian-vector product</em> $H_i v$
+              where $v = g_i^{\text{val}}$. Treating $v$ as a constant (detached from the graph):
             </p>
             $$H_i(\theta)\, v = \nabla_\theta \Big( \big(\nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)\big)^\top v \Big).$$
             <p>
-              Because the inner product $(\nabla_\theta \mathcal{L}_i^{\text{tr}})^\top v$ is a <em>scalar</em>, reverse-mode
+              Because the dot product $(\nabla_\theta \mathcal{L}_i^{\text{tr}})^\top v$ is a single <em>scalar</em>, reverse-mode
               autodiff computes $H_i v$ in strictly $O(P)$ time and memory—just one extra backward pass!
             </p>
             <div class="proof-qed">&#x220E;</div>
@@ -318,21 +411,43 @@
 
         <h3>3.2 First-Order Approximations: FOMAML &amp; Reptile</h3>
         <p>
-          Even with $O(P)$ HVPs, backpropagating through $K$ unrolled inner steps requires storing all intermediate activation
-          graphs. Two widely used first-order algorithms avoid second derivatives entirely:
+          Even with $O(P)$ HVPs, backpropagating through $K$ unrolled inner steps requires keeping all intermediate
+          activation tensors in GPU memory. Two first-order methods eliminate second derivatives completely:
         </p>
-        <ul>
-          <li>
-            <strong>First-Order MAML (FOMAML):</strong> Applies a <code>stop_gradient</code> to the inner gradient
-            $\nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)$, dropping the $-\alpha H_i g_i^{\text{val}}$ term and setting
-            $g_{\text{FOMAML}} = \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i')$.
-          </li>
-          <li>
-            <strong>Reptile (Nichol et al., 2018):</strong> Requires no support/query split at all! Run $K$ steps of SGD on
-            task $\mathcal{T}_i$ to obtain $\tilde{\theta}_i$, then pull $\theta$ directly toward $\tilde{\theta}_i$:
-            $\theta \leftarrow \theta + \beta (\tilde{\theta}_i - \theta)$.
-          </li>
-        </ul>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>FOMAML vs. Reptile (Zero Second-Order Derivatives)</span>
+            <span class="eq-num-badge">Eq. (3)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \text{FOMAML:} \quad & \text{Set } \nabla_\theta^2 \mathcal{L}_i^{\text{tr}}(\theta) \to 0 \;\implies\; g_{\text{FOMAML}} = \nabla_{\textcolor{#0d9488}{\theta_i'}} \textcolor{#d97706}{\mathcal{L}_i^{\text{val}}}(\textcolor{#0d9488}{\theta_i'}) \\[8pt]
+            \text{Reptile:} \quad & \textcolor{#4f46e5}{\theta} \leftarrow \textcolor{#4f46e5}{\theta} + \textcolor{#e11d48}{\beta}\big(\tilde{\theta}_i^{(K)} - \textcolor{#4f46e5}{\theta}\big), \quad K \ge 2
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> <strong>FOMAML</strong> simply deletes the curvature term $-\alpha H_i g_i^{\text{val}}$ from Eq. (2), evaluating the query gradient at $\theta_i'$ and applying it directly to $\theta$. <strong>Reptile</strong> goes even simpler: run $K \ge 2$ steps of normal SGD on task $i$ to reach $\tilde{\theta}_i^{(K)}$, then nudge $\theta$ slightly toward $\tilde{\theta}_i^{(K)}$ (no support/query split needed!).
+          </div>
+        </div>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If... (MAML Optimization Diagnostics)</div>
+          <ul>
+            <li>
+              <strong>What breaks if you forget <code>create_graph=True</code> in PyTorch's <code>torch.autograd.grad</code>?</strong>
+              PyTorch silently detaches $\nabla_\theta \mathcal{L}^{\text{tr}}(\theta)$ from the computation graph, deleting the $-\alpha H_i g_i^{\text{val}}$ branch—turning your "Exact MAML" code into FOMAML without raising any error!
+            </li>
+            <li>
+              <strong>What breaks if inner learning rate $\alpha > 2 / \lambda_{\max}(H_i)$?</strong>
+              At least one eigenvalue of $(I - \alpha H_i)$ has magnitude $|1 - \alpha \lambda| > 1$. Across $K$ inner steps, both the adapted weights and the Jacobian product $(I - \alpha H_i)^K$ oscillate and explode exponentially.
+            </li>
+            <li>
+              <strong>What breaks if you run Reptile with $K = 1$ inner step?</strong>
+              With $K=1$, $\tilde{\theta}_i^{(1)} - \theta = -\alpha \nabla_\theta \mathcal{L}_i(\theta)$, so Reptile collapses identically to ordinary multi-task SGD with zero meta-learning effect! You strictly need $K \ge 2$ steps so inner mini-batch gradients interact.
+            </li>
+          </ul>
+        </div>
 
         <!-- PROOF 2: Taylor Expansion of MAML & Why FOMAML Works -->
         <details class="proof">
@@ -343,45 +458,73 @@
               gradient-alignment regularizer:
               $$\mathcal{L}_i^{\text{val}}\big(\theta - \alpha \nabla \mathcal{L}_i^{\text{tr}}(\theta)\big) = \mathcal{L}_i^{\text{val}}(\theta) - \alpha \Big\langle \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta),\; \nabla_\theta \mathcal{L}_i^{\text{val}}(\theta) \Big\rangle + O(\alpha^2).$$
             </p>
-            <p><strong>Proof:</strong></p>
+            <p><strong>Proof (Zero-Skip Taylor Expansion):</strong></p>
+            $$\begin{aligned}
+            f(\theta + \Delta) &= f(\theta) + \nabla f(\theta)^\top \Delta + O(\|\Delta\|^2) && \text{(1st-Order Taylor Theorem)} \\[6pt]
+            \mathcal{L}_i^{\text{val}}(\theta_i') &= \mathcal{L}_i^{\text{val}}(\theta) - \alpha\, \nabla_\theta \mathcal{L}_i^{\text{val}}(\theta)^\top \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta) + O(\alpha^2) && \text{(Substitute } \Delta = -\alpha \nabla \mathcal{L}_i^{\text{tr}}\text{)}
+            \end{aligned}$$
             <p>
-              Apply Taylor's theorem to $f(\theta + \Delta) = f(\theta) + \nabla f(\theta)^\top \Delta + O(\|\Delta\|^2)$ with
-              $f = \mathcal{L}_i^{\text{val}}$ and $\Delta = -\alpha \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)$:
+              Minimizing this expression simultaneously: (1) lowers zero-shot loss $\mathcal{L}_i^{\text{val}}(\theta)$,
+              and (2) <strong>maximizes the dot product</strong> between support and query gradients so support updates
+              generalize maximally to unseen queries. Differentiating gives:
             </p>
-            $$\mathcal{L}_i^{\text{val}}(\theta_i') = \mathcal{L}_i^{\text{val}}(\theta) - \alpha\, \nabla_\theta \mathcal{L}_i^{\text{val}}(\theta)^\top \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta) + O(\alpha^2).$$
+            $$\begin{aligned}
+            \nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') &= \nabla \mathcal{L}_i^{\text{val}}(\theta) - \alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}(\theta) - \alpha H_i^{\text{tr}} \nabla \mathcal{L}_i^{\text{val}}(\theta) + O(\alpha^2), \\[6pt]
+            g_{\text{FOMAML}} &= \nabla \mathcal{L}_i^{\text{val}}(\theta) - \alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}(\theta) + O(\alpha^2).
+            \end{aligned}$$
             <p>
-              Minimizing this expression therefore simultaneously: (1) lowers the zero-shot loss $\mathcal{L}_i^{\text{val}}(\theta)$,
-              and (2) <strong>maximizes the inner product</strong> between the support gradient and the query gradient so that
-              training on support examples generalizes maximally to query examples!
-            </p>
-            <p>
-              Differentiating the Taylor expansion gives:
-              $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') = \nabla \mathcal{L}_i^{\text{val}}(\theta) - \alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}(\theta) - \alpha H_i^{\text{tr}} \nabla \mathcal{L}_i^{\text{val}}(\theta) + O(\alpha^2).$$
-              Meanwhile, expanding FOMAML's gradient $g_{\text{FOMAML}} = \nabla \mathcal{L}_i^{\text{val}}(\theta - \alpha \nabla \mathcal{L}_i^{\text{tr}}(\theta))$ yields:
-              $$g_{\text{FOMAML}} = \nabla \mathcal{L}_i^{\text{val}}(\theta) - \alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}(\theta) + O(\alpha^2).$$
-              Remarkably, <strong>FOMAML retains one of the two second-order gradient-alignment terms</strong> ($-\alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}$),
-              which explains why FOMAML often matches full MAML within 1–2% on ReLU networks (whose piecewise-linear layers have small local curvature $H_i^{\text{tr}}$)!
+              Remarkably, <strong>FOMAML retains half of the second-order alignment signal</strong> ($-\alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}$),
+              explaining why FOMAML often matches full MAML within 1–2% on piecewise-linear ReLU networks!
             </p>
             <div class="proof-qed">&#x220E;</div>
           </div>
         </details>
 
-        <h3>3.3 Meta-Reinforcement Learning (Policy-Gradient MAML &amp; RL²)</h3>
+        <h3>3.3 Meta-Reinforcement Learning: Policy-Gradient MAML vs. Recurrent $\text{RL}^2$</h3>
         <p>
           In <strong>Meta-RL</strong>, each task $\mathcal{M}_i \sim p(\mathcal{M})$ is a Markov Decision Process
-          $(\mathcal{S}, \mathcal{A}, P_i, R_i, \gamma)$ with varying reward functions (e.g., target running velocity) or
-          transition dynamics (e.g., varying friction/mass). A stochastic policy $\pi_\theta(a \mid s)$ adapts via an
-          inner policy-gradient step on pre-adaptation rollouts $\tau \sim \pi_\theta$ and is evaluated on post-adaptation
-          rollouts $\tau' \sim \pi_{\theta_i'}$:
+          $(\mathcal{S}, \mathcal{A}, P_i, R_i, \gamma)$ with varying rewards (e.g., target running velocity) or physics
+          (e.g., friction/mass). There are two canonical ways an agent can adapt to a new MDP within a few episodes:
         </p>
-        <div class="math-block">
-          $$\textcolor{#0d9488}{\theta_i'} = \textcolor{#4f46e5}{\theta} + \textcolor{#f97316}{\alpha} \widehat{\nabla}_{\textcolor{#4f46e5}{\theta}} J_{\mathcal{M}_i}(\textcolor{#4f46e5}{\theta}), \qquad \max_{\textcolor{#4f46e5}{\theta}} \;\mathbb{E}_{\mathcal{M}_i \sim p(\mathcal{M})} \Big[ \mathbb{E}_{\tau' \sim \pi_{\textcolor{#0d9488}{\theta_i'}}}\big[R_i(\tau')\big] \Big]$$
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Policy-Gradient MAML-RL Objective</span>
+            <span class="eq-num-badge">Eq. (4)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \text{Inner Policy Ascent:} \quad \textcolor{#0d9488}{\theta_i'} &= \textcolor{#4f46e5}{\theta} + \textcolor{#f97316}{\alpha} \widehat{\nabla}_{\textcolor{#4f46e5}{\theta}} J_{\mathcal{M}_i}(\textcolor{#4f46e5}{\theta}) \\[8pt]
+            \text{Outer Meta-Objective:} \quad \max_{\textcolor{#4f46e5}{\theta}} &\;\mathbb{E}_{\mathcal{M}_i \sim p(\mathcal{M})} \Big[ \mathbb{E}_{\tau' \sim \pi_{\textcolor{#0d9488}{\theta_i'}}}\big[R_i(\tau')\big] \Big]
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Roll out a few exploratory trajectories $\tau$ using initial policy $\pi_\theta$, take one policy-gradient ascent step to get adapted policy $\pi_{\theta_i'}$, and optimize $\theta$ so that the post-adaptation rollouts $\tau'$ earn maximum cumulative reward $R_i(\tau')$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Meaning</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathbb{E}_{\mathcal{M}_i \sim p(\mathcal{M})}[\cdot]$</td><td>"average over sampled MDPs"</td><td>Expectation across training environments</td></tr>
+                <tr><td class="sym-col">$\tau' \sim \pi_{\theta_i'}$</td><td>Trajectory rolled out by adapted policy</td><td>Sequence $(s_0, a_0, r_0, \dots, s_T)$</td></tr>
+                <tr><td class="sym-col">$R_i(\tau')$</td><td>Total discounted return on MDP $i$</td><td>Scalar $\sum_t \gamma^t r_t$</td></tr>
+                <tr><td class="sym-col">$\widehat{\nabla}_\theta J_{\mathcal{M}_i}$</td><td>REINFORCE / PPO policy gradient estimate</td><td>Points uphill in expected reward</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
+
         <p>
-          Contrast this with <strong>Black-Box / Recurrent Meta-RL (RL², Duan et al., 2016)</strong>, which feeds the entire
-          history $(s_t, a_t, r_t, d_t)$ into an RNN/Transformer hidden state—performing adaptation purely inside activations
-          without explicit inner gradient steps. MAML-RL provides stronger extrapolation to out-of-distribution MDPs because
-          it is guaranteed to be a valid policy gradient algorithm at test time.
+          <strong>How does Recurrent Meta-RL ($\text{RL}^2$, Duan et al., 2016) differ?</strong>
+          Instead of running explicit gradient ascent on weights $\theta$, $\text{RL}^2$ feeds the previous action, reward, and
+          episode-done flag directly as inputs at every timestep: $\mathbf{u}_t = (s_t,\; a_{t-1},\; r_{t-1},\; d_{t-1})$ into a
+          recurrent policy (GRU / Transformer) whose hidden state $\mathbf{h}_t$ persists <em>across</em> multiple episodes in the
+          same MDP. Thus $\text{RL}^2$ implements an entire reinforcement learning algorithm <em>inside its neural activations</em>
+          (faster at test time, but harder to extrapolate to out-of-distribution MDPs than MAML-RL, which is guaranteed to remain a
+          valid policy gradient algorithm).
         </p>
 
         <!-- PROOF 3: Meta-RL Credit Assignment & DiCE -->
@@ -397,7 +540,11 @@
             <p>
               Applying the product rule and log-derivative trick $\nabla_\theta p(\tau \mid \theta) = p(\tau \mid \theta) \nabla_\theta \log p(\tau \mid \theta)$ yields <strong>two</strong> distinct terms:
             </p>
-            $$\nabla_\theta \mathcal{J}(\theta) = \underbrace{\mathbb{E}_{\tau, \tau'}\Big[ R(\tau') \nabla_\theta \log p(\tau' \mid \theta') \Big]}_{\text{Standard MAML-RL (Adaptation Term)}} + \underbrace{\mathbb{E}_{\tau, \tau'}\Big[ R(\tau') \nabla_\theta \log p(\tau \mid \theta) \Big]}_{\text{Exploration Credit Assignment Term (E-MAML)}}.$$
+            $$\begin{aligned}
+            \nabla_\theta \mathcal{J}(\theta)
+            &= \underbrace{\mathbb{E}_{\tau, \tau'}\Big[ R(\tau') \nabla_\theta \log p(\tau' \mid \theta') \Big]}_{\text{Standard MAML-RL (Adaptation Term)}} \\[8pt]
+            &\quad + \underbrace{\mathbb{E}_{\tau, \tau'}\Big[ R(\tau') \nabla_\theta \log p(\tau \mid \theta) \Big]}_{\text{Exploration Credit Assignment Term (E-MAML / DiCE)}}.
+            \end{aligned}$$
             <p>
               The second term rewards pre-adaptation policies $\pi_\theta$ that collect <em>informative exploration trajectories</em>
               $\tau$ leading to high post-adaptation returns $R(\tau')$. Standard MAML-RL (Finn et al., 2017) drops this term;
@@ -410,19 +557,45 @@
 
         <h3>3.4 Continuous Adaptation &amp; Domain Generalization (MLDG)</h3>
         <p>
-          In real-world deployment, distributions drift continuously (weather, sensors, hospital scanners).
-          <strong>Meta-Learning for Domain Generalization (MLDG)</strong> (Li et al., AAAI 2018) adapts MAML to out-of-distribution
-          generalization without requiring any test-time labels: at every iteration, split the $D$ source domains into
-          <em>meta-train domains</em> $\mathcal{S}$ and a held-out <em>meta-test domain</em> $\mathcal{V}$, take a virtual
-          inner step $\theta' = \theta - \alpha \nabla_\theta \mathcal{L}_{\mathcal{S}}(\theta)$, and minimize the combined objective:
+          In real-world deployment, environments are <strong>nonstationary</strong>: lighting shifts from day to night, robot
+          actuators wear down, and medical scanners vary across hospitals. Two meta-learning strategies tackle this directly:
         </p>
-        <div class="math-block">
-          $$\min_{\textcolor{#4f46e5}{\theta}} \;\textcolor{#7c3aed}{\mathcal{L}_{\mathcal{S}}}(\textcolor{#4f46e5}{\theta}) + \gamma\, \textcolor{#d97706}{\mathcal{L}_{\mathcal{V}}}\!\big(\textcolor{#4f46e5}{\theta} - \textcolor{#f97316}{\alpha}\nabla_{\textcolor{#4f46e5}{\theta}} \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{S}}}(\textcolor{#4f46e5}{\theta})\big) \;\approx\; \mathcal{L}_{\mathcal{S}}(\theta) + \gamma \mathcal{L}_{\mathcal{V}}(\theta) - \gamma\alpha\,\nabla \mathcal{L}_{\mathcal{S}}(\theta)^\top \nabla \mathcal{L}_{\mathcal{V}}(\theta)$$
+        <ul>
+          <li>
+            <strong>Continuous Adaptation in Nonstationary Streams:</strong> Instead of adapting once from a static $\theta$,
+            online meta-learning (e.g., <em>Al-Shedivat et al., ICLR 2018</em>; <em>FTML</em>) treats consecutive time windows
+            $(\mathcal{T}_{t}, \mathcal{T}_{t+1})$ as support/query pairs—training $\theta_t$ so that a few gradient steps on
+            recent experience track drifting dynamics continuously.
+          </li>
+          <li>
+            <strong>Meta-Learning for Domain Generalization (MLDG, Li et al., AAAI 2018):</strong> When you have $D$ labeled
+            source domains (e.g., Photos, Art, Cartoons) and must generalize to an <em>unseen</em> target domain (Sketches) with
+            zero target labels, MLDG simulates domain shift during training! At every iteration, randomly split the $D$ source
+            domains into <em>meta-train domains</em> $\mathcal{S}$ and a held-out <em>virtual meta-test domain</em> $\mathcal{V}$,
+            take a virtual inner step $\theta' = \theta - \alpha \nabla_\theta \mathcal{L}_{\mathcal{S}}(\theta)$, and minimize:
+          </li>
+        </ul>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>MLDG Objective &amp; Cross-Domain Gradient Alignment</span>
+            <span class="eq-num-badge">Eq. (5)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathcal{L}_{\text{MLDG}}(\theta)
+            &= \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{S}}}(\textcolor{#4f46e5}{\theta})
+             + \gamma\,\textcolor{#d97706}{\mathcal{L}_{\mathcal{V}}}\!\big(\textcolor{#4f46e5}{\theta} - \textcolor{#f97316}{\alpha}\nabla_\theta \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{S}}}(\theta)\big)
+             && \text{(Virtual Domain Split)} \\[8pt]
+            &\approx \mathcal{L}_{\mathcal{S}}(\theta) + \gamma\,\mathcal{L}_{\mathcal{V}}(\theta)
+             - \gamma\alpha\,\Big(\nabla_\theta \mathcal{L}_{\mathcal{S}}(\theta)^\top \nabla_\theta \mathcal{L}_{\mathcal{V}}(\theta)\Big)
+             && \text{(1st-Order Taylor Expansion)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Demand that a gradient step taken on source domains $\mathcal{S}$ <em>also</em> reduces error on the held-out domain $\mathcal{V}$. Mathematically, this rewards parameters whose gradients point in the same direction across domains ($\nabla \mathcal{L}_{\mathcal{S}}^\top \nabla \mathcal{L}_{\mathcal{V}} > 0$), suppressing domain-specific shortcuts!
+          </div>
         </div>
-        <p>
-          By Theorem 2.2, MLDG explicitly penalizes domain-specific shortcuts whose gradients conflict across domains, forcing
-          the network to rely exclusively on <strong>domain-invariant causal features</strong> whose gradients align ($\nabla \mathcal{L}_{\mathcal{S}}^\top \nabla \mathcal{L}_{\mathcal{V}} > 0$).
-        </p>
 
         <div class="callout frontier">
           <div class="callout-title">Modern Frontier Bridge · From MAML to Test-Time Training (TTT) &amp; In-Context Learning</div>
@@ -722,24 +895,26 @@ class FunctionalMLP(nn.Module):
 
 def inner_adapt(
     model: FunctionalMLP,
-    support_x: torch.Tensor,
-    support_y: torch.Tensor,
+    support_x: torch.Tensor,  # Shape: [K, in_dim]
+    support_y: torch.Tensor,  # Shape: [K, out_dim]
     alpha: float = 0.01,
     inner_steps: int = 1,
     first_order: bool = False,
 ) -&gt; OrderedDict:
-    """Runs K inner-loop SGD steps returning adapted weights theta'."""
-    adapted = OrderedDict(model.named_parameters())
+    """Eq. (1) Inner Loop: runs K SGD steps returning adapted weights theta' [P]."""
+    adapted = OrderedDict(model.named_parameters())  # Initial weights theta [P]
 
     for _ in range(inner_steps):
-        preds = model(support_x, params=adapted)
-        loss_tr = F.mse_loss(preds, support_y)
-        # create_graph=True retains computation graph for exact 2nd-order HVP!
+        preds = model(support_x, params=adapted)     # Shape: [K, out_dim]
+        loss_tr = F.mse_loss(preds, support_y)       # Scalar support loss L_tr(theta)
+        # Eq. (2) vs Eq. (3): create_graph=True keeps HVP tape for 2nd-order MAML;
+        # create_graph=False drops Hessian term -&gt; FOMAML!
         grads = torch.autograd.grad(
             loss_tr,
             adapted.values(),
             create_graph=not first_order,
         )
+        # Eq. (1) — Functional inner step: theta' = theta - alpha * grad_tr [P]
         adapted = OrderedDict(
             (name, param - alpha * grad)
             for (name, param), grad in zip(adapted.items(), grads)
@@ -750,44 +925,45 @@ def inner_adapt(
 def maml_outer_step(
     model: FunctionalMLP,
     meta_optimizer: torch.optim.Optimizer,
-    task_batch: list,
+    task_batch: list,  # List of B tasks: (sx [K,1], sy [K,1], qx [Q,1], qy [Q,1])
     alpha: float = 0.01,
     inner_steps: int = 1,
     first_order: bool = False,
 ) -&gt; float:
-    """Executes one MAML (or FOMAML) outer-loop meta-update across a batch of tasks."""
+    """Eq. (1) &amp; (2) Outer Loop: meta-update across a batch of B tasks."""
     meta_optimizer.zero_grad()
     meta_loss = 0.0
 
     for (sx, sy, qx, qy) in task_batch:
         theta_prime = inner_adapt(model, sx, sy, alpha, inner_steps, first_order)
-        q_preds = model(qx, params=theta_prime)
-        meta_loss = meta_loss + F.mse_loss(q_preds, qy)
+        q_preds = model(qx, params=theta_prime)      # Query preds using theta', [Q, out_dim]
+        meta_loss = meta_loss + F.mse_loss(q_preds, qy)  # Accumulate L_val(theta'_i)
 
-    meta_loss = meta_loss / len(task_batch)
-    meta_loss.backward()  # Computes exact O(P) Hessian-vector product automatically!
-    meta_optimizer.step()
+    meta_loss = meta_loss / len(task_batch)          # Scalar average over B tasks
+    # Eq. (2) &amp; Thm 2.1 — Autodiff computes exact O(P) HVP (I - alpha*H_i) * g_val!
+    meta_loss.backward()
+    meta_optimizer.step()                            # Eq. (1) Outer update: theta &lt;- theta - beta*g_meta
     return float(meta_loss.item())
 
 
 def mldg_step(
     model: FunctionalMLP,
     optimizer: torch.optim.Optimizer,
-    source_batch: tuple,
-    virtual_test_batch: tuple,
+    source_batch: tuple,        # Meta-train domain S: (sx [B_s, in_dim], sy [B_s, out_dim])
+    virtual_test_batch: tuple,  # Virtual test domain V: (vx [B_v, in_dim], vy [B_v, out_dim])
     alpha: float = 0.01,
     gamma: float = 1.0,
 ) -&gt; float:
-    """Meta-Learning for Domain Generalization (Li et al., AAAI 2018)."""
+    """Eq. (5) — Meta-Learning for Domain Generalization (Li et al., AAAI 2018)."""
     optimizer.zero_grad()
     sx, sy = source_batch
     vx, vy = virtual_test_batch
 
-    loss_src = F.mse_loss(model(sx), sy)
+    loss_src = F.mse_loss(model(sx), sy)             # L_S(theta) on source domains
     theta_prime = inner_adapt(model, sx, sy, alpha=alpha, inner_steps=1, first_order=False)
-    loss_val = F.mse_loss(model(vx, params=theta_prime), vy)
+    loss_val = F.mse_loss(model(vx, params=theta_prime), vy)  # L_V(theta - alpha*grad L_S)
 
-    total_loss = loss_src + gamma * loss_val
+    total_loss = loss_src + gamma * loss_val         # Eq. (5) Cross-domain alignment loss
     total_loss.backward()
     optimizer.step()
     return float(total_loss.item())
