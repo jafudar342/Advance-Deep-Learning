@@ -65,11 +65,45 @@
         </div>
         <h1>MAML Bi-Level Optimization, Meta-RL, Continuous Adaptation &amp; Domain Generalization</h1>
         <p class="chapter-abstract">
-          From frozen metric spaces to universal gradient-based adaptation: exact second-order bi-level derivatives,
-          $O(P)$ Hessian-vector products, FOMAML &amp; Reptile approximations, policy-gradient Meta-RL, and
-          cross-domain gradient alignment for out-of-distribution generalization.
+          Instead of freezing a neural network at test time, what if we teach it a starting point $\theta$ that can
+          adapt to any brand-new task—classification, curve-fitting, robotics, or shifting hospitals—in just 1 to 5
+          gradient steps? This chapter builds MAML, Meta-RL, and Domain Generalization from ground zero to full rigor.
         </p>
       </header>
+
+      <!-- Math & Jargon Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in This Chapter (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Key Concepts &amp; Jargon (Plain English)</h4>
+            <ul class="warmup-list">
+              <li><strong>Bi-Level Optimization:</strong> One optimization loop nested inside another—an <em>inner loop</em> adapts to a single task, and an <em>outer loop</em> improves the starting point across all tasks.</li>
+              <li><strong>Inner Loop vs. Outer Loop:</strong> Inner = fast task practice ($\theta \to \theta'_i$ on support data); Outer = slow meta-update to the shared starting point $\theta$ based on query-set exam scores.</li>
+              <li><strong>Hessian ($\nabla^2_\theta \mathcal{L}$):</strong> The table of all second derivatives—it measures the <em>curvature</em> (steep narrow bowl vs. wide shallow bowl) of the loss landscape.</li>
+              <li><strong>Eigenvalue ($\lambda$):</strong> The steepness of the loss bowl along one principal axis; if $\alpha > 2/\lambda_{\max}$, gradient descent bounces back and forth and explodes.</li>
+              <li><strong>Hessian-Vector Product (HVP):</strong> A clever autodiff trick that multiplies $H_i \cdot v$ directly in $O(P)$ memory without ever building the giant $P \times P$ Hessian table.</li>
+              <li><strong>First-Order Approximation (FOMAML):</strong> Pretending curvature is zero ($H_i = 0$) to save compute and memory.</li>
+              <li><strong>MDP &amp; Policy Gradient:</strong> An MDP is an RL environment (states, actions, rewards, physics); a policy $\pi_\theta(a \mid s)$ picks actions, and policy gradient nudges $\theta$ toward higher-reward actions.</li>
+              <li><strong>Nonstationary &amp; Domain Shift:</strong> When the real world keeps changing (day→night, hospital A→hospital B) so test data looks different from training data.</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Math Symbols Decoded</h4>
+            <ul class="warmup-list">
+              <li><strong>$\theta \in \mathbb{R}^P$ :</strong> The shared starting weights (a list of $P$ real numbers).</li>
+              <li><strong>$\theta'_i$ :</strong> "theta-prime for task $i$" — temporary adapted weights after 1–5 inner gradient steps.</li>
+              <li><strong>$\alpha,\; \beta$ :</strong> Inner-loop learning rate ($\alpha$) and outer-loop meta learning rate ($\beta$).</li>
+              <li><strong>$\nabla_\theta \mathcal{L}$ :</strong> Gradient — vector of slopes (1st derivatives) pointing steepest uphill.</li>
+              <li><strong>$\nabla^2_\theta \mathcal{L}$ (or $H_i$) :</strong> Hessian — matrix of 2nd derivatives measuring how fast the slope changes (curvature).</li>
+              <li><strong>$I$ :</strong> Identity matrix ($1$s on diagonal, $0$s elsewhere)—multiplying by $I$ leaves a vector unchanged.</li>
+              <li><strong>$\mathcal{T}_i \sim p(\mathcal{T})$ :</strong> Task $i$ drawn randomly from the distribution of tasks $p(\mathcal{T})$.</li>
+              <li><strong>$\mathbb{E}[\cdot]$ :</strong> Average (expected) value over random tasks or trajectories.</li>
+              <li><strong>$\mathcal{O}(P^2)$ vs. $\mathcal{O}(P)$ :</strong> Big-O scaling—$P^2$ grows quadratically (1M weights $\to 10^{12}$ entries!), while $P$ grows linearly.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
 
       <!-- ================================================================
            LAYER 1: FIRST-PRINCIPLES MOTIVATION
@@ -80,36 +114,38 @@
 
         <p>
           In Chapter 1, we saw how Matching Networks and Prototypical Networks solve few-shot classification by learning a
-          shared embedding space $f_\phi$ and comparing queries to class prototypes. Yet this metric-based paradigm runs into
-          three fundamental architectural barriers:
+          shared embedding map $f_\phi$ and comparing queries to class prototypes. That works beautifully for sorting photos
+          into categories—but what if you want a robot to learn how to walk on ice after 3 clumsy steps, or fit a new smooth
+          curve from 5 data points? Metric-based methods hit three hard walls:
         </p>
 
         <div class="callout warning">
           <div class="callout-title">Exact Failure Modes of Metric-Based Meta-Learning &amp; Multi-Task Pretraining</div>
           <p>
-            Whenever a problem moves beyond discrete $N$-way classification—such as continuous regression, robotic locomotion,
-            or severe domain shift—nearest-prototype comparison breaks down:
+            Whenever a problem moves beyond discrete $N$-way classification—such as continuous regression, robotic control,
+            or severe <span class="glossary-term" data-def="When the distribution of inputs at test time (e.g., nighttime rain or a new hospital scanner) differs from what the model saw during training.">domain shift</span>—nearest-prototype comparison breaks down:
           </p>
         </div>
 
         <ol>
           <li>
             <strong>No Prototypes for Regression or Reinforcement Learning:</strong>
-            In continuous control (e.g., adapting a quadruped robot's gait to a damaged leg or slippery terrain) or nonlinear
-            regression (fitting an unknown sinusoid $A\sin(x + \phi)$ from 5 points), there are no discrete class centroids
+            In continuous control (adapting a quadruped robot's gait to a damaged leg or slippery terrain) or nonlinear
+            regression (fitting an unknown wave $A\sin(x + \phi)$ from 5 points), there are no discrete class centroids
             $\mathbf{c}_k$ to average.
           </li>
           <li>
             <strong>Frozen Test-Time Representations:</strong>
             Metric learners keep $f_\phi$ completely frozen at test time. If a novel task requires combining existing features
-            in a new nonlinear way (or inverting a decision rule), a fixed embedding cannot adapt its internal weights.
+            in a brand-new nonlinear way (or inverting a decision rule), a fixed embedding cannot adapt its internal weights.
           </li>
           <li>
             <strong>Why Multi-Task Pretraining Is Not Meta-Learning:</strong>
-            Minimizing the joint multi-task objective $\min_\theta \mathbb{E}_{\mathcal{T}}[\mathcal{L}_{\mathcal{T}}(\theta)]$
+            Minimizing the joint multi-task average loss $\min_\theta \mathbb{E}_{\mathcal{T}}[\mathcal{L}_{\mathcal{T}}(\theta)]$
             finds a <em>compromise parameter</em> $\theta_{\text{MTL}}$ that achieves mediocre loss across all tasks simultaneously.
-            If tasks have conflicting optima or anisotropic curvature, $\theta_{\text{MTL}}$ can sit in a region where 1–5
-            gradient steps barely move toward any individual task's optimum $\theta_i^*$.
+            If tasks have conflicting optima or
+            <span class="glossary-term" data-def="Anisotropic curvature means the loss valley is steep and narrow in one direction (like a canyon wall) but wide and flat in another direction (like the canyon floor).">anisotropic curvature</span>,
+            $\theta_{\text{MTL}}$ can sit in a flat spot where 1–5 gradient steps barely move toward a new task's true optimum $\theta_i^*$.
           </li>
         </ol>
 
@@ -348,6 +384,24 @@
           </div>
         </div>
 
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Wait — What Is a "Hessian Matrix" ($\nabla^2_\theta \mathcal{L}$), and Why Does $P \times P$ Memory Blow Up?</div>
+          <p>
+            Picture a 1D parabola $y = \frac{1}{2} h x^2$. Its 1st derivative ($h x$) is the <strong>slope</strong>; its 2nd
+            derivative ($h$) is the <span class="glossary-term" data-def="How sharply the loss surface bends: large curvature = narrow steep canyon; small curvature = wide shallow bowl.">curvature</span>—how
+            sharply the bowl curves! In $P$ dimensions, the
+            <span class="glossary-term" data-def="The P × P table of all second partial derivatives ∂²L/(∂θᵢ ∂θⱼ), describing how sharply the loss valley curves in every direction and how weights interact.">Hessian matrix $H = \nabla^2_\theta \mathcal{L}$</span>
+            is simply the $P \times P$ table of all pairwise curvatures.
+          </p>
+          <p>
+            <strong>Why you NEVER store $H$ in RAM:</strong> Even for a modest network with $P = 1{,}000{,}000$ weights, a
+            $P \times P$ table has $P^2 = 10^{12}$ numbers—at 4 bytes per float, that is <strong>4 Terabytes of GPU RAM</strong>!
+            As we will see in Theorem 2.1, PyTorch avoids building $H$ completely by computing only the
+            <span class="glossary-term" data-def="A reverse-mode autodiff trick (Pearlmutter's trick) that computes the product H·v directly in O(P) memory—just 1 extra backward pass—without ever forming the P × P matrix H.">Hessian-Vector Product (HVP)</span>
+            $H \cdot g^{\text{val}}$ in $O(P)$ memory.
+          </p>
+        </div>
+
         <div class="eq-card">
           <div class="eq-card-header">
             <span>Zero-Leap Exact Second-Order Meta-Gradient Expansion</span>
@@ -481,10 +535,22 @@
         </details>
 
         <h3>3.3 Meta-Reinforcement Learning: Policy-Gradient MAML vs. Recurrent $\text{RL}^2$</h3>
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Plain-English Refresher: MDP, Policy $\pi_\theta$, and Trajectory $\tau$</div>
+          <p>
+            In Reinforcement Learning, an agent interacts with a world formalized as an
+            <span class="glossary-term" data-def="Markov Decision Process: a formal environment defined by states s (what the robot sees), actions a (motor commands), transition physics P (how the world moves), and rewards r (points earned).">MDP</span>
+            $\mathcal{M}_i = (\mathcal{S}, \mathcal{A}, P_i, R_i, \gamma)$. The agent's "brain" is a
+            <span class="glossary-term" data-def="A probability rule π_θ(a | s) parameterized by weights θ that looks at the current state s and chooses which action a to take.">policy $\pi_\theta(a \mid s)$</span>.
+            Playing one full episode produces a
+            <span class="glossary-term" data-def="A recorded movie of one full episode: the sequence of states, actions, and rewards τ = (s₀, a₀, r₀, s₁, a₁, r₁, ..., s_T).">trajectory $\tau$</span>
+            with total reward $R_i(\tau)$.
+          </p>
+        </div>
         <p>
-          In <strong>Meta-RL</strong>, each task $\mathcal{M}_i \sim p(\mathcal{M})$ is a Markov Decision Process
-          $(\mathcal{S}, \mathcal{A}, P_i, R_i, \gamma)$ with varying rewards (e.g., target running velocity) or physics
-          (e.g., friction/mass). There are two canonical ways an agent can adapt to a new MDP within a few episodes:
+          In <strong>Meta-RL</strong>, each task $\mathcal{M}_i \sim p(\mathcal{M})$ is a different MDP—for instance, a simulated
+          cheetah asked to run at a different unknown target speed, or on a floor with different friction. There are two canonical
+          ways an agent can adapt to a new MDP within just a few episodes:
         </p>
 
         <div class="eq-card">
@@ -499,7 +565,7 @@
             \end{aligned}$$
           </div>
           <div class="plain-english">
-            <strong>In Plain English:</strong> Roll out a few exploratory trajectories $\tau$ using initial policy $\pi_\theta$, take one policy-gradient ascent step to get adapted policy $\pi_{\theta_i'}$, and optimize $\theta$ so that the post-adaptation rollouts $\tau'$ earn maximum cumulative reward $R_i(\tau')$.
+            <strong>In Plain English:</strong> Roll out a few exploratory trajectories $\tau$ using initial policy $\pi_\theta$, take one <span class="glossary-term" data-def="A gradient-ascent update that increases the probability of actions that led to high rewards and decreases the probability of actions that led to low rewards.">policy-gradient</span> ascent step to get adapted policy $\pi_{\theta_i'}$, and optimize $\theta$ so that the post-adaptation rollouts $\tau'$ earn maximum cumulative reward $R_i(\tau')$.
           </div>
           <div class="symbol-decoder">
             <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
@@ -557,8 +623,11 @@
 
         <h3>3.4 Continuous Adaptation &amp; Domain Generalization (MLDG)</h3>
         <p>
-          In real-world deployment, environments are <strong>nonstationary</strong>: lighting shifts from day to night, robot
-          actuators wear down, and medical scanners vary across hospitals. Two meta-learning strategies tackle this directly:
+          In real-world deployment, environments are
+          <span class="glossary-term" data-def="A world whose statistical rules keep changing over time—like weather shifting from sunny to snowy, or a robot's motors wearing down.">nonstationary</span>:
+          lighting shifts from day to night, robot actuators wear down, and medical scanners vary across hospitals (causing
+          <span class="glossary-term" data-def="When test inputs come from a new style, sensor, or environment (e.g., sketches instead of photos) not seen during training.">domain shift</span>).
+          Two meta-learning strategies tackle this directly:
         </p>
         <ul>
           <li>

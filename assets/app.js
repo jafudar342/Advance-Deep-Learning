@@ -211,10 +211,10 @@
   }
 
   /* ========================================================================
-     4. Proof Drawers & Viva Checkpoints
+     4. Proof Drawers, Warm-Up Cards & Viva Checkpoints
      ======================================================================== */
   function initProofDrawers() {
-    document.querySelectorAll('details.proof, details.viva-card').forEach((drawer) => {
+    document.querySelectorAll('details.proof, details.viva-card, details.warmup-card').forEach((drawer) => {
       drawer.addEventListener('toggle', () => {
         if (drawer.open && typeof window.renderMathInElement === 'function') {
           window.renderMathInElement(drawer, {
@@ -288,6 +288,135 @@
   }
 
   /* ========================================================================
+     7. Interactive Glossary Tooltips (Hover + Tap + Viewport Clamping)
+     ======================================================================== */
+  function initGlossaryTooltips() {
+    const terms = Array.from(document.querySelectorAll('.glossary-term[data-def]'));
+    if (!terms.length) return;
+
+    const popover = document.createElement('div');
+    popover.className = 'glossary-popover';
+    popover.setAttribute('role', 'tooltip');
+    popover.innerHTML =
+      '<div class="glossary-popover-title"><span data-gp-title></span><span class="glossary-popover-hint">Plain English</span></div><div data-gp-body></div>';
+    document.body.appendChild(popover);
+
+    const titleEl = popover.querySelector('[data-gp-title]');
+    const bodyEl = popover.querySelector('[data-gp-body]');
+
+    let activeTerm = null;
+    let hideTimer = null;
+
+    function positionPopover(target) {
+      const rect = target.getBoundingClientRect();
+      const pad = 12;
+      const gap = 8;
+
+      // Temporarily ensure measurable dimensions
+      popover.style.left = '0px';
+      popover.style.top = '0px';
+      const popW = Math.min(330, window.innerWidth - pad * 2);
+      popover.style.maxWidth = `${popW}px`;
+      const pRect = popover.getBoundingClientRect();
+
+      let left = rect.left + rect.width / 2 - pRect.width / 2;
+      left = Math.max(pad, Math.min(window.innerWidth - pRect.width - pad, left));
+
+      // Prefer above; flip below if near top navbar
+      let top = rect.top - pRect.height - gap;
+      if (top < 74) {
+        top = rect.bottom + gap;
+      }
+      if (top + pRect.height > window.innerHeight - pad) {
+        top = Math.max(pad, window.innerHeight - pRect.height - pad);
+      }
+
+      popover.style.left = `${Math.round(left)}px`;
+      popover.style.top = `${Math.round(top)}px`;
+    }
+
+    function show(term) {
+      if (hideTimer) {
+        window.clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+      if (activeTerm && activeTerm !== term) {
+        activeTerm.classList.remove('is-active');
+      }
+      activeTerm = term;
+      term.classList.add('is-active');
+      titleEl.textContent = term.getAttribute('data-title') || term.textContent.trim();
+      bodyEl.textContent = term.getAttribute('data-def') || '';
+      popover.classList.add('is-visible');
+      positionPopover(term);
+    }
+
+    function hide(immediate) {
+      if (hideTimer) window.clearTimeout(hideTimer);
+      const doHide = () => {
+        if (activeTerm) {
+          activeTerm.classList.remove('is-active');
+          activeTerm = null;
+        }
+        popover.classList.remove('is-visible');
+      };
+      if (immediate) {
+        doHide();
+      } else {
+        hideTimer = window.setTimeout(doHide, 140);
+      }
+    }
+
+    terms.forEach((term) => {
+      if (!term.hasAttribute('tabindex')) term.setAttribute('tabindex', '0');
+
+      term.addEventListener('mouseenter', () => show(term));
+      term.addEventListener('mouseleave', () => hide(false));
+      term.addEventListener('focus', () => show(term));
+      term.addEventListener('blur', () => hide(false));
+
+      term.addEventListener('click', (evt) => {
+        evt.stopPropagation();
+        if (activeTerm === term && popover.classList.contains('is-visible')) {
+          hide(true);
+        } else {
+          show(term);
+        }
+      });
+    });
+
+    popover.addEventListener('mouseenter', () => {
+      if (hideTimer) {
+        window.clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    });
+    popover.addEventListener('mouseleave', () => hide(false));
+
+    document.addEventListener('click', (evt) => {
+      if (activeTerm && !popover.contains(evt.target) && !activeTerm.contains(evt.target)) {
+        hide(true);
+      }
+    });
+
+    document.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Escape') hide(true);
+    });
+
+    window.addEventListener('scroll', () => {
+      if (activeTerm && popover.classList.contains('is-visible')) {
+        positionPopover(activeTerm);
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+      if (activeTerm && popover.classList.contains('is-visible')) {
+        positionPopover(activeTerm);
+      }
+    }, { passive: true });
+  }
+
+  /* ========================================================================
      Bootstrap
      ======================================================================== */
   document.addEventListener('DOMContentLoaded', () => {
@@ -297,5 +426,6 @@
     initProofDrawers();
     initTocScrollSpy();
     initKaTeX();
+    initGlossaryTooltips();
   });
 })();

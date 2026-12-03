@@ -1408,6 +1408,192 @@ a:hover {
 }
 
 /* ==========================================================================
+   Zero-Assumption UI: Interactive Glossary Tooltips, Warm-Up Card & Intuition Bridge
+   ========================================================================== */
+.glossary-term {
+  border-bottom: 1.5px dashed var(--unit-from);
+  color: var(--ink-primary);
+  font-weight: 600;
+  cursor: help;
+  padding-bottom: 1px;
+  border-radius: 2px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.glossary-term:hover,
+.glossary-term:focus-visible,
+.glossary-term.is-active {
+  background-color: var(--unit-tint);
+  color: var(--unit-from);
+  outline: none;
+}
+
+.glossary-popover {
+  position: fixed;
+  z-index: 9999;
+  max-width: 330px;
+  width: max-content;
+  background: #ffffff;
+  color: var(--ink-secondary);
+  border: 1.5px solid var(--unit-from);
+  border-radius: var(--radius-md);
+  padding: 0.78rem 0.95rem;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  line-height: 1.58;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  visibility: hidden;
+}
+
+.glossary-popover.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.glossary-popover-title {
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: var(--unit-from);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.glossary-popover-hint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-light);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Chapter Warm-Up Collapsible Quick-Reference Card */
+details.warmup-card {
+  border: 1.5px solid #99f6e4;
+  border-radius: var(--radius-lg);
+  background: #ffffff;
+  margin: 0 0 1.85rem;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+details.warmup-card summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 1rem 1.35rem;
+  background: linear-gradient(90deg, #f0fdfa 0%, #eef2ff 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: #0f766e;
+  user-select: none;
+}
+
+details.warmup-card summary::-webkit-details-marker {
+  display: none;
+}
+
+details.warmup-card summary::after {
+  content: 'Open Warm-Up ▾';
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0d9488, #4f46e5);
+  padding: 0.26rem 0.72rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+details.warmup-card[open] summary::after {
+  content: 'Hide Warm-Up ▴';
+  background: #334155;
+}
+
+.warmup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  padding: 1.25rem 1.35rem;
+  border-top: 1px solid #ccfbf1;
+  background: #ffffff;
+  animation: fadeInSlide 0.2s ease;
+}
+
+.warmup-col h4 {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--unit-from);
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 2px solid var(--unit-tint);
+}
+
+.warmup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  font-size: 0.87rem;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+.warmup-list li strong {
+  color: var(--ink-primary);
+}
+
+/* "Wait — What Does That Actually Mean?" Intuition Bridge Callout */
+.intuition-bridge {
+  border: 1.5px solid #fde68a;
+  border-left: 5px solid #f59e0b;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #fffbeb 0%, #ffffff 70%);
+  padding: 1.05rem 1.25rem;
+  margin: 1.2rem 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.intuition-bridge-title {
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #b45309;
+  margin-bottom: 0.45rem;
+}
+
+.intuition-bridge p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 820px) {
+  .warmup-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
    Collapsible Proof Drawers (Slate / Indigo Interactive Accordion)
    ========================================================================== */
 details.proof {

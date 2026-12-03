@@ -65,55 +65,136 @@
         </div>
         <h1>Meta-Learning Foundations: Few-Shot, One-Shot &amp; Zero-Shot Learning, Matching &amp; Prototypical Networks</h1>
         <p class="chapter-abstract">
-          Why standard empirical risk minimization collapses in low-data regimes, how episodic task distributions
-          reframe learning as "learning to compare," and the exact metric-space geometry linking Matching Networks,
-          Prototypical Networks, Bregman divergences, and Zero-Shot semantic prototypes.
+          A child can recognize a brand-new animal after seeing just one picture—yet a standard deep neural network
+          needs thousands. This chapter builds from ground zero why ordinary training collapses on 1–5 examples, how
+          "learning to compare" fixes it, and the exact geometry behind Matching Networks, Prototypical Networks, and
+          Zero-Shot Learning.
         </p>
       </header>
+
+      <!-- Math & Jargon Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in This Chapter (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Key Concepts &amp; Jargon (Plain English)</h4>
+            <ul class="warmup-list">
+              <li><strong>ERM (Empirical Risk Minimization):</strong> <em>Empirical</em> = on your observed data; <em>Risk</em> = average prediction error; <em>Minimization</em> = tweaking weights to make that error as small as possible.</li>
+              <li><strong>i.i.d.:</strong> <em>Independent and identically distributed</em>—every training sample is drawn cleanly from the same underlying world without influencing the next draw.</li>
+              <li><strong>Under-determined ($M \ll P$):</strong> Having far more unknown knobs (weights $P$) than clues (examples $M$), like trying to solve $a + b = 10$ uniquely.</li>
+              <li><strong>$N$-way $K$-shot:</strong> A mini-quiz with $N$ new classes and only $K$ labeled reference examples per class.</li>
+              <li><strong>Support vs. Query Set:</strong> Support $\mathcal{S}$ = the few labeled reference examples you study; Query $\mathcal{Q}$ = the fresh test questions you are graded on.</li>
+              <li><strong>Embedding / Metric Space:</strong> A coordinate map where a neural network places similar objects close together and different objects far apart.</li>
+              <li><strong>Voronoi Partition:</strong> Dividing a map into territories where every point belongs to whichever landmark (prototype) is closest.</li>
+              <li><strong>Bregman Divergence:</strong> A mathematical family of smooth, bowl-shaped "distance" functions (including squared Euclidean distance) whose unique center of mass is always the simple average.</li>
+              <li><strong>Softmax Temperature ($\tau = 1/\gamma$):</strong> A sharpness dial controlling whether Softmax outputs cautious flat probabilities or confident sharp peaks.</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Math Symbols Decoded</h4>
+            <ul class="warmup-list">
+              <li><strong>$\in$ :</strong> "belongs to" or "is inside" (e.g., $y \in \{1,\dots,C\}$ means $y$ is one of the $C$ class IDs).</li>
+              <li><strong>$\mathbb{R}^P$ :</strong> A list (vector) of $P$ ordinary real numbers (your network's $P$ weights).</li>
+              <li><strong>$\mathcal{D},\; \mathcal{Y}$ :</strong> $\mathcal{D}$ = dataset of input-label pairs; $\mathcal{Y}$ = set of all possible class labels.</li>
+              <li><strong>$\arg\min_\theta$ :</strong> "the setting of $\theta$ that achieves the lowest error" (returns the <em>weights</em>, not the error number itself!).</li>
+              <li><strong>$\hat{\theta}$ :</strong> "theta-hat" — our <em>estimated / learned</em> weights (hat = estimate).</li>
+              <li><strong>$\ell(\cdot, \cdot)$ :</strong> Loss function — a penalty score measuring how wrong a single prediction is.</li>
+              <li><strong>$\ll$ / $\gg$ :</strong> "much smaller than" / "much larger than".</li>
+              <li><strong>$\sim$ :</strong> "drawn randomly from" (e.g., $\mathcal{T}_i \sim p(\mathcal{T})$).</li>
+              <li><strong>$\mathbb{E}[\cdot]$ :</strong> "the average (expected) value over" a probability distribution.</li>
+              <li><strong>$\mathbb{I}[\text{cond}]$ :</strong> Indicator switch — equals $1$ if the condition is true, and $0$ if false.</li>
+              <li><strong>$\|\mathbf{u} - \mathbf{v}\|_2^2$ :</strong> Squared Euclidean distance — sum of squared coordinate differences.</li>
+              <li><strong>$\top$ :</strong> Transpose — flips a column vector into a row vector so you can take a dot product $\mathbf{u}^\top \mathbf{v}$.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
 
       <!-- ================================================================
            LAYER 1: FIRST-PRINCIPLES MOTIVATION
            ================================================================ -->
       <section class="chapter-section" id="layer-1">
         <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
-        <h2>Why Standard Deep Learning Fails in the Low-Data Regime</h2>
+        <h2>Why Standard Deep Learning Fails on 1–5 Examples</h2>
 
         <p>
-          Standard supervised deep learning solves <strong>Empirical Risk Minimization (ERM)</strong> over a fixed label space
-          $\mathcal{Y} = \{1, \dots, C\}$ by optimizing parameters $\theta \in \mathbb{R}^P$ on a large i.i.d. dataset
-          $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^{M}$:
-          $$\hat{\theta}_{\text{ERM}} = \arg\min_{\theta} \frac{1}{M} \sum_{i=1}^{M} \ell\big(f_\theta(\mathbf{x}_i), y_i\big).$$
-          This paradigm succeeds when $M \gg 10^3$ per class, because the gradient signal averages out nuisance variations
-          (pose, lighting, background, phrasing) and forces the network to learn class-discriminative features.
+          Show a 5-year-old child a single picture of a platypus, and they can immediately spot other platypuses in a
+          wildlife documentary. Show a radiologist 3 annotated scans of a newly discovered rare lung condition, and they
+          can already flag it in incoming patients. Now try giving a standard deep neural network those exact same 3 scans:
+          <strong>it fails completely.</strong> To understand why, let's look closely at how ordinary deep learning actually learns.
+        </p>
+
+        <p>
+          In standard supervised deep learning, we train a neural network using a recipe called
+          <span class="glossary-term" data-def="Break it down word by word: Empirical = measured on your observed training dataset; Risk = average prediction error; Minimization = adjusting weights to make that error as small as possible.">Empirical Risk Minimization (ERM)</span>.
+          We collect a large dataset $\mathcal{D}$ of $M$ labeled examples drawn
+          <span class="glossary-term" data-def="Independent and Identically Distributed: every example is sampled randomly from the same underlying distribution without affecting the next sample—like rolling the same fair die repeatedly.">i.i.d.</span>
+          from a fixed list of $C$ classes, and search for the list of network weights $\theta$ that produces the smallest average penalty across all $M$ examples:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Standard Supervised Training — Empirical Risk Minimization (ERM)</span>
+            <span class="eq-num-badge">Baseline</span>
+          </div>
+          <div class="eq-card-body">
+            $$\hat{\theta}_{\text{ERM}} = \arg\min_{\theta \in \mathbb{R}^P} \frac{1}{M} \sum_{i=1}^{M} \ell\big(f_\theta(\mathbf{x}_i),\; y_i\big)$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Try out weight settings $\theta$ until you find the specific weights $\hat{\theta}_{\text{ERM}}$ that make the average mistake $\ell$ across all $M$ training examples as tiny as possible.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Every Symbol Decoded (Zero Assumptions)</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>How to Read It Out Loud</th><th>What It Means Here</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\hat{\theta}_{\text{ERM}}$</td><td>"theta-hat E-R-M"</td><td>The final <em>learned</em> weights (a hat $\hat{\cdot}$ always means an estimate)</td></tr>
+                <tr><td class="sym-col">$\arg\min_{\theta \in \mathbb{R}^P}$</td><td>"the $\theta$ inside $\mathbb{R}^P$ that minimizes..."</td><td>Returns the winning <em>weight list</em> $\theta$ (a list of $P$ real numbers), not the minimum loss number</td></tr>
+                <tr><td class="sym-col">$M$</td><td>"number of training examples"</td><td>Total labeled samples in dataset $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^M$</td></tr>
+                <tr><td class="sym-col">$f_\theta(\mathbf{x}_i)$</td><td>"model prediction on input $\mathbf{x}_i$"</td><td>What the neural network with weights $\theta$ guesses for example $i$</td></tr>
+                <tr><td class="sym-col">$\ell(\hat{y}, y_i)$</td><td>"loss / error penalty"</td><td>A single nonnegative number measuring how wrong the guess is vs. true label $y_i \in \{1,\dots,C\}$</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          When you have thousands of examples per class ($M \gg 10^3$, where $\gg$ means "much larger than"), ERM works
+          wonders: averaging errors over thousands of images washes out irrelevant background details (lighting, camera angle,
+          noise) and forces the network to learn true object structure.
         </p>
 
         <div class="callout warning">
-          <div class="callout-title">Exact Failure Modes When $K \in \{0, 1, 5\}$ Examples Per Class</div>
+          <div class="callout-title">Three Concrete Ways Standard ERM Collapses When $K \in \{0, 1, 5\}$</div>
           <p>
-            Suppose a medical imaging system must recognize a newly discovered rare pathology from only $K = 1$ or $K = 5$
-            annotated scans. Standard ERM and naive fine-tuning break down in three concrete ways:
+            Return to our medical-scan scenario: we have only $K = 1$ to $5$ scans of a newly discovered disease.
+            Here is exactly what breaks if you try standard ERM or naive fine-tuning:
           </p>
         </div>
 
         <ol>
           <li>
-            <strong>Severe Under-Determination &amp; Memorization ($M \ll P$):</strong>
-            A modern vision backbone has $P \sim 10^7\text{–}10^8$ parameters. With $N=5$ classes and $K=1$ example per class
-            ($M = 5$ total samples), minimizing cross-entropy drives training loss to zero almost instantaneously by
-            memorizing background pixels or sensor noise rather than semantic structure.
+            <strong><span class="glossary-term" data-def="Having far more unknown variables (model weights P) than equations/constraints (training examples M), so infinitely many wrong solutions achieve 0 training error.">Under-Determination</span> &amp; Pure Memorization ($M \ll P$):</strong>
+            Suppose I give you <em>1 equation with 2 unknowns</em>: $a + b = 10$. You cannot possibly know whether the true
+            answer is $(5,5)$, $(9,1)$, or $(100,-90)$—the problem is <em>under-determined</em>. A modern vision neural network
+            has $P \approx 10{,}000{,}000$ unknown weights, while a 5-class, 1-shot dataset gives only $M = 5$ equations
+            ($M \ll P$, "much smaller than"). Training error hits $0.000$ in seconds simply by memorizing the hospital logo
+            or background dust on those 5 scans!
           </li>
           <li>
-            <strong>High-Variance Gradient Estimates &amp; Catastrophic Representation Collapse:</strong>
-            Updating a pretrained network's final linear layer $\mathbf{W} \in \mathbb{R}^{N \times d}$ (or full weights)
-            with stochastic gradient descent on $K=1$ sample produces an extremely noisy gradient estimator
-            $\widehat{\nabla}_\theta \mathcal{L}$. Without heavy regularization, the backbone's general features drift away
-            from the true data manifold before converging.
+            <strong><span class="glossary-term" data-def="When you estimate the downhill slope (gradient) from only 1–5 random examples, the direction swings wildly from sample to sample instead of pointing toward the true optimum.">High-Variance Gradients</span> &amp; <span class="glossary-term" data-def="When aggressive fine-tuning on a few noisy examples overwrites and destroys the clean, general-purpose visual features (edges, textures, shapes) a pretrained backbone previously learned.">Catastrophic Representation Collapse</span>:</strong>
+            Think of trying to figure out which direction is downhill on a foggy mountain by looking at a single pebble under
+            your boot—your slope estimate (the gradient $\widehat{\nabla}_\theta \mathcal{L}$) is wildly noisy. Taking
+            gradient steps on just $K=1$ example violently pulls a pretrained backbone's weights in random directions,
+            destroying the useful general features it previously knew.
           </li>
           <li>
-            <strong>Rigid Closed-World Output Head:</strong>
-            A standard softmax classifier hard-codes the number of classes $C$ into the weight matrix
-            $\mathbf{W} \in \mathbb{R}^{C \times d}$. Introducing a novel class $C+1$ at test time requires altering the
-            architecture and retraining—making <strong>Zero-Shot Learning ($K=0$)</strong> structurally impossible.
+            <strong>Rigid Closed-World Output Layer:</strong>
+            A standard classifier ends with a fixed weight matrix $\mathbf{W} \in \mathbb{R}^{C \times d}$ (one row per known
+            class). If a brand-new class $C+1$ arrives at test time, there is literally no row for it in $\mathbf{W}$—making
+            <strong>Zero-Shot Learning ($K=0$)</strong> structurally impossible without redesigning the head.
           </li>
         </ol>
 
@@ -216,10 +297,15 @@
         <div class="callout intuition">
           <div class="callout-title">Geometric Intuition: Learning to Warp Space</div>
           <p>
-            Before writing a single matrix equation, visualize what <strong>metric-based meta-learning</strong> actually does.
-            Rather than learning a fixed linear classifier on top of features, we learn a nonlinear embedding function
-            $f_\phi: \mathcal{X} \to \mathbb{R}^d$ that warps raw inputs (pixels, spectrograms, sentences) into a geometric
-            embedding space where <em>semantic similarity equals spatial proximity</em>.
+            Before writing a single matrix equation, visualize what
+            <span class="glossary-term" data-def="A coordinate space equipped with a distance ruler d(u, v) so you can measure how close or far apart any two embedded examples are.">metric-based</span>
+            meta-learning actually does. Rather than training a fixed classifier head, we train a neural encoder
+            $f_\phi: \mathcal{X} \to \mathbb{R}^d$ that maps raw inputs (pixels, audio, text) into a coordinate map where
+            <em>similar meanings live close together</em>. At test time, it classifies a new query using
+            <span class="glossary-term" data-def="Non-parametric means predictions rely directly on stored reference examples (the support set) instead of fitting a fixed-size classifier weight matrix for each class.">non-parametric</span>
+            comparison—either letting every support point vote (Matching Networks) or dividing the map into
+            <span class="glossary-term" data-def="A Voronoi cell is the territory of all points on a map that are closer to one landmark (prototype c_k) than to any other landmark—producing straight-line borders between territories.">Voronoi cells</span>
+            around class centroids (Prototypical Networks).
           </p>
         </div>
 
@@ -609,6 +695,20 @@
               With $K=1$, $\mathbf{c}_k = f_\phi(\mathbf{x}_k)$ has zero variance averaging. The entire Voronoi cell shifts with that one outlier—making strong pretrained/meta-learned invariance in $f_\phi$ essential.
             </li>
           </ul>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Wait — What Are "Bregman Divergences" &amp; "Exponential Families" Actually Saying?</div>
+          <p>
+            Before opening Theorem 1.1 below, decode two intimidating-sounding terms in plain English:
+            a <span class="glossary-term" data-def="A smooth, bowl-shaped dissimilarity measure (like squared Euclidean distance ||z - c||² or KL divergence) with one superpower: the simple arithmetic average of a cluster is ALWAYS the unique point minimizing total distance to all points in that cluster.">Bregman divergence</span>
+            is simply a smooth bowl-shaped distance measure (squared Euclidean distance is the most famous example!) with a
+            magical property: <em>the ordinary average $\mathbf{c}_k$ is guaranteed to be the single best summary point of a cluster</em>.
+            An <span class="glossary-term" data-def="A unifying umbrella of probability distributions (including Gaussian bell curves, Bernoulli coin flips, and Poisson counts) whose log-probability has a clean linear/exponential form.">exponential family</span>
+            is just the standard family of bell-curve / probability distributions (like an isotropic Gaussian cloud around each prototype).
+            And <span class="glossary-term" data-def="The smooth function log(sum_k exp(u_k)) — a differentiable approximation to max(u_k) whose derivative miraculously turns out to be Softmax!">log-sum-exp</span>
+            is the smooth normalization term $\log\sum_k e^{-d_k}$ in Eq. (4) whose derivative produces Softmax probabilities $p_k$.
+          </p>
         </div>
 
         <!-- PROOF 1 -->
