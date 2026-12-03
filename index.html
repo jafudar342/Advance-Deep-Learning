@@ -57,10 +57,10 @@
         <div class="syllabus-progress-card">
           <div class="syllabus-progress-header">
             <span>Living Textbook Build Progress</span>
-            <span class="syllabus-progress-count" id="syllabus-count">1 / 15 Chapters Live (6.7%)</span>
+            <span class="syllabus-progress-count" id="syllabus-count">2 / 15 Chapters Live (13.3%)</span>
           </div>
-          <div class="syllabus-progress-track" role="progressbar" aria-valuenow="1" aria-valuemin="0" aria-valuemax="15">
-            <div class="syllabus-progress-fill" id="syllabus-bar" style="width: 6.67%;"></div>
+          <div class="syllabus-progress-track" role="progressbar" aria-valuenow="2" aria-valuemin="0" aria-valuemax="15">
+            <div class="syllabus-progress-fill" id="syllabus-bar" style="width: 13.33%;"></div>
           </div>
         </div>
 
@@ -82,7 +82,7 @@
 
           <div class="filter-chips" role="tablist" aria-label="Filter by unit or category">
             <button type="button" class="filter-chip active" data-filter="all">All Units (15)</button>
-            <button type="button" class="filter-chip" data-filter="live">● Live Only (1)</button>
+            <button type="button" class="filter-chip" data-filter="live">● Live Only (2)</button>
             <button type="button" class="filter-chip" data-filter="frontier">✦ Modern Frontier (5)</button>
             <button type="button" class="filter-chip" data-filter="unit1">Unit I · Meta-Learning</button>
             <button type="button" class="filter-chip" data-filter="unit2">Unit II · Attention &amp; LLMs</button>
@@ -103,7 +103,7 @@
           <span class="unit-num">Unit I</span>
           <h2>Meta-Learning, Adaptation &amp; Modern ICL</h2>
         </div>
-        <span class="unit-count">1 / 3 Live</span>
+        <span class="unit-count">2 / 3 Live</span>
       </div>
 
       <div class="chapter-grid">
@@ -131,28 +131,29 @@
           <span class="chapter-cta-btn">Launch Interactive Chapter →</span>
         </a>
 
-        <article
-          class="chapter-card is-planned"
+        <a
+          class="chapter-card is-live"
+          href="unit1/02-maml-and-meta-rl.html"
           data-unit="unit1"
-          data-status="planned"
+          data-status="live"
           data-frontier="false"
-          data-search="unit 1 maml bi-level optimization inner outer loop hessian-vector product fomaml reptile meta-rl continuous adaptation domain generalization"
+          data-search="unit 1 maml bi-level optimization inner outer loop hessian-vector product fomaml reptile meta-rl continuous adaptation domain generalization mldg"
         >
           <div class="chapter-card-top">
             <span class="chapter-code">UNIT I · CH 02</span>
-            <span class="status-badge planned">Planned</span>
+            <span class="status-badge live">Live</span>
           </div>
           <h3>MAML Bi-Level Optimization, Meta-RL &amp; Domain Generalization</h3>
           <p>
-            Second-order bi-level gradients, Hessian-vector products, FOMAML first-order approximation, gradient-based Meta-RL, continuous adaptation, and out-of-distribution domain generalization.
+            Second-order bi-level gradients, Hessian-vector products, FOMAML &amp; Reptile approximations, policy-gradient Meta-RL, continuous adaptation, MLDG domain generalization, and an interactive 2D MAML Bi-Level Optimizer.
           </p>
           <div class="chapter-tags">
             <span class="tag core">Syllabus Core</span>
             <span class="tag math">Bi-Level Math</span>
-            <span class="tag sim">Inner/Outer Sim</span>
+            <span class="tag sim">Interactive Sim</span>
           </div>
-          <span class="chapter-cta-planned"><span>unit1/02-maml-and-meta-rl.html</span><span>Queued</span></span>
-        </article>
+          <span class="chapter-cta-btn">Launch Interactive Chapter →</span>
+        </a>
 
         <article
           class="chapter-card is-planned"

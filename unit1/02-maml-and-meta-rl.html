@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch 2: MAML, Meta-RL &amp; Domain Generalization — Advanced Deep Learning (CAI602C)</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-unit1">
+  <!-- Sticky Frosted-Glass Navbar (Zero GitHub Repo Links) -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-back-link" href="../index.html">← Back to Course Hub</a>
+        <span class="nav-emblem">ADL</span>
+        <span class="nav-breadcrumb"><strong>Unit I · Ch 02</strong> — MAML, Meta-RL &amp; Domain Generalization</span>
+      </div>
+
+      <div class="study-timer" data-study-timer role="timer" aria-live="off">
+        <span class="timer-dot" aria-hidden="true"></span>
+        <span class="timer-label">Study</span>
+        <span class="timer-display" data-timer-display>00:00</span>
+        <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+        <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+      </div>
+    </div>
+    <div class="reading-progress-track">
+      <div class="reading-progress-bar" data-reading-progress></div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Chapter Contents</div>
+      <ul class="toc-list">
+        <li><a href="#layer-1">1. First-Principles Motivation</a></li>
+        <li><a href="#layer-2">2. Intuitive Geometry First</a></li>
+        <li><a href="#layer-3">3. Bi-Level Math, Meta-RL &amp; DG</a></li>
+        <li><a href="#layer-4">4. Worked Inner/Outer Example</a></li>
+        <li><a href="#layer-5">5. Interactive MAML Optimizer</a></li>
+        <li><a href="#layer-6">6. PyTorch Code &amp; Viva Checkpoints</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit I · Chapter 02</span>
+          <span class="meta-pill secondary">Optimization-Based Meta-Learning</span>
+          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+        </div>
+        <h1>MAML Bi-Level Optimization, Meta-RL, Continuous Adaptation &amp; Domain Generalization</h1>
+        <p class="chapter-abstract">
+          From frozen metric spaces to universal gradient-based adaptation: exact second-order bi-level derivatives,
+          $O(P)$ Hessian-vector products, FOMAML &amp; Reptile approximations, policy-gradient Meta-RL, and
+          cross-domain gradient alignment for out-of-distribution generalization.
+        </p>
+      </header>
+
+      <!-- ================================================================
+           LAYER 1: FIRST-PRINCIPLES MOTIVATION
+           ================================================================ -->
+      <section class="chapter-section" id="layer-1">
+        <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
+        <h2>Why Metric Learning &amp; Multi-Task Pretraining Hit a Wall</h2>
+
+        <p>
+          In Chapter 1, we saw how Matching Networks and Prototypical Networks solve few-shot classification by learning a
+          shared embedding space $f_\phi$ and comparing queries to class prototypes. Yet this metric-based paradigm runs into
+          three fundamental architectural barriers:
+        </p>
+
+        <div class="callout warning">
+          <div class="callout-title">Exact Failure Modes of Metric-Based Meta-Learning &amp; Multi-Task Pretraining</div>
+          <p>
+            Whenever a problem moves beyond discrete $N$-way classification—such as continuous regression, robotic locomotion,
+            or severe domain shift—nearest-prototype comparison breaks down:
+          </p>
+        </div>
+
+        <ol>
+          <li>
+            <strong>No Prototypes for Regression or Reinforcement Learning:</strong>
+            In continuous control (e.g., adapting a quadruped robot's gait to a damaged leg or slippery terrain) or nonlinear
+            regression (fitting an unknown sinusoid $A\sin(x + \phi)$ from 5 points), there are no discrete class centroids
+            $\mathbf{c}_k$ to average.
+          </li>
+          <li>
+            <strong>Frozen Test-Time Representations:</strong>
+            Metric learners keep $f_\phi$ completely frozen at test time. If a novel task requires combining existing features
+            in a new nonlinear way (or inverting a decision rule), a fixed embedding cannot adapt its internal weights.
+          </li>
+          <li>
+            <strong>Why Multi-Task Pretraining Is Not Meta-Learning:</strong>
+            Minimizing the joint multi-task objective $\min_\theta \mathbb{E}_{\mathcal{T}}[\mathcal{L}_{\mathcal{T}}(\theta)]$
+            finds a <em>compromise parameter</em> $\theta_{\text{MTL}}$ that achieves mediocre loss across all tasks simultaneously.
+            If tasks have conflicting optima or anisotropic curvature, $\theta_{\text{MTL}}$ can sit in a region where 1–5
+            gradient steps barely move toward any individual task's optimum $\theta_i^*$.
+          </li>
+        </ol>
+
+        <div class="callout motivation">
+          <div class="callout-title">The MAML Paradigm: Learning an Initialization for Rapid Gradient Descent</div>
+          <p>
+            <strong>Model-Agnostic Meta-Learning (MAML)</strong> (Finn et al., ICML 2017) asks a radically general question:
+            <em>Can we directly optimize an initial parameter vector $\theta$ so that taking just $K \in \{1,\dots,5\}$ steps
+            of gradient descent on a new task's support set lands directly at that task's optimum?</em>
+            Because gradient descent works on any differentiable loss—classification, regression, or RL policy gradients—MAML
+            is completely <strong>model-agnostic</strong>.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 2: INTUITIVE GEOMETRY FIRST
+           ================================================================ -->
+      <section class="chapter-section" id="layer-2">
+        <span class="layer-badge teal">Layer 2 · Intuitive Geometry First</span>
+        <h2>Parameter-Space Trajectories &amp; Bi-Level Computation Graphs</h2>
+
+        <div class="callout intuition">
+          <div class="callout-title">Geometric Intuition: Sensitivity Over Compromise</div>
+          <p>
+            Think of parameter space $\mathbb{R}^P$ as a mountain range where each task $\mathcal{T}_i$ defines its own valley
+            with minimum $\theta_i^*$. Multi-task pretraining parks $\theta$ at the center of mass of the valleys. MAML
+            instead places $\theta$ on a <strong>high-leverage ridge</strong> where the local gradient $-\alpha \nabla_\theta \mathcal{L}_i$
+            for <em>every</em> task points cleanly down into its respective valley in a single step.
+          </p>
+        </div>
+
+        <!-- SVG 1: Parameter-Space Trajectory (MAML vs MTL) -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 820 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MAML parameter-space trajectory vs multi-task pretraining">
+            <defs>
+              <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+              </marker>
+              <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488" />
+              </marker>
+              <marker id="arr-coral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316" />
+              </marker>
+              <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48" />
+              </marker>
+            </defs>
+
+            <!-- Background Panels -->
+            <rect x="12" y="12" width="490" height="246" rx="12" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.5" />
+            <text x="28" y="36" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#312e81">A. MAML Parameter-Space Trajectory (Outer + Inner Loops)</text>
+
+            <!-- Task 1 contours -->
+            <ellipse cx="135" cy="86" rx="52" ry="26" transform="rotate(-18 135 86)" fill="#eef2ff" stroke="#818cf8" stroke-width="1.2" />
+            <ellipse cx="135" cy="86" rx="24" ry="12" transform="rotate(-18 135 86)" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.2" />
+            <circle cx="135" cy="86" r="5" fill="#4f46e5" />
+            <text x="112" y="66" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#4f46e5">θ₁* (Task 1)</text>
+
+            <!-- Task 2 contours -->
+            <ellipse cx="385" cy="82" rx="58" ry="24" transform="rotate(20 385 82)" fill="#ecfeff" stroke="#2dd4bf" stroke-width="1.2" />
+            <ellipse cx="385" cy="82" rx="26" ry="11" transform="rotate(20 385 82)" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.2" />
+            <circle cx="385" cy="82" r="5" fill="#0d9488" />
+            <text x="396" y="72" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0d9488">θ₂* (Task 2)</text>
+
+            <!-- Task 3 contours -->
+            <ellipse cx="380" cy="206" rx="54" ry="25" transform="rotate(-12 380 206)" fill="#fff7ed" stroke="#fb923c" stroke-width="1.2" />
+            <ellipse cx="380" cy="206" rx="25" ry="12" transform="rotate(-12 380 206)" fill="#ffedd5" stroke="#f97316" stroke-width="1.2" />
+            <circle cx="380" cy="206" r="5" fill="#f97316" />
+            <text x="392" y="226" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#ea580c">θ₃* (Task 3)</text>
+
+            <!-- Outer loop path (meta-trajectory) -->
+            <path d="M 85 215 Q 165 185 245 152" fill="none" stroke="#e11d48" stroke-width="3" stroke-dasharray="6 4" marker-end="url(#arr-rose)" />
+            <circle cx="85" cy="215" r="6" fill="#94a3b8" stroke="#fff" stroke-width="2" />
+            <text x="45" y="236" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#64748b">θ (init)</text>
+            <text x="115" y="218" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#e11d48">Outer Meta-Update (-β∇_θ)</text>
+
+            <!-- Inner loop arrows from adapted meta-init theta -->
+            <line x1="252" y1="148" x2="146" y2="92" stroke="#4f46e5" stroke-width="2.4" marker-end="url(#arr-indigo)" />
+            <line x1="252" y1="148" x2="372" y2="88" stroke="#0d9488" stroke-width="2.4" marker-end="url(#arr-teal)" />
+            <line x1="252" y1="148" x2="368" y2="201" stroke="#f97316" stroke-width="2.4" marker-end="url(#arr-coral)" />
+
+            <!-- Meta parameter theta* -->
+            <circle cx="252" cy="148" r="10" fill="#4f46e5" stroke="#ffffff" stroke-width="2.5" />
+            <text x="228" y="174" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#312e81">θ_MAML</text>
+
+            <!-- Labels on inner arrows -->
+            <text x="172" y="132" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#4f46e5">-α∇L₁</text>
+            <text x="295" y="110" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0d9488">-α∇L₂</text>
+            <text x="292" y="186" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ea580c">-α∇L₃</text>
+
+            <!-- Right Panel: Bi-Level Computation Graph -->
+            <rect x="516" y="12" width="292" height="246" rx="12" fill="#ffffff" stroke="#99f6e4" stroke-width="1.5" />
+            <text x="532" y="36" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0f766e">B. Unrolled Bi-Level Graph</text>
+
+            <!-- Nodes -->
+            <rect x="546" y="60" width="66" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8" />
+            <text x="579" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#312e81">θ</text>
+
+            <rect x="688" y="60" width="96" height="34" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5" />
+            <text x="736" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#6d28d9">∇L_tr(θ)</text>
+
+            <rect x="546" y="132" width="106" height="36" rx="8" fill="#ecfeff" stroke="#0d9488" stroke-width="1.8" />
+            <text x="599" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#0f766e">θ' = θ - α∇</text>
+
+            <rect x="546" y="204" width="132" height="36" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
+            <text x="612" y="226" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#b45309">L_val(θ') [Loss]</text>
+
+            <!-- Forward Arrows -->
+            <line x1="612" y1="77" x2="684" y2="77" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-indigo)" />
+            <line x1="579" y1="94" x2="579" y2="128" stroke="#0d9488" stroke-width="2" marker-end="url(#arr-teal)" />
+            <path d="M 736 94 L 736 150 L 656 150" fill="none" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr-indigo)" />
+            <line x1="599" y1="168" x2="599" y2="200" stroke="#f97316" stroke-width="2" marker-end="url(#arr-coral)" />
+
+            <!-- Backprop annotations -->
+            <text x="668" y="136" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#e11d48">2nd-Order Path</text>
+            <text x="668" y="148" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#be123c">(-α H_tr · g_val)</text>
+            <text x="688" y="192" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#0f766e">FOMAML cuts</text>
+            <text x="688" y="205" font-family="Inter, sans-serif" font-size="10" fill="#475569">purple branch!</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 2.1 — Bi-Level Geometry &amp; Backprop Paths:</strong> (A) MAML moves $\theta$ along the outer-loop
+            dashed path until a single inner gradient step $-\alpha \nabla \mathcal{L}_i$ reaches every task valley $\theta_i^*$.
+            (B) Exact MAML backpropagates through both the identity skip connection ($\theta \to \theta'$) <em>and</em> the
+            inner-gradient branch ($\theta \to \nabla \mathcal{L}_{\text{tr}} \to \theta'$), creating the Hessian-vector term.
+            FOMAML stops gradients on the purple branch.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ================================================================
+           LAYER 3: ZERO-SKIP MATHEMATICAL DERIVATIONS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-3">
+        <span class="layer-badge violet">Layer 3 · Zero-Skip Mathematical Derivations</span>
+        <h2>Bi-Level Math, Hessian-Vector Products, Meta-RL &amp; Domain Generalization</h2>
+
+        <div class="math-legend" aria-label="Color-coded MAML symbol legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#4f46e5"></span> Meta-initialization $\textcolor{#4f46e5}{\theta}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#0d9488"></span> Adapted parameter $\textcolor{#0d9488}{\theta_i'}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#f97316"></span> Inner LR $\textcolor{#f97316}{\alpha}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#e11d48"></span> Outer LR $\textcolor{#e11d48}{\beta}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#7c3aed"></span> Support loss $\textcolor{#7c3aed}{\mathcal{L}_i^{\text{tr}}}$</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#d97706"></span> Query loss $\textcolor{#d97706}{\mathcal{L}_i^{\text{val}}}$</span>
+        </div>
+
+        <h3>3.1 The MAML Bi-Level Optimization Problem</h3>
+        <p>
+          Given a task distribution $p(\mathcal{T})$, each sampled task $\mathcal{T}_i \sim p(\mathcal{T})$ provides a
+          support set $\mathcal{D}_i^{\text{tr}}$ and query set $\mathcal{D}_i^{\text{val}}$. MAML optimizes a nested
+          (bi-level) objective:
+        </p>
+        <div class="math-block">
+          $$\min_{\textcolor{#4f46e5}{\theta}} \;\sum_{\mathcal{T}_i \sim p(\mathcal{T})} \textcolor{#d97706}{\mathcal{L}_{\mathcal{T}_i}^{\text{val}}}\!\big(\textcolor{#0d9488}{\theta_i'}\big) \qquad \text{subject to}\qquad \textcolor{#0d9488}{\theta_i'} = \textcolor{#4f46e5}{\theta} - \textcolor{#f97316}{\alpha} \nabla_{\textcolor{#4f46e5}{\theta}} \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{T}_i}^{\text{tr}}}(\textcolor{#4f46e5}{\theta})$$
+        </div>
+        <p>
+          In the <strong>outer loop</strong>, we update the meta-initialization $\theta$ by differentiating the query loss
+          $\mathcal{L}_i^{\text{val}}(\theta_i')$ with respect to the <em>original</em> parameter $\theta$:
+        </p>
+        <div class="math-block">
+          $$\textcolor{#4f46e5}{\theta} \;\leftarrow\; \textcolor{#4f46e5}{\theta} - \textcolor{#e11d48}{\beta} \nabla_{\textcolor{#4f46e5}{\theta}} \sum_{\mathcal{T}_i \sim p(\mathcal{T})} \textcolor{#d97706}{\mathcal{L}_{\mathcal{T}_i}^{\text{val}}}\!\Big(\textcolor{#4f46e5}{\theta} - \textcolor{#f97316}{\alpha} \nabla_{\textcolor{#4f46e5}{\theta}} \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{T}_i}^{\text{tr}}}(\textcolor{#4f46e5}{\theta})\Big)$$
+        </div>
+
+        <!-- PROOF 1: Exact 2nd-Order Gradient & HVP -->
+        <details class="proof">
+          <summary>Theorem 2.1 &amp; Proof: Exact Second-Order Meta-Gradient, $K$-Step Product &amp; $O(P)$ Hessian-Vector Product</summary>
+          <div class="proof-body">
+            <p>
+              <strong>Claim:</strong> For a 1-step inner update $\theta_i' = \theta - \alpha \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)$,
+              the exact meta-gradient is:
+              $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') = \Big(I - \alpha \nabla_\theta^2 \mathcal{L}_i^{\text{tr}}(\theta)\Big)\, \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i').$$
+            </p>
+            <p><strong>Proof:</strong></p>
+            <p>
+              Apply the multivariable chain rule to the composite function $\theta \mapsto \theta_i'(\theta) \mapsto \mathcal{L}_i^{\text{val}}(\theta_i'(\theta))$:
+            </p>
+            $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') = \left(\frac{\partial \theta_i'}{\partial \theta}\right)^\top \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i').$$
+            <p>
+              Differentiating $\theta_i'(\theta) = \theta - \alpha \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)$ with respect to $\theta$ yields the Jacobian:
+            </p>
+            $$\frac{\partial \theta_i'}{\partial \theta} = \frac{\partial \theta}{\partial \theta} - \alpha \frac{\partial}{\partial \theta}\Big(\nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)\Big) = I - \alpha H_i(\theta),$$
+            <p>
+              where $H_i(\theta) = \nabla_\theta^2 \mathcal{L}_i^{\text{tr}}(\theta) \in \mathbb{R}^{P \times P}$ is the symmetric Hessian
+              of the support loss ($H_i^\top = H_i$). Substituting back gives:
+            </p>
+            $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') = \Big(I - \alpha H_i(\theta)\Big) g_i^{\text{val}}, \qquad \text{where } g_i^{\text{val}} = \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i').$$
+            <p>
+              <strong>Extension to $K$ Inner Steps:</strong> Letting $\theta_i^{(k+1)} = \theta_i^{(k)} - \alpha \nabla \mathcal{L}_i^{\text{tr}}(\theta_i^{(k)})$
+              with $\theta_i^{(0)} = \theta$, repeated application of the chain rule produces the ordered matrix product:
+            </p>
+            $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i^{(K)}) = \Bigg[\prod_{k=0}^{K-1} \Big(I - \alpha \nabla^2 \mathcal{L}_i^{\text{tr}}(\theta_i^{(k)})\Big)\Bigg] \nabla_{\theta_i^{(K)}} \mathcal{L}_i^{\text{val}}(\theta_i^{(K)}).$$
+            <p>
+              <strong>Pearlmutter's $O(P)$ HVP Trick:</strong> Explicitly forming $H_i \in \mathbb{R}^{P \times P}$ costs $O(P^2)$
+              memory—impossible for a 10M-parameter network ($10^{14}$ floats!). However, MAML only ever needs the
+              <em>Hessian-vector product</em> $H_i v$ for $v = g_i^{\text{val}}$. Treating $v$ as a constant (detached from the graph):
+            </p>
+            $$H_i(\theta)\, v = \nabla_\theta \Big( \big(\nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)\big)^\top v \Big).$$
+            <p>
+              Because the inner product $(\nabla_\theta \mathcal{L}_i^{\text{tr}})^\top v$ is a <em>scalar</em>, reverse-mode
+              autodiff computes $H_i v$ in strictly $O(P)$ time and memory—just one extra backward pass!
+            </p>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <h3>3.2 First-Order Approximations: FOMAML &amp; Reptile</h3>
+        <p>
+          Even with $O(P)$ HVPs, backpropagating through $K$ unrolled inner steps requires storing all intermediate activation
+          graphs. Two widely used first-order algorithms avoid second derivatives entirely:
+        </p>
+        <ul>
+          <li>
+            <strong>First-Order MAML (FOMAML):</strong> Applies a <code>stop_gradient</code> to the inner gradient
+            $\nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)$, dropping the $-\alpha H_i g_i^{\text{val}}$ term and setting
+            $g_{\text{FOMAML}} = \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i')$.
+          </li>
+          <li>
+            <strong>Reptile (Nichol et al., 2018):</strong> Requires no support/query split at all! Run $K$ steps of SGD on
+            task $\mathcal{T}_i$ to obtain $\tilde{\theta}_i$, then pull $\theta$ directly toward $\tilde{\theta}_i$:
+            $\theta \leftarrow \theta + \beta (\tilde{\theta}_i - \theta)$.
+          </li>
+        </ul>
+
+        <!-- PROOF 2: Taylor Expansion of MAML & Why FOMAML Works -->
+        <details class="proof">
+          <summary>Theorem 2.2 &amp; Proof: First-Order Taylor Expansion — MAML Maximizes Support–Query Gradient Alignment</summary>
+          <div class="proof-body">
+            <p>
+              <strong>Claim:</strong> Expanding the MAML objective around $\theta$ to first order in $\alpha$ reveals an explicit
+              gradient-alignment regularizer:
+              $$\mathcal{L}_i^{\text{val}}\big(\theta - \alpha \nabla \mathcal{L}_i^{\text{tr}}(\theta)\big) = \mathcal{L}_i^{\text{val}}(\theta) - \alpha \Big\langle \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta),\; \nabla_\theta \mathcal{L}_i^{\text{val}}(\theta) \Big\rangle + O(\alpha^2).$$
+            </p>
+            <p><strong>Proof:</strong></p>
+            <p>
+              Apply Taylor's theorem to $f(\theta + \Delta) = f(\theta) + \nabla f(\theta)^\top \Delta + O(\|\Delta\|^2)$ with
+              $f = \mathcal{L}_i^{\text{val}}$ and $\Delta = -\alpha \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta)$:
+            </p>
+            $$\mathcal{L}_i^{\text{val}}(\theta_i') = \mathcal{L}_i^{\text{val}}(\theta) - \alpha\, \nabla_\theta \mathcal{L}_i^{\text{val}}(\theta)^\top \nabla_\theta \mathcal{L}_i^{\text{tr}}(\theta) + O(\alpha^2).$$
+            <p>
+              Minimizing this expression therefore simultaneously: (1) lowers the zero-shot loss $\mathcal{L}_i^{\text{val}}(\theta)$,
+              and (2) <strong>maximizes the inner product</strong> between the support gradient and the query gradient so that
+              training on support examples generalizes maximally to query examples!
+            </p>
+            <p>
+              Differentiating the Taylor expansion gives:
+              $$\nabla_\theta \mathcal{L}_i^{\text{val}}(\theta_i') = \nabla \mathcal{L}_i^{\text{val}}(\theta) - \alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}(\theta) - \alpha H_i^{\text{tr}} \nabla \mathcal{L}_i^{\text{val}}(\theta) + O(\alpha^2).$$
+              Meanwhile, expanding FOMAML's gradient $g_{\text{FOMAML}} = \nabla \mathcal{L}_i^{\text{val}}(\theta - \alpha \nabla \mathcal{L}_i^{\text{tr}}(\theta))$ yields:
+              $$g_{\text{FOMAML}} = \nabla \mathcal{L}_i^{\text{val}}(\theta) - \alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}(\theta) + O(\alpha^2).$$
+              Remarkably, <strong>FOMAML retains one of the two second-order gradient-alignment terms</strong> ($-\alpha H_i^{\text{val}} \nabla \mathcal{L}_i^{\text{tr}}$),
+              which explains why FOMAML often matches full MAML within 1–2% on ReLU networks (whose piecewise-linear layers have small local curvature $H_i^{\text{tr}}$)!
+            </p>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <h3>3.3 Meta-Reinforcement Learning (Policy-Gradient MAML &amp; RL²)</h3>
+        <p>
+          In <strong>Meta-RL</strong>, each task $\mathcal{M}_i \sim p(\mathcal{M})$ is a Markov Decision Process
+          $(\mathcal{S}, \mathcal{A}, P_i, R_i, \gamma)$ with varying reward functions (e.g., target running velocity) or
+          transition dynamics (e.g., varying friction/mass). A stochastic policy $\pi_\theta(a \mid s)$ adapts via an
+          inner policy-gradient step on pre-adaptation rollouts $\tau \sim \pi_\theta$ and is evaluated on post-adaptation
+          rollouts $\tau' \sim \pi_{\theta_i'}$:
+        </p>
+        <div class="math-block">
+          $$\textcolor{#0d9488}{\theta_i'} = \textcolor{#4f46e5}{\theta} + \textcolor{#f97316}{\alpha} \widehat{\nabla}_{\textcolor{#4f46e5}{\theta}} J_{\mathcal{M}_i}(\textcolor{#4f46e5}{\theta}), \qquad \max_{\textcolor{#4f46e5}{\theta}} \;\mathbb{E}_{\mathcal{M}_i \sim p(\mathcal{M})} \Big[ \mathbb{E}_{\tau' \sim \pi_{\textcolor{#0d9488}{\theta_i'}}}\big[R_i(\tau')\big] \Big]$$
+        </div>
+        <p>
+          Contrast this with <strong>Black-Box / Recurrent Meta-RL (RL², Duan et al., 2016)</strong>, which feeds the entire
+          history $(s_t, a_t, r_t, d_t)$ into an RNN/Transformer hidden state—performing adaptation purely inside activations
+          without explicit inner gradient steps. MAML-RL provides stronger extrapolation to out-of-distribution MDPs because
+          it is guaranteed to be a valid policy gradient algorithm at test time.
+        </p>
+
+        <!-- PROOF 3: Meta-RL Credit Assignment & DiCE -->
+        <details class="proof">
+          <summary>Theorem 2.3 &amp; Proof: Meta-RL Outer Gradient &amp; The Missing Exploration Term (E-MAML / DiCE)</summary>
+          <div class="proof-body">
+            <p>
+              <strong>Subtlety in Meta-RL:</strong> In supervised MAML, the support dataset $\mathcal{D}_i^{\text{tr}}$ is
+              fixed and independent of $\theta$. In Meta-RL, however, the inner-loop trajectories $\tau$ are
+              <em>sampled from the policy $\pi_\theta$ itself</em>! Therefore, the true expected meta-objective is a double expectation:
+            </p>
+            $$\mathcal{J}(\theta) = \mathbb{E}_{\tau \sim p(\tau \mid \theta)} \Big[ \mathbb{E}_{\tau' \sim p(\tau' \mid \theta'(\theta, \tau))} \big[ R(\tau') \big] \Big].$$
+            <p>
+              Applying the product rule and log-derivative trick $\nabla_\theta p(\tau \mid \theta) = p(\tau \mid \theta) \nabla_\theta \log p(\tau \mid \theta)$ yields <strong>two</strong> distinct terms:
+            </p>
+            $$\nabla_\theta \mathcal{J}(\theta) = \underbrace{\mathbb{E}_{\tau, \tau'}\Big[ R(\tau') \nabla_\theta \log p(\tau' \mid \theta') \Big]}_{\text{Standard MAML-RL (Adaptation Term)}} + \underbrace{\mathbb{E}_{\tau, \tau'}\Big[ R(\tau') \nabla_\theta \log p(\tau \mid \theta) \Big]}_{\text{Exploration Credit Assignment Term (E-MAML)}}.$$
+            <p>
+              The second term rewards pre-adaptation policies $\pi_\theta$ that collect <em>informative exploration trajectories</em>
+              $\tau$ leading to high post-adaptation returns $R(\tau')$. Standard MAML-RL (Finn et al., 2017) drops this term;
+              <strong>E-MAML</strong> (Stadie et al., 2018) and <strong>DiCE</strong> (Foerster et al., ICML 2018) restore it for
+              unbiased higher-order policy-gradient estimation.
+            </p>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <h3>3.4 Continuous Adaptation &amp; Domain Generalization (MLDG)</h3>
+        <p>
+          In real-world deployment, distributions drift continuously (weather, sensors, hospital scanners).
+          <strong>Meta-Learning for Domain Generalization (MLDG)</strong> (Li et al., AAAI 2018) adapts MAML to out-of-distribution
+          generalization without requiring any test-time labels: at every iteration, split the $D$ source domains into
+          <em>meta-train domains</em> $\mathcal{S}$ and a held-out <em>meta-test domain</em> $\mathcal{V}$, take a virtual
+          inner step $\theta' = \theta - \alpha \nabla_\theta \mathcal{L}_{\mathcal{S}}(\theta)$, and minimize the combined objective:
+        </p>
+        <div class="math-block">
+          $$\min_{\textcolor{#4f46e5}{\theta}} \;\textcolor{#7c3aed}{\mathcal{L}_{\mathcal{S}}}(\textcolor{#4f46e5}{\theta}) + \gamma\, \textcolor{#d97706}{\mathcal{L}_{\mathcal{V}}}\!\big(\textcolor{#4f46e5}{\theta} - \textcolor{#f97316}{\alpha}\nabla_{\textcolor{#4f46e5}{\theta}} \textcolor{#7c3aed}{\mathcal{L}_{\mathcal{S}}}(\textcolor{#4f46e5}{\theta})\big) \;\approx\; \mathcal{L}_{\mathcal{S}}(\theta) + \gamma \mathcal{L}_{\mathcal{V}}(\theta) - \gamma\alpha\,\nabla \mathcal{L}_{\mathcal{S}}(\theta)^\top \nabla \mathcal{L}_{\mathcal{V}}(\theta)$$
+        </div>
+        <p>
+          By Theorem 2.2, MLDG explicitly penalizes domain-specific shortcuts whose gradients conflict across domains, forcing
+          the network to rely exclusively on <strong>domain-invariant causal features</strong> whose gradients align ($\nabla \mathcal{L}_{\mathcal{S}}^\top \nabla \mathcal{L}_{\mathcal{V}} > 0$).
+        </p>
+
+        <div class="callout frontier">
+          <div class="callout-title">Modern Frontier Bridge · From MAML to Test-Time Training (TTT) &amp; In-Context Learning</div>
+          <p>
+            When continuous deployment encounters unlabeled target streams, <strong>Test-Time Training (TTT)</strong> replaces
+            the supervised inner loss $\mathcal{L}^{\text{tr}}$ with a self-supervised objective (e.g., masked reconstruction),
+            performing MAML-style online weight adaptation per test instance. Even more strikingly, recent theory (von Oswald
+            et al., 2023) proves that a linear self-attention layer inside a Transformer executes a single inner-loop gradient
+            descent step in its forward pass—making <strong>In-Context Learning</strong> an implicit MAML optimizer (covered in Chapter 3!).
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 4: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-4">
+        <span class="layer-badge amber">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
+        <h2>Exact Hand Computation: 2-Task Anisotropic MAML vs. FOMAML in $\mathbb{R}^2$</h2>
+
+        <p>
+          Let us compute one complete bi-level MAML outer step by hand in $\mathbb{R}^2$ and directly compare
+          <strong>Exact Second-Order MAML</strong> against <strong>First-Order FOMAML</strong>.
+          Start at meta-parameter $\theta = [0.0,\; 0.0]^\top$ with inner step size $\alpha = 0.2$ and outer step size $\beta = 0.5$.
+        </p>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">1</span> Define the Two Anisotropic Tasks (Support vs. Query Losses)</div>
+          <p>Each task has distinct curvature along $\theta_1$ and $\theta_2$, plus a slight finite-sample shift between support and query:</p>
+          <ul>
+            <li>
+              <strong>Task 1:</strong>
+              $\mathcal{L}_1^{\text{tr}}(\theta) = \frac{1}{2}\big[2(\theta_1 - 2)^2 + 1(\theta_2 - 1)^2\big]$, &nbsp;
+              $\mathcal{L}_1^{\text{val}}(\theta') = \frac{1}{2}\big[2(\theta'_1 - 2.2)^2 + 1(\theta'_2 - 0.8)^2\big]$.
+              <br/>Constant Hessian: $H_1 = \text{diag}(2,\; 1)$.
+            </li>
+            <li>
+              <strong>Task 2:</strong>
+              $\mathcal{L}_2^{\text{tr}}(\theta) = \frac{1}{2}\big[1(\theta_1 + 1)^2 + 3(\theta_2 - 2)^2\big]$, &nbsp;
+              $\mathcal{L}_2^{\text{val}}(\theta') = \frac{1}{2}\big[1(\theta'_1 + 1.2)^2 + 3(\theta'_2 - 1.8)^2\big]$.
+              <br/>Constant Hessian: $H_2 = \text{diag}(1,\; 3)$.
+            </li>
+          </ul>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">2</span> Inner-Loop Adaptation ($\theta \to \theta_i'$ with $\alpha = 0.2$)</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Task $i$</th>
+                  <th>Support Grad $\nabla_\theta \mathcal{L}_i^{\text{tr}}([0,0]^\top)$</th>
+                  <th>Adapted $\theta_i' = \theta - 0.2\,\nabla \mathcal{L}_i^{\text{tr}}$</th>
+                  <th>Query Grad $g_i^{\text{val}} = \nabla_{\theta_i'} \mathcal{L}_i^{\text{val}}(\theta_i')$</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Task 1</strong></td>
+                  <td class="mono">[ 2(0-2), 1(0-1) ]ᵀ = [-4.0, -1.0]ᵀ</td>
+                  <td class="mono">[ 0.8, 0.2 ]ᵀ</td>
+                  <td class="mono">[ 2(0.8-2.2), 1(0.2-0.8) ]ᵀ = <strong>[-2.8, -0.6]ᵀ</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Task 2</strong></td>
+                  <td class="mono">[ 1(0+1), 3(0-2) ]ᵀ = [ 1.0, -6.0]ᵀ</td>
+                  <td class="mono">[-0.2, 1.2 ]ᵀ</td>
+                  <td class="mono">[ 1(-0.2+1.2), 3(1.2-1.8) ]ᵀ = <strong>[ 1.0, -1.8]ᵀ</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">3</span> Apply Second-Order Jacobian $(I - \alpha H_i)$ vs. FOMAML</div>
+          <p>Now multiply each task's query gradient $g_i^{\text{val}}$ by the exact inner-loop Jacobian $I - \alpha H_i$:</p>
+          <ul>
+            <li>
+              <strong>Task 1:</strong>
+              $I - 0.2\,H_1 = \text{diag}(1 - 0.4,\; 1 - 0.2) = \text{diag}(0.6,\; 0.8)$.
+              $$\nabla_\theta \mathcal{L}_1^{\text{val}}(\theta_1') = \begin{bmatrix} 0.6 & 0 \\ 0 & 0.8 \end{bmatrix} \begin{bmatrix} -2.8 \\ -0.6 \end{bmatrix} = \mathbf{\begin{bmatrix} -1.68 \\ -0.48 \end{bmatrix}}.$$
+            </li>
+            <li>
+              <strong>Task 2:</strong>
+              $I - 0.2\,H_2 = \text{diag}(1 - 0.2,\; 1 - 0.6) = \text{diag}(0.8,\; 0.4)$.
+              $$\nabla_\theta \mathcal{L}_2^{\text{val}}(\theta_2') = \begin{bmatrix} 0.8 & 0 \\ 0 & 0.4 \end{bmatrix} \begin{bmatrix} 1.0 \\ -1.8 \end{bmatrix} = \mathbf{\begin{bmatrix} 0.80 \\ -0.72 \end{bmatrix}}.$$
+            </li>
+          </ul>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">4</span> Outer-Loop Meta-Update ($\beta = 0.5$) &amp; Curvature Insight</div>
+          <p>Averaging across the 2 tasks and taking one outer gradient step $\theta_{\text{new}} = \theta - 0.5\,g_{\text{meta}}$:</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Averaged Meta-Gradient $g_{\text{meta}}$</th>
+                  <th>Updated Meta-Parameter $\theta_{\text{new}}$</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Exact MAML (2nd-Order)</strong></td>
+                  <td class="mono">½([-1.68, -0.48] + [0.80, -0.72]) = <strong>[-0.44, -0.60]ᵀ</strong></td>
+                  <td class="mono"><strong>[ 0.22, 0.30 ]ᵀ</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>FOMAML (1st-Order)</strong></td>
+                  <td class="mono">½([-2.80, -0.60] + [1.00, -1.80]) = <strong>[-0.90, -1.20]ᵀ</strong></td>
+                  <td class="mono"><strong>[ 0.45, 0.60 ]ᵀ</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong>Key Takeaway:</strong> Along Task 2's high-curvature axis ($\theta_2$, where $H_{2,22} = 3$), the inner step
+            already leaps 60% of the way to the valley floor! Exact MAML multiplies by $1 - \alpha H_{2,22} = 0.4$, automatically
+            damping the outer gradient so $\theta$ does not overshoot. FOMAML ignores curvature and takes a step more than
+            <strong>$2\times$ larger</strong> in $\theta_2$.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 5: INTERACTIVE 2D MAML BI-LEVEL OPTIMIZER CANVAS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-5">
+        <span class="layer-badge emerald">Layer 5 · Interactive Simulator</span>
+        <h2>Live 2D MAML Bi-Level Optimizer &amp; Loss Landscape Explorer</h2>
+
+        <p>
+          Drag the <strong>Meta-Initialization $\theta$</strong> (Indigo ring) or any of the 3 <strong>Task Optima $\theta_i^*$</strong>
+          directly on the 2D parameter plane. Compare <strong>Exact MAML</strong>, <strong>FOMAML</strong>, <strong>Reptile</strong>,
+          and <strong>Multi-Task ERM</strong>, adjust inner learning rate $\alpha$, outer learning rate $\beta$, and inner steps $K$,
+          and click <strong>Run Auto-Train</strong> to watch $\theta$ converge to the optimal rapid-adaptation manifold!
+        </p>
+
+        <div class="sim-card" id="maml-sim">
+          <div class="sim-toolbar">
+            <div class="sim-control-group">
+              <span class="sim-label">Algorithm:</span>
+              <button type="button" class="sim-btn active" data-algo="maml">Exact MAML</button>
+              <button type="button" class="sim-btn" data-algo="fomaml">FOMAML</button>
+              <button type="button" class="sim-btn" data-algo="reptile">Reptile</button>
+              <button type="button" class="sim-btn" data-algo="mtl">Multi-Task ERM</button>
+            </div>
+
+            <div class="sim-control-group">
+              <span class="sim-label">Actions:</span>
+              <button type="button" class="sim-btn" id="btn-step-outer">Step Outer (+1)</button>
+              <button type="button" class="sim-btn" id="btn-auto-train">▶ Auto-Train</button>
+              <button type="button" class="sim-btn" id="btn-reset-theta">Reset θ</button>
+            </div>
+
+            <div class="sim-control-group">
+              <span class="sim-label">Preset:</span>
+              <button type="button" class="sim-btn" data-preset="anisotropic">Anisotropic Basins</button>
+              <button type="button" class="sim-btn" data-preset="symmetric">Symmetric</button>
+              <button type="button" class="sim-btn" data-preset="stiff">Stiff Curvature</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-canvas-wrap">
+              <canvas id="maml-canvas" width="560" height="420" aria-label="Interactive 2D MAML Bi-Level Optimizer Canvas"></canvas>
+              <div class="sim-hint">
+                <span>Drag <strong>◎ θ</strong> or <strong>● Task Optima θᵢ*</strong></span>
+                <span>Rose dashed arrow = <strong>Outer Meta-Step</strong></span>
+              </div>
+            </div>
+
+            <div class="sim-panel">
+              <div class="sim-panel-section">
+                <h4>Post-Adaptation Task Loss $\mathcal{L}_i(\theta_i^{(K)})$</h4>
+
+                <div class="prob-row">
+                  <div class="prob-row-top">
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#4f46e5"></span>Task 1 (Indigo)</span>
+                    <span class="prob-metrics" id="loss-text-0">0.00</span>
+                  </div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="loss-bar-0" style="width:0%;background:linear-gradient(90deg,#4f46e5,#9333ea)"></div></div>
+                </div>
+
+                <div class="prob-row">
+                  <div class="prob-row-top">
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#0d9488"></span>Task 2 (Teal)</span>
+                    <span class="prob-metrics" id="loss-text-1">0.00</span>
+                  </div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="loss-bar-1" style="width:0%;background:linear-gradient(90deg,#0284c7,#0d9488)"></div></div>
+                </div>
+
+                <div class="prob-row">
+                  <div class="prob-row-top">
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#f97316"></span>Task 3 (Coral)</span>
+                    <span class="prob-metrics" id="loss-text-2">0.00</span>
+                  </div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="loss-bar-2" style="width:0%;background:linear-gradient(90deg,#f97316,#e11d48)"></div></div>
+                </div>
+              </div>
+
+              <div class="sim-panel-section">
+                <h4>Bi-Level Hyperparameters</h4>
+                <div class="slider-row">
+                  <span>Inner α</span>
+                  <input type="range" id="slider-alpha" min="0.05" max="0.45" step="0.02" value="0.22" />
+                  <span class="prob-metrics" id="val-alpha">0.22</span>
+                </div>
+                <div class="slider-row">
+                  <span>Outer β</span>
+                  <input type="range" id="slider-beta" min="0.05" max="0.60" step="0.05" value="0.25" />
+                  <span class="prob-metrics" id="val-beta">0.25</span>
+                </div>
+                <div class="slider-row">
+                  <span>Steps K</span>
+                  <input type="range" id="slider-steps" min="1" max="5" step="1" value="1" />
+                  <span class="prob-metrics" id="val-steps">K = 1</span>
+                </div>
+              </div>
+
+              <div class="sim-panel-section">
+                <h4>Live Bi-Level Diagnostics</h4>
+                <div class="sim-readout-grid">
+                  <div class="sim-mini-stat">
+                    <span class="k">Pre-Adapt Loss</span>
+                    <span class="v" id="stat-pre-loss">0.00</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">Post-Adapt Loss</span>
+                    <span class="v" id="stat-post-loss" style="color:#059669">0.00</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">Outer Step #</span>
+                    <span class="v" id="stat-iter">0</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">MAML↔FOMAML cos</span>
+                    <span class="v" id="stat-cos">1.00</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sim-panel-section" style="font-size:0.8rem;color:var(--ink-muted);line-height:1.45;">
+                <strong>Experiment:</strong> Select <em>Anisotropic Basins</em>, click <em>▶ Auto-Train</em> under
+                <strong>Multi-Task ERM</strong> and note the Post-Adapt Loss. Then click <em>Reset θ</em>, switch to
+                <strong>Exact MAML</strong>, and watch MAML converge to a completely different initialization with
+                strictly lower post-adaptation loss!
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 6: MINIMAL PYTORCH CODE + GRADUATE VIVA CHECKPOINTS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-6">
+        <span class="layer-badge coral">Layer 6 · Minimal PyTorch &amp; Graduate Viva</span>
+        <h2>From-Scratch PyTorch Implementation &amp; Viva Checkpoints</h2>
+
+        <p>
+          Below is a self-contained PyTorch implementation of <strong>Exact Second-Order MAML</strong>,
+          <strong>FOMAML</strong> (controlled via a single <code>first_order</code> flag), and
+          <strong>MLDG (Domain Generalization)</strong> using clean functional parameter updates so gradients flow cleanly
+          through the inner loop without mutating leaf parameters in-place.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">maml_and_mldg.py — Pure PyTorch (2nd-Order MAML, FOMAML &amp; MLDG)</span>
+            <button type="button" class="copy-code-btn">Copy</button>
+          </div>
+          <pre><code>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from collections import OrderedDict
+
+
+class FunctionalMLP(nn.Module):
+    """2-layer MLP supporting functional forward(x, params) for bi-level backprop."""
+    def __init__(self, in_dim: int = 1, hidden_dim: int = 40, out_dim: int = 1):
+        super().__init__()
+        self.fc1 = nn.Linear(in_dim, hidden_dim)
+        self.fc2 = nn.Linear(hidden_dim, hidden_dim)
+        self.fc3 = nn.Linear(hidden_dim, out_dim)
+
+    def forward(self, x: torch.Tensor, params: OrderedDict = None) -&gt; torch.Tensor:
+        if params is None:
+            params = OrderedDict(self.named_parameters())
+        x = F.relu(F.linear(x, params["fc1.weight"], params["fc1.bias"]))
+        x = F.relu(F.linear(x, params["fc2.weight"], params["fc2.bias"]))
+        return F.linear(x, params["fc3.weight"], params["fc3.bias"])
+
+
+def inner_adapt(
+    model: FunctionalMLP,
+    support_x: torch.Tensor,
+    support_y: torch.Tensor,
+    alpha: float = 0.01,
+    inner_steps: int = 1,
+    first_order: bool = False,
+) -&gt; OrderedDict:
+    """Runs K inner-loop SGD steps returning adapted weights theta'."""
+    adapted = OrderedDict(model.named_parameters())
+
+    for _ in range(inner_steps):
+        preds = model(support_x, params=adapted)
+        loss_tr = F.mse_loss(preds, support_y)
+        # create_graph=True retains computation graph for exact 2nd-order HVP!
+        grads = torch.autograd.grad(
+            loss_tr,
+            adapted.values(),
+            create_graph=not first_order,
+        )
+        adapted = OrderedDict(
+            (name, param - alpha * grad)
+            for (name, param), grad in zip(adapted.items(), grads)
+        )
+    return adapted
+
+
+def maml_outer_step(
+    model: FunctionalMLP,
+    meta_optimizer: torch.optim.Optimizer,
+    task_batch: list,
+    alpha: float = 0.01,
+    inner_steps: int = 1,
+    first_order: bool = False,
+) -&gt; float:
+    """Executes one MAML (or FOMAML) outer-loop meta-update across a batch of tasks."""
+    meta_optimizer.zero_grad()
+    meta_loss = 0.0
+
+    for (sx, sy, qx, qy) in task_batch:
+        theta_prime = inner_adapt(model, sx, sy, alpha, inner_steps, first_order)
+        q_preds = model(qx, params=theta_prime)
+        meta_loss = meta_loss + F.mse_loss(q_preds, qy)
+
+    meta_loss = meta_loss / len(task_batch)
+    meta_loss.backward()  # Computes exact O(P) Hessian-vector product automatically!
+    meta_optimizer.step()
+    return float(meta_loss.item())
+
+
+def mldg_step(
+    model: FunctionalMLP,
+    optimizer: torch.optim.Optimizer,
+    source_batch: tuple,
+    virtual_test_batch: tuple,
+    alpha: float = 0.01,
+    gamma: float = 1.0,
+) -&gt; float:
+    """Meta-Learning for Domain Generalization (Li et al., AAAI 2018)."""
+    optimizer.zero_grad()
+    sx, sy = source_batch
+    vx, vy = virtual_test_batch
+
+    loss_src = F.mse_loss(model(sx), sy)
+    theta_prime = inner_adapt(model, sx, sy, alpha=alpha, inner_steps=1, first_order=False)
+    loss_val = F.mse_loss(model(vx, params=theta_prime), vy)
+
+    total_loss = loss_src + gamma * loss_val
+    total_loss.backward()
+    optimizer.step()
+    return float(total_loss.item())
+
+
+if __name__ == "__main__":
+    net = FunctionalMLP(in_dim=1, hidden_dim=32, out_dim=1)
+    opt = torch.optim.Adam(net.parameters(), lr=1e-3)
+
+    # Synthetic 4-task sinusoid meta-batch
+    batch = []
+    for _ in range(4):
+        amp = torch.empty(1).uniform_(0.5, 3.0)
+        phase = torch.empty(1).uniform_(0.0, 3.14)
+        sx = torch.empty(5, 1).uniform_(-5.0, 5.0)
+        qx = torch.empty(10, 1).uniform_(-5.0, 5.0)
+        batch.append((sx, amp * torch.sin(sx + phase), qx, amp * torch.sin(qx + phase)))
+
+    loss_2nd = maml_outer_step(net, opt, batch, alpha=0.01, inner_steps=1, first_order=False)
+    loss_1st = maml_outer_step(net, opt, batch, alpha=0.01, inner_steps=1, first_order=True)
+    print(f"2nd-Order MAML Loss: {loss_2nd:.4f} | FOMAML Loss: {loss_1st:.4f}")</code></pre>
+        </div>
+
+        <h3>Graduate Viva Checkpoints</h3>
+        <p>
+          Verify your deep understanding of bi-level optimization, Meta-RL, and domain generalization before revealing each
+          model answer.
+        </p>
+
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q1</span>Why does PyTorch require <code>create_graph=True</code> in <code>torch.autograd.grad</code> for exact MAML, and why doesn't this blow up memory to $O(P^2)$?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                By default, PyTorch frees the backward graph after computing $\nabla_\theta \mathcal{L}^{\text{tr}}(\theta)$,
+                treating the resulting gradient tensor as a constant leaf. Setting <code>create_graph=True</code> keeps the
+                differentiable operations that produced $\nabla_\theta \mathcal{L}^{\text{tr}}$ alive in the autograd tape.
+                When <code>meta_loss.backward()</code> later runs, reverse-mode autodiff automatically executes Pearlmutter's
+                trick $\nabla_\theta((\nabla_\theta \mathcal{L}^{\text{tr}})^\top g^{\text{val}})$, computing the exact
+                Hessian-vector product in $O(P)$ time and memory without ever materializing the $P \times P$ Hessian matrix.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q2</span>Construct a concrete geometric scenario where the Multi-Task ERM optimum $\theta_{\text{MTL}}$ is strictly worse than $\theta_{\text{MAML}}$ after 1 gradient step.</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Consider two anisotropic quadratic tasks whose valleys are narrow along one axis and flat along another (exactly
+                like the <em>Anisotropic Basins</em> preset in Layer 5). Multi-task ERM pulls $\theta_{\text{MTL}}$ heavily toward
+                the steeper task's valley to minimize zero-shot average loss. However, after 1 inner step with $\alpha$, the
+                steep task can easily jump to its minimum from further away, whereas the flat task moves slowly. MAML therefore
+                shifts $\theta_{\text{MAML}}$ closer to the <em>flat</em> task's optimum—accepting higher zero-shot loss in
+                exchange for much lower post-adaptation loss across all tasks!
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q3</span>What happens to the MAML Jacobian $(I - \alpha H_i)^K$ if the inner learning rate $\alpha$ exceeds $2/\lambda_{\max}(H_i)$? How does Meta-SGD address this?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                If $\alpha > 2/\lambda_{\max}(H_i)$, at least one eigenvalue of $I - \alpha H_i$ satisfies $|1 - \alpha \lambda| > 1$.
+                Across $K$ inner steps, both the inner iterates and the unrolled Jacobian product $(I - \alpha H_i)^K$ explode
+                exponentially, causing severe meta-training instability. <strong>Meta-SGD</strong> (Li et al., 2017) and
+                <strong>MAML++</strong> (Antoniou et al., ICLR 2019) resolve this by making the inner step size a learnable
+                per-parameter (or per-layer, per-step) vector $\boldsymbol{\alpha}$ jointly optimized in the outer loop, alongside
+                multi-step loss supervision.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q4</span>How does Reptile avoid needing a support/query split, and what hidden objective does its Taylor expansion optimize?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Reptile runs $K \ge 2$ steps of SGD on mini-batches of task $\mathcal{T}_i$ and updates $\theta \leftarrow \theta + \beta(\theta_i^{(K)} - \theta)$.
+                Expanding a 2-step SGD update via Taylor series reveals that $\theta - \theta_i^{(2)} = \alpha g_1 + \alpha g_2 \approx 2\alpha g_1 - \alpha^2 H_1 g_1$,
+                where $-H_1 g_1 = -\frac{1}{2}\nabla_\theta \|g_1\|_2^2$ maximizes the inner product between gradients computed on
+                different mini-batches of the same task! Note that if $K = 1$, Reptile collapses identically to plain multi-task SGD
+                with zero meta-learning effect—$K \ge 2$ is strictly necessary.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q5</span>In Meta-RL, why is a policy $\pi_\theta$ trained with standard MAML-RL sub-optimal on sparse-reward exploration tasks?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                In sparse-reward environments (e.g., finding a hidden goal in a 2D maze), the pre-adaptation policy $\pi_\theta$
+                must actively explore different regions during its first rollout $\tau$ so that the inner gradient update receives
+                an informative reward signal. As proven in Theorem 2.3, standard MAML-RL drops the exploration credit-assignment
+                term $\mathbb{E}[R(\tau') \nabla_\theta \log p(\tau \mid \theta)]$, giving $\pi_\theta$ no direct gradient
+                incentive to take information-gathering exploratory actions prior to adaptation.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q6</span>Explain mathematically why MLDG improves out-of-distribution generalization even though it never sees the target domain during training.</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                By repeatedly holding out one source domain $\mathcal{V}$ as a virtual meta-test domain and minimizing
+                $\mathcal{L}_{\mathcal{S}}(\theta) + \gamma \mathcal{L}_{\mathcal{V}}(\theta - \alpha \nabla \mathcal{L}_{\mathcal{S}}(\theta))$,
+                MLDG optimizes the first-order surrogate $\mathcal{L}_{\mathcal{S}} + \gamma \mathcal{L}_{\mathcal{V}} - \gamma\alpha \nabla \mathcal{L}_{\mathcal{S}}^\top \nabla \mathcal{L}_{\mathcal{V}}$.
+                Spurious correlations (e.g., background textures specific to domain $\mathcal{S}$) produce gradients that conflict
+                with $\nabla \mathcal{L}_{\mathcal{V}}$ (negative inner product) and are suppressed, while true causal features
+                align across all source domains and transfer cleanly to unseen target domains.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit I · Chapter 02 — MAML, Meta-RL &amp; Domain Generalization · CAI602C</span>
+    <a href="../index.html">← Return to Course Hub</a>
+  </footer>
+
+  <!-- Shared Textbook Runtime -->
+  <script src="../assets/app.js"></script>
+
+  <!-- Layer 5 Interactive 2D MAML Bi-Level Optimizer -->
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('maml-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const X_MIN = -4.0, X_MAX = 4.0;
+      const Y_MIN = -3.0, Y_MAX = 3.0;
+
+      const TASK_STYLE = [
+        { name: 'Task 1', color: '#4f46e5', fill: 'rgba(79, 70, 229, 0.08)' },
+        { name: 'Task 2', color: '#0d9488', fill: 'rgba(13, 148, 136, 0.08)' },
+        { name: 'Task 3', color: '#f97316', fill: 'rgba(249, 115, 22, 0.08)' },
+      ];
+
+      // Each task has optimum (mx, my), eigenvalues (l1, l2), rotation angle phi
+      // Loss L_i(theta) = 0.5 * (theta - m)^T H_i (theta - m)
+      const PRESETS = {
+        anisotropic: {
+          theta: { x: -2.4, y: -1.7 },
+          alpha: 0.22,
+          beta: 0.25,
+          steps: 1,
+          tasks: [
+            { mx: -1.8, my: 1.8, l1: 3.2, l2: 0.35, phi: -0.35 },
+            { mx: 2.3, my: 1.5, l1: 0.4, l2: 2.8, phi: 0.45 },
+            { mx: 1.4, my: -1.7, l1: 2.4, l2: 0.5, phi: -0.25 },
+          ],
+        },
+        symmetric: {
+          theta: { x: -2.6, y: -1.6 },
+          alpha: 0.22,
+          beta: 0.25,
+          steps: 1,
+          tasks: [
+            { mx: -1.9, my: 1.7, l1: 1.2, l2: 1.2, phi: 0.0 },
+            { mx: 2.1, my: 1.6, l1: 1.2, l2: 1.2, phi: 0.0 },
+            { mx: 0.5, my: -1.8, l1: 1.2, l2: 1.2, phi: 0.0 },
+          ],
+        },
+        stiff: {
+          theta: { x: -2.0, y: -1.5 },
+          alpha: 0.36,
+          beta: 0.20,
+          steps: 2,
+          tasks: [
+            { mx: -1.6, my: 1.6, l1: 4.2, l2: 0.3, phi: 0.25 },
+            { mx: 2.2, my: 1.4, l1: 0.3, l2: 4.0, phi: -0.3 },
+            { mx: 1.2, my: -1.6, l1: 3.6, l2: 0.4, phi: 0.55 },
+          ],
+        },
+      };
+
+      let state = {
+        algo: 'maml', // 'maml' | 'fomaml' | 'reptile' | 'mtl'
+        alpha: 0.22,
+        beta: 0.25,
+        steps: 1,
+        iter: 0,
+        theta: { x: -2.4, y: -1.7 },
+        initTheta: { x: -2.4, y: -1.7 },
+        trail: [],
+        tasks: [],
+        dragging: null,
+        autoTimer: null,
+      };
+
+      // Build 2x2 symmetric Hessian matrix H = R diag(l1, l2) R^T
+      function getHessian(task) {
+        const c = Math.cos(task.phi);
+        const s = Math.sin(task.phi);
+        const h11 = c * c * task.l1 + s * s * task.l2;
+        const h12 = c * s * (task.l1 - task.l2);
+        const h22 = s * s * task.l1 + c * c * task.l2;
+        return { h11, h12, h22 };
+      }
+
+      function taskLoss(task, x, y) {
+        const dx = x - task.mx;
+        const dy = y - task.my;
+        const { h11, h12, h22 } = getHessian(task);
+        return 0.5 * (h11 * dx * dx + 2 * h12 * dx * dy + h22 * dy * dy);
+      }
+
+      function taskGrad(task, x, y) {
+        const dx = x - task.mx;
+        const dy = y - task.my;
+        const { h11, h12, h22 } = getHessian(task);
+        return {
+          gx: h11 * dx + h12 * dy,
+          gy: h12 * dx + h22 * dy,
+        };
+      }
+
+      // Apply (I - alpha H) to a 2D vector (vx, vy)
+      function applyJacobian(task, alpha, vx, vy) {
+        const { h11, h12, h22 } = getHessian(task);
+        const j11 = 1 - alpha * h11;
+        const j12 = -alpha * h12;
+        const j22 = 1 - alpha * h22;
+        return {
+          x: j11 * vx + j12 * vy,
+          y: j12 * vx + j22 * vy,
+        };
+      }
+
+      // Compute inner-loop path and meta-gradients for all algorithms
+      function computeBiLevel() {
+        const paths = [];
+        const preLosses = [];
+        const postLosses = [];
+
+        let mamlG = { x: 0, y: 0 };
+        let fomamlG = { x: 0, y: 0 };
+        let reptileG = { x: 0, y: 0 };
+        let mtlG = { x: 0, y: 0 };
+
+        const n = state.tasks.length;
+        for (const task of state.tasks) {
+          preLosses.push(taskLoss(task, state.theta.x, state.theta.y));
+          const g0 = taskGrad(task, state.theta.x, state.theta.y);
+          mtlG.x += g0.gx / n;
+          mtlG.y += g0.gy / n;
+
+          const path = [{ x: state.theta.x, y: state.theta.y }];
+          let cx = state.theta.x;
+          let cy = state.theta.y;
+          for (let k = 0; k < state.steps; k++) {
+            const g = taskGrad(task, cx, cy);
+            cx -= state.alpha * g.gx;
+            cy -= state.alpha * g.gy;
+            path.push({ x: cx, y: cy });
+          }
+          paths.push(path);
+          postLosses.push(taskLoss(task, cx, cy));
+
+          // Query gradient at adapted point theta_i^(K)
+          const gVal = taskGrad(task, cx, cy);
+          fomamlG.x += gVal.gx / n;
+          fomamlG.y += gVal.gy / n;
+
+          // Exact MAML: apply (I - alpha H)^K to gVal
+          let exact = { x: gVal.gx, y: gVal.gy };
+          for (let k = 0; k < state.steps; k++) {
+            exact = applyJacobian(task, state.alpha, exact.x, exact.y);
+          }
+          mamlG.x += exact.x / n;
+          mamlG.y += exact.y / n;
+
+          // Reptile pseudo-gradient: (theta - theta_i^(K)) / (alpha * K)
+          reptileG.x += (state.theta.x - cx) / n;
+          reptileG.y += (state.theta.y - cy) / n;
+        }
+
+        const activeGrad =
+          state.algo === 'maml'
+            ? mamlG
+            : state.algo === 'fomaml'
+              ? fomamlG
+              : state.algo === 'reptile'
+                ? reptileG
+                : mtlG;
+
+        // Cosine similarity between Exact MAML and FOMAML meta-gradients
+        const dot = mamlG.x * fomamlG.x + mamlG.y * fomamlG.y;
+        const n1 = Math.hypot(mamlG.x, mamlG.y);
+        const n2 = Math.hypot(fomamlG.x, fomamlG.y);
+        const cosAlign = n1 > 1e-6 && n2 > 1e-6 ? dot / (n1 * n2) : 1.0;
+
+        return { paths, preLosses, postLosses, activeGrad, mamlG, fomamlG, cosAlign };
+      }
+
+      function worldToCanvas(wx, wy, w, h) {
+        return {
+          x: ((wx - X_MIN) / (X_MAX - X_MIN)) * w,
+          y: ((Y_MAX - wy) / (Y_MAX - Y_MIN)) * h,
+        };
+      }
+
+      function canvasToWorld(cx, cy, w, h) {
+        const wx = X_MIN + (cx / w) * (X_MAX - X_MIN);
+        const wy = Y_MAX - (cy / h) * (Y_MAX - Y_MIN);
+        return {
+          x: Math.max(X_MIN + 0.15, Math.min(X_MAX - 0.15, wx)),
+          y: Math.max(Y_MIN + 0.15, Math.min(Y_MAX - 0.15, wy)),
+        };
+      }
+
+      function drawArrow(x1, y1, x2, y2, color, width, dashed) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 3) return;
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = width;
+        if (dashed) ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        const angle = Math.atan2(dy, dx);
+        const headLen = 8.5;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function render() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(300, Math.round(rect.width));
+        const h = Math.max(260, Math.round(rect.height));
+
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        // Background grid
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = 1;
+        for (let gx = Math.ceil(X_MIN); gx <= Math.floor(X_MAX); gx++) {
+          const p = worldToCanvas(gx, 0, w, h);
+          ctx.beginPath();
+          ctx.moveTo(p.x, 0);
+          ctx.lineTo(p.x, h);
+          ctx.stroke();
+        }
+        for (let gy = Math.ceil(Y_MIN); gy <= Math.floor(Y_MAX); gy++) {
+          const p = worldToCanvas(0, gy, w, h);
+          ctx.beginPath();
+          ctx.moveTo(0, p.y);
+          ctx.lineTo(w, p.y);
+          ctx.stroke();
+        }
+
+        const scaleX = w / (X_MAX - X_MIN);
+        const scaleY = h / (Y_MAX - Y_MIN);
+
+        // Draw elliptical loss contours for each task
+        state.tasks.forEach((task, i) => {
+          const center = worldToCanvas(task.mx, task.my, w, h);
+          const style = TASK_STYLE[i];
+          const levels = [0.4, 1.4, 3.2];
+
+          levels.forEach((lvl, li) => {
+            const rx = Math.sqrt((2 * lvl) / task.l1) * scaleX;
+            const ry = Math.sqrt((2 * lvl) / task.l2) * scaleY;
+            ctx.save();
+            ctx.translate(center.x, center.y);
+            // Canvas y is inverted relative to world y
+            ctx.rotate(-task.phi);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fillStyle = style.fill;
+            ctx.fill();
+            ctx.strokeStyle = style.color;
+            ctx.globalAlpha = li === 0 ? 0.65 : li === 1 ? 0.35 : 0.18;
+            ctx.lineWidth = li === 0 ? 1.6 : 1.1;
+            ctx.stroke();
+            ctx.restore();
+          });
+
+          // Optimum marker theta_i*
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, 7.5, 0, Math.PI * 2);
+          ctx.fillStyle = style.color;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.fillStyle = style.color;
+          ctx.font = '700 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(`θ${i + 1}*`, center.x + 11, center.y - 6);
+        });
+
+        // Draw outer-loop optimization trail
+        if (state.trail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(225, 29, 72, 0.45)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          state.trail.forEach((pt, idx) => {
+            const cp = worldToCanvas(pt.x, pt.y, w, h);
+            if (idx === 0) ctx.moveTo(cp.x, cp.y);
+            else ctx.lineTo(cp.x, cp.y);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const { paths, preLosses, postLosses, activeGrad, cosAlign } = computeBiLevel();
+
+        // Draw inner-loop adaptation paths for each task
+        paths.forEach((path, i) => {
+          const color = TASK_STYLE[i].color;
+          for (let k = 0; k < path.length - 1; k++) {
+            const p1 = worldToCanvas(path[k].x, path[k].y, w, h);
+            const p2 = worldToCanvas(path[k + 1].x, path[k + 1].y, w, h);
+            drawArrow(p1.x, p1.y, p2.x, p2.y, color, 2.3, false);
+          }
+          // Adapted endpoint theta_i'
+          const end = path[path.length - 1];
+          const pe = worldToCanvas(end.x, end.y, w, h);
+          ctx.beginPath();
+          ctx.arc(pe.x, pe.y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        });
+
+        // Draw next outer-loop step vector (clamped visually for clarity)
+        const thetaC = worldToCanvas(state.theta.x, state.theta.y, w, h);
+        const stepX = -state.beta * activeGrad.x;
+        const stepY = -state.beta * activeGrad.y;
+        const nextC = worldToCanvas(state.theta.x + stepX, state.theta.y + stepY, w, h);
+        drawArrow(thetaC.x, thetaC.y, nextC.x, nextC.y, '#e11d48', 3, true);
+
+        // Draw Meta-Parameter theta
+        ctx.beginPath();
+        ctx.arc(thetaC.x, thetaC.y, 11.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = '#312e81';
+        ctx.stroke();
+
+        ctx.fillStyle = '#312e81';
+        ctx.font = '800 12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('θ', thetaC.x, thetaC.y + 0.5);
+
+        ctx.restore();
+
+        // Update DOM readouts
+        const avgPre = preLosses.reduce((a, b) => a + b, 0) / preLosses.length;
+        const avgPost = postLosses.reduce((a, b) => a + b, 0) / postLosses.length;
+
+        postLosses.forEach((loss, i) => {
+          const textEl = document.getElementById(`loss-text-${i}`);
+          const barEl = document.getElementById(`loss-bar-${i}`);
+          if (textEl) textEl.textContent = `L = ${loss.toFixed(2)}`;
+          if (barEl) {
+            const pct = Math.min(100, (loss / 6.0) * 100);
+            barEl.style.width = `${pct.toFixed(1)}%`;
+          }
+        });
+
+        const preEl = document.getElementById('stat-pre-loss');
+        const postEl = document.getElementById('stat-post-loss');
+        const iterEl = document.getElementById('stat-iter');
+        const cosEl = document.getElementById('stat-cos');
+        if (preEl) preEl.textContent = avgPre.toFixed(3);
+        if (postEl) postEl.textContent = avgPost.toFixed(3);
+        if (iterEl) iterEl.textContent = String(state.iter);
+        if (cosEl) cosEl.textContent = cosAlign.toFixed(3);
+      }
+
+      function stepOuter() {
+        const { activeGrad } = computeBiLevel();
+        // Clip extreme divergent steps when alpha is huge
+        const mag = Math.hypot(activeGrad.x, activeGrad.y);
+        const maxStep = 2.0;
+        const scale = mag * state.beta > maxStep ? maxStep / (mag * state.beta) : 1.0;
+
+        state.theta.x = Math.max(X_MIN + 0.1, Math.min(X_MAX - 0.1, state.theta.x - state.beta * activeGrad.x * scale));
+        state.theta.y = Math.max(Y_MIN + 0.1, Math.min(Y_MAX - 0.1, state.theta.y - state.beta * activeGrad.y * scale));
+        state.iter += 1;
+        state.trail.push({ x: state.theta.x, y: state.theta.y });
+        if (state.trail.length > 80) state.trail.shift();
+        render();
+      }
+
+      function stopAutoTrain() {
+        if (state.autoTimer !== null) {
+          window.clearInterval(state.autoTimer);
+          state.autoTimer = null;
+          autoBtn.textContent = '▶ Auto-Train';
+          autoBtn.classList.remove('active');
+        }
+      }
+
+      function loadPreset(key) {
+        stopAutoTrain();
+        const p = PRESETS[key] || PRESETS.anisotropic;
+        state.alpha = p.alpha;
+        state.beta = p.beta;
+        state.steps = p.steps;
+        state.iter = 0;
+        state.theta = { x: p.theta.x, y: p.theta.y };
+        state.initTheta = { x: p.theta.x, y: p.theta.y };
+        state.trail = [{ x: p.theta.x, y: p.theta.y }];
+        state.tasks = p.tasks.map((t) => ({ ...t }));
+
+        sliderAlpha.value = String(p.alpha);
+        valAlpha.textContent = p.alpha.toFixed(2);
+        sliderBeta.value = String(p.beta);
+        valBeta.textContent = p.beta.toFixed(2);
+        sliderSteps.value = String(p.steps);
+        valSteps.textContent = `K = ${p.steps}`;
+        render();
+      }
+
+      // Pointer drag interactions
+      function getPointer(evt) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: evt.clientX - rect.left, y: evt.clientY - rect.top, w: rect.width, h: rect.height };
+      }
+
+      canvas.addEventListener('pointerdown', (evt) => {
+        stopAutoTrain();
+        const { x, y, w, h } = getPointer(evt);
+        const tc = worldToCanvas(state.theta.x, state.theta.y, w, h);
+        if (Math.hypot(x - tc.x, y - tc.y) <= 18) {
+          state.dragging = { type: 'theta' };
+          canvas.setPointerCapture(evt.pointerId);
+          return;
+        }
+        for (let i = 0; i < state.tasks.length; i++) {
+          const mc = worldToCanvas(state.tasks[i].mx, state.tasks[i].my, w, h);
+          if (Math.hypot(x - mc.x, y - mc.y) <= 16) {
+            state.dragging = { type: 'task', index: i };
+            canvas.setPointerCapture(evt.pointerId);
+            return;
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', (evt) => {
+        if (!state.dragging) return;
+        const { x, y, w, h } = getPointer(evt);
+        const world = canvasToWorld(x, y, w, h);
+        if (state.dragging.type === 'theta') {
+          state.theta.x = world.x;
+          state.theta.y = world.y;
+          state.trail = [{ x: world.x, y: world.y }];
+          state.iter = 0;
+        } else if (state.dragging.type === 'task') {
+          state.tasks[state.dragging.index].mx = world.x;
+          state.tasks[state.dragging.index].my = world.y;
+        }
+        render();
+      });
+
+      const endDrag = () => { state.dragging = null; };
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      // Controls wiring
+      const sliderAlpha = document.getElementById('slider-alpha');
+      const valAlpha = document.getElementById('val-alpha');
+      const sliderBeta = document.getElementById('slider-beta');
+      const valBeta = document.getElementById('val-beta');
+      const sliderSteps = document.getElementById('slider-steps');
+      const valSteps = document.getElementById('val-steps');
+      const autoBtn = document.getElementById('btn-auto-train');
+
+      document.querySelectorAll('[data-algo]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.algo = btn.getAttribute('data-algo');
+          document.querySelectorAll('[data-algo]').forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => loadPreset(btn.getAttribute('data-preset')));
+      });
+
+      document.getElementById('btn-step-outer').addEventListener('click', () => {
+        stopAutoTrain();
+        stepOuter();
+      });
+
+      autoBtn.addEventListener('click', () => {
+        if (state.autoTimer !== null) {
+          stopAutoTrain();
+        } else {
+          autoBtn.textContent = '⏸ Pause';
+          autoBtn.classList.add('active');
+          state.autoTimer = window.setInterval(stepOuter, 120);
+        }
+      });
+
+      document.getElementById('btn-reset-theta').addEventListener('click', () => {
+        stopAutoTrain();
+        state.theta = { x: state.initTheta.x, y: state.initTheta.y };
+        state.trail = [{ x: state.theta.x, y: state.theta.y }];
+        state.iter = 0;
+        render();
+      });
+
+      sliderAlpha.addEventListener('input', () => {
+        state.alpha = parseFloat(sliderAlpha.value);
+        valAlpha.textContent = state.alpha.toFixed(2);
+        render();
+      });
+
+      sliderBeta.addEventListener('input', () => {
+        state.beta = parseFloat(sliderBeta.value);
+        valBeta.textContent = state.beta.toFixed(2);
+        render();
+      });
+
+      sliderSteps.addEventListener('input', () => {
+        state.steps = parseInt(sliderSteps.value, 10);
+        valSteps.textContent = `K = ${state.steps}`;
+        render();
+      });
+
+      window.addEventListener('resize', render);
+      loadPreset('anisotropic');
+    })();
+  </script>
+</body>
+</html>
