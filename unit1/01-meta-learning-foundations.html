@@ -197,65 +197,73 @@
 
         <!-- SVG 1: Episodic N-way K-shot Paradigm -->
         <figure class="figure-card">
-          <svg viewBox="0 0 820 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Episodic N-way K-shot training and testing diagram">
+          <svg viewBox="0 0 980 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Episodic N-way K-shot training and testing diagram">
             <defs>
               <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
               </marker>
             </defs>
 
-            <!-- Meta-Train Box -->
-            <rect x="14" y="14" width="380" height="232" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
-            <text x="32" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">META-TRAINING (Classes C_train)</text>
-            <text x="32" y="58" font-family="Inter, sans-serif" font-size="11" fill="#64748b">Episode T_i: 3-way 2-shot task (e.g., Dog, Bird, Car)</text>
+            <!-- Meta-Train Box (x: 14..394) -->
+            <rect x="14" y="16" width="380" height="244" rx="12" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.6" />
+            <text x="32" y="42" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#4f46e5">META-TRAINING (Classes 𝒞<tspan dy="3" font-size="9.5">train</tspan><tspan dy="-3">)</tspan></text>
+            <text x="32" y="61" font-family="Inter, sans-serif" font-size="11" fill="#64748b">Episode 𝒯<tspan dy="2" font-size="8.5">i</tspan><tspan dy="-2">: 3-way 2-shot task (Dog, Bird, Car)</tspan></text>
 
             <!-- Support Set -->
-            <rect x="30" y="72" width="165" height="156" rx="8" fill="#eff6ff" stroke="#bfdbfe" />
-            <text x="44" y="92" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1d4ed8">Support Set S (3×2)</text>
-            <circle cx="58" cy="118" r="9" fill="#1d4ed8" /><circle cx="88" cy="118" r="9" fill="#1d4ed8" />
-            <text x="108" y="122" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 1 (2 shots)</text>
-            <circle cx="58" cy="154" r="9" fill="#059669" /><circle cx="88" cy="154" r="9" fill="#059669" />
-            <text x="108" y="158" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 2 (2 shots)</text>
-            <circle cx="58" cy="190" r="9" fill="#7c3aed" /><circle cx="88" cy="190" r="9" fill="#7c3aed" />
-            <text x="108" y="194" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 3 (2 shots)</text>
+            <rect x="30" y="76" width="166" height="164" rx="8" fill="#eef2ff" stroke="#c7d2fe" />
+            <text x="44" y="97" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#4f46e5">Support Set S (3×2)</text>
+            <circle cx="56" cy="124" r="8.5" fill="#4f46e5" /><circle cx="84" cy="124" r="8.5" fill="#4f46e5" />
+            <text x="103" y="128" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 1 (2 shots)</text>
+            <circle cx="56" cy="161" r="8.5" fill="#0d9488" /><circle cx="84" cy="161" r="8.5" fill="#0d9488" />
+            <text x="103" y="165" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 2 (2 shots)</text>
+            <circle cx="56" cy="198" r="8.5" fill="#f97316" /><circle cx="84" cy="198" r="8.5" fill="#f97316" />
+            <text x="103" y="202" font-family="Inter, sans-serif" font-size="11" fill="#334155">Class 3 (2 shots)</text>
 
             <!-- Query Set -->
-            <rect x="212" y="72" width="166" height="156" rx="8" fill="#fff1f2" stroke="#fecdd3" />
-            <text x="226" y="92" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#e11d48">Query Set Q</text>
-            <polygon points="244,118 254,128 244,138 234,128" fill="#e11d48" />
-            <text x="264" y="132" font-family="Inter, sans-serif" font-size="11" fill="#334155">Query x* (y* = ?)</text>
-            <text x="226" y="164" font-family="Inter, sans-serif" font-size="11" fill="#475569">Predict p(y | x*, S)</text>
-            <text x="226" y="182" font-family="Inter, sans-serif" font-size="11" fill="#475569">Backprop loss J(φ)</text>
-            <text x="226" y="200" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#e11d48">Updates encoder f_φ</text>
+            <rect x="212" y="76" width="166" height="164" rx="8" fill="#fff1f2" stroke="#fecdd3" />
+            <text x="226" y="97" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#e11d48">Query Set Q</text>
+            <polygon points="242,122 252,132 242,142 232,132" fill="#e11d48" />
+            <text x="261" y="136" font-family="Inter, sans-serif" font-size="11" fill="#334155">Query x* (y* = ?)</text>
+            <text x="226" y="169" font-family="Inter, sans-serif" font-size="11" fill="#475569">Predict p(y | x*, S)</text>
+            <text x="226" y="189" font-family="Inter, sans-serif" font-size="11" fill="#475569">Backprop loss J(φ)</text>
+            <text x="226" y="209" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#e11d48">Updates encoder f<tspan dy="2" font-size="8.5">φ</tspan></text>
 
-            <!-- Center Disjoint Barrier -->
-            <line x1="410" y1="24" x2="410" y2="236" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 5" />
-            <rect x="372" y="114" width="76" height="30" rx="15" fill="#fef3c7" stroke="#f59e0b" />
-            <text x="410" y="133" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#b45309">C_tr ∩ C_te=∅</text>
+            <!-- Generous Center Disjoint Barrier (x: 394..586, 192px gap, 18px clearance each side) -->
+            <line x1="490" y1="26" x2="490" y2="108" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 5" />
+            <line x1="490" y1="184" x2="490" y2="252" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 5" />
 
-            <!-- Meta-Test Box -->
-            <rect x="426" y="14" width="380" height="232" rx="12" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.5" />
-            <text x="444" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#059669">META-TESTING (Unseen Classes C_test)</text>
-            <text x="444" y="58" font-family="Inter, sans-serif" font-size="11" fill="#64748b">Novel 3-way 1-shot task (e.g., Platypus, Bonsai, Harp)</text>
+            <!-- Disjoint Pill Badge (x: 412..568, width=156, 18px gap from both boxes) -->
+            <text x="490" y="122" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#b45309">DISJOINT CLASSES</text>
+            <rect x="412" y="130" width="156" height="36" rx="18" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.6" />
+            <text x="490" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#92400e">𝒞<tspan dy="3" font-size="9">train</tspan><tspan dy="-3"> ∩ 𝒞</tspan><tspan dy="3" font-size="9">test</tspan><tspan dy="-3"> = ∅</tspan></text>
+
+            <!-- Transfer connector arrow below pill -->
+            <line x1="418" y1="184" x2="558" y2="184" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow-slate)" />
+            <text x="490" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#475569">Transfer f<tspan dy="2" font-size="8">φ</tspan></text>
+
+            <!-- Meta-Test Box (x: 586..966) -->
+            <rect x="586" y="16" width="380" height="244" rx="12" fill="#ffffff" stroke="#99f6e4" stroke-width="1.6" />
+            <text x="604" y="42" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0d9488">META-TESTING (Unseen Classes 𝒞<tspan dy="3" font-size="9.5">test</tspan><tspan dy="-3">)</tspan></text>
+            <text x="604" y="61" font-family="Inter, sans-serif" font-size="11" fill="#64748b">Novel 3-way 1-shot task (Platypus, Bonsai, Harp)</text>
 
             <!-- Test Support -->
-            <rect x="442" y="72" width="165" height="156" rx="8" fill="#ecfdf5" stroke="#a7f3d0" />
-            <text x="456" y="92" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#059669">Novel Support S_test</text>
-            <rect x="460" y="109" width="16" height="16" rx="3" fill="#0284c7" />
-            <text x="486" y="122" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel A (1 shot)</text>
-            <rect x="460" y="145" width="16" height="16" rx="3" fill="#d97706" />
-            <text x="486" y="158" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel B (1 shot)</text>
-            <rect x="460" y="181" width="16" height="16" rx="3" fill="#db2777" />
-            <text x="486" y="194" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel C (1 shot)</text>
+            <rect x="602" y="76" width="166" height="164" rx="8" fill="#f0fdfa" stroke="#99f6e4" />
+            <text x="616" y="97" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0d9488">Novel Support S<tspan dy="2" font-size="8.5">test</tspan></text>
+            <rect x="620" y="116" width="16" height="16" rx="3" fill="#0284c7" />
+            <text x="646" y="128" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel A (1 shot)</text>
+            <rect x="620" y="153" width="16" height="16" rx="3" fill="#d97706" />
+            <text x="646" y="165" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel B (1 shot)</text>
+            <rect x="620" y="190" width="16" height="16" rx="3" fill="#db2777" />
+            <text x="646" y="202" font-family="Inter, sans-serif" font-size="11" fill="#334155">Novel C (1 shot)</text>
 
             <!-- Test Query -->
-            <rect x="624" y="72" width="166" height="156" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
-            <text x="638" y="92" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0f172a">Test Query Q_test</text>
-            <polygon points="656,118 666,128 656,138 646,128" fill="#0f172a" />
-            <text x="676" y="132" font-family="Inter, sans-serif" font-size="11" fill="#334155">Unseen Query x*</text>
-            <text x="638" y="164" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#059669">Frozen encoder f_φ</text>
-            <text x="638" y="182" font-family="Inter, sans-serif" font-size="11" fill="#475569">Zero gradient steps!</text>
-            <text x="638" y="200" font-family="Inter, sans-serif" font-size="11" fill="#475569">Instant metric inference</text>
+            <rect x="784" y="76" width="166" height="164" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
+            <text x="798" y="97" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0f172a">Test Query Q<tspan dy="2" font-size="8.5">test</tspan></text>
+            <polygon points="814,122 824,132 814,142 804,132" fill="#0f172a" />
+            <text x="833" y="136" font-family="Inter, sans-serif" font-size="11" fill="#334155">Unseen Query x*</text>
+            <text x="798" y="169" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#059669">Frozen encoder f<tspan dy="2" font-size="8.5">φ</tspan></text>
+            <text x="798" y="189" font-family="Inter, sans-serif" font-size="11" fill="#475569">Zero gradient steps!</text>
+            <text x="798" y="209" font-family="Inter, sans-serif" font-size="11" fill="#475569">Instant metric inference</text>
           </svg>
           <figcaption class="figure-caption">
             <strong>Figure 1.1 — Episodic Training Matches Test Conditions:</strong> Training episodes simulate the exact
@@ -266,89 +274,89 @@
 
         <!-- SVG 2: Geometric Comparison (Matching vs Prototypical vs Zero-Shot) -->
         <figure class="figure-card">
-          <svg viewBox="0 0 820 275" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Geometric comparison of Matching Networks, Prototypical Networks, and Zero-Shot Learning">
-            <!-- Panel 1: Matching Networks -->
-            <rect x="10" y="10" width="256" height="255" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
-            <text x="138" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" fill="#1d4ed8">A. Matching Networks</text>
-            <text x="138" y="50" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Attention over EVERY support point</text>
+          <svg viewBox="0 0 920 286" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Geometric comparison of Matching Networks, Prototypical Networks, and Zero-Shot Learning">
+            <!-- Panel 1: Matching Networks (x: 14..298) -->
+            <rect x="14" y="12" width="284" height="262" rx="12" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.5" />
+            <text x="156" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#4f46e5">A. Matching Networks</text>
+            <text x="156" y="55" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Attention over EVERY support point</text>
 
             <!-- Attention lines from query to all supports -->
-            <line x1="138" y1="150" x2="62" y2="95" stroke="#1d4ed8" stroke-width="2.5" stroke-opacity="0.7" />
-            <line x1="138" y1="150" x2="90" y2="122" stroke="#1d4ed8" stroke-width="3" stroke-opacity="0.9" />
-            <line x1="138" y1="150" x2="68" y2="195" stroke="#059669" stroke-width="1.3" stroke-dasharray="3 3" stroke-opacity="0.6" />
-            <line x1="138" y1="150" x2="105" y2="220" stroke="#059669" stroke-width="1.1" stroke-dasharray="3 3" stroke-opacity="0.5" />
-            <line x1="138" y1="150" x2="210" y2="112" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="3 3" stroke-opacity="0.6" />
-            <line x1="138" y1="150" x2="225" y2="188" stroke="#7c3aed" stroke-width="1.1" stroke-dasharray="3 3" stroke-opacity="0.5" />
+            <line x1="156" y1="154" x2="72" y2="100" stroke="#4f46e5" stroke-width="2.5" stroke-opacity="0.7" />
+            <line x1="156" y1="154" x2="102" y2="128" stroke="#4f46e5" stroke-width="3" stroke-opacity="0.9" />
+            <line x1="156" y1="154" x2="78" y2="202" stroke="#0d9488" stroke-width="1.4" stroke-dasharray="3 3" stroke-opacity="0.65" />
+            <line x1="156" y1="154" x2="120" y2="226" stroke="#0d9488" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.55" />
+            <line x1="156" y1="154" x2="236" y2="116" stroke="#f97316" stroke-width="1.5" stroke-dasharray="3 3" stroke-opacity="0.65" />
+            <line x1="156" y1="154" x2="250" y2="194" stroke="#f97316" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.55" />
 
             <!-- Support points -->
-            <circle cx="62" cy="95" r="7" fill="#1d4ed8" /><circle cx="90" cy="122" r="7" fill="#1d4ed8" />
-            <circle cx="68" cy="195" r="7" fill="#059669" /><circle cx="105" cy="220" r="7" fill="#059669" />
-            <circle cx="210" cy="112" r="7" fill="#7c3aed" /><circle cx="225" cy="188" r="7" fill="#7c3aed" />
+            <circle cx="72" cy="100" r="7.5" fill="#4f46e5" /><circle cx="102" cy="128" r="7.5" fill="#4f46e5" />
+            <circle cx="78" cy="202" r="7.5" fill="#0d9488" /><circle cx="120" cy="226" r="7.5" fill="#0d9488" />
+            <circle cx="236" cy="116" r="7.5" fill="#f97316" /><circle cx="250" cy="194" r="7.5" fill="#f97316" />
 
             <!-- Query point -->
-            <polygon points="138,139 149,150 138,161 127,150" fill="#e11d48" stroke="#fff" stroke-width="1.5" />
-            <text x="153" y="154" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#e11d48">z*</text>
-            <text x="138" y="250" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#475569">Differentiable k-NN · Cost O(NK)</text>
+            <polygon points="156,143 167,154 156,165 145,154" fill="#e11d48" stroke="#fff" stroke-width="1.6" />
+            <text x="172" y="158" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#e11d48">z*</text>
+            <text x="156" y="258" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Differentiable k-NN · Cost O(NK)</text>
 
-            <!-- Panel 2: Prototypical Networks -->
-            <rect x="282" y="10" width="256" height="255" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
-            <text x="410" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" fill="#059669">B. Prototypical Networks</text>
-            <text x="410" y="50" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Linear Voronoi boundaries around c_k</text>
+            <!-- Panel 2: Prototypical Networks (x: 318..602, 20px gap) -->
+            <rect x="318" y="12" width="284" height="262" rx="12" fill="#ffffff" stroke="#99f6e4" stroke-width="1.5" />
+            <text x="460" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0d9488">B. Prototypical Networks</text>
+            <text x="460" y="55" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Linear Voronoi boundaries around c<tspan dy="2" font-size="8.5">k</tspan></text>
 
             <!-- Voronoi decision boundaries -->
-            <line x1="415" y1="158" x2="415" y2="62" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
-            <line x1="415" y1="158" x2="294" y2="178" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
-            <line x1="415" y1="158" x2="528" y2="215" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
+            <line x1="464" y1="162" x2="464" y2="68" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
+            <line x1="464" y1="162" x2="334" y2="182" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
+            <line x1="464" y1="162" x2="586" y2="220" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
 
             <!-- Support points (faded) -->
-            <circle cx="334" cy="95" r="5" fill="#93c5fd" /><circle cx="362" cy="122" r="5" fill="#93c5fd" />
-            <circle cx="340" cy="195" r="5" fill="#6ee7b7" /><circle cx="377" cy="220" r="5" fill="#6ee7b7" />
-            <circle cx="482" cy="112" r="5" fill="#c4b5fd" /><circle cx="497" cy="188" r="5" fill="#c4b5fd" />
+            <circle cx="376" cy="100" r="5" fill="#a5b4fc" /><circle cx="406" cy="128" r="5" fill="#a5b4fc" />
+            <circle cx="382" cy="202" r="5" fill="#5eead4" /><circle cx="424" cy="226" r="5" fill="#5eead4" />
+            <circle cx="536" cy="116" r="5" fill="#fdba74" /><circle cx="552" cy="194" r="5" fill="#fdba74" />
 
             <!-- Distance lines from query to prototypes -->
-            <line x1="406" y1="145" x2="348" y2="108" stroke="#1d4ed8" stroke-width="2" />
-            <line x1="406" y1="145" x2="358" y2="207" stroke="#059669" stroke-width="1.4" stroke-dasharray="3 3" />
-            <line x1="406" y1="145" x2="489" y2="150" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="3 3" />
+            <line x1="454" y1="148" x2="391" y2="114" stroke="#4f46e5" stroke-width="2" />
+            <line x1="454" y1="148" x2="403" y2="214" stroke="#0d9488" stroke-width="1.4" stroke-dasharray="3 3" />
+            <line x1="454" y1="148" x2="544" y2="155" stroke="#f97316" stroke-width="1.4" stroke-dasharray="3 3" />
 
             <!-- Prototypes (ringed) -->
-            <circle cx="348" cy="108" r="9" fill="#1d4ed8" stroke="#ffffff" stroke-width="2" />
-            <text x="331" y="96" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">c₁</text>
-            <circle cx="358" cy="207" r="9" fill="#059669" stroke="#ffffff" stroke-width="2" />
-            <text x="339" y="227" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#059669">c₂</text>
-            <circle cx="489" cy="150" r="9" fill="#7c3aed" stroke="#ffffff" stroke-width="2" />
-            <text x="502" y="154" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#7c3aed">c₃</text>
+            <circle cx="391" cy="114" r="9.5" fill="#4f46e5" stroke="#ffffff" stroke-width="2" />
+            <text x="372" y="100" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#4f46e5">c₁</text>
+            <circle cx="403" cy="214" r="9.5" fill="#0d9488" stroke="#ffffff" stroke-width="2" />
+            <text x="383" y="236" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#0d9488">c₂</text>
+            <circle cx="544" cy="155" r="9.5" fill="#f97316" stroke="#ffffff" stroke-width="2" />
+            <text x="559" y="159" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#ea580c">c₃</text>
 
             <!-- Query point -->
-            <polygon points="406,134 417,145 406,156 395,145" fill="#e11d48" stroke="#fff" stroke-width="1.5" />
-            <text x="418" y="138" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#e11d48">z*</text>
-            <text x="410" y="250" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#475569">Centroid Classifier · Cost O(N)</text>
+            <polygon points="454,137 465,148 454,159 443,148" fill="#e11d48" stroke="#fff" stroke-width="1.6" />
+            <text x="468" y="142" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#e11d48">z*</text>
+            <text x="460" y="258" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Centroid Classifier · Cost O(N)</text>
 
-            <!-- Panel 3: Zero-Shot Semantic Prototypes -->
-            <rect x="554" y="10" width="256" height="255" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
-            <text x="682" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" fill="#7c3aed">C. Zero-Shot Prototypes (K=0)</text>
-            <text x="682" y="50" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Text/Attribute encoder h_ψ(v_k) → c_k</text>
+            <!-- Panel 3: Zero-Shot Semantic Prototypes (x: 622..906, 20px gap) -->
+            <rect x="622" y="12" width="284" height="262" rx="12" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.5" />
+            <text x="764" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#7c3aed">C. Zero-Shot Prototypes (K=0)</text>
+            <text x="764" y="55" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#64748b">Semantic encoder h<tspan dy="2" font-size="8.5">ψ</tspan><tspan dy="-2">(v</tspan><tspan dy="2" font-size="8.5">k</tspan><tspan dy="-2">) → c</tspan><tspan dy="2" font-size="8.5">k</tspan></text>
 
-            <!-- Text boxes projecting into embedding space -->
-            <rect x="570" y="72" width="84" height="24" rx="5" fill="#eff6ff" stroke="#93c5fd" />
-            <text x="612" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1d4ed8">"striped, 4-leg"</text>
-            <line x1="654" y1="84" x2="704" y2="108" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arrow-slate)" />
+            <!-- Text boxes with generous width (114px) and clean margins -->
+            <rect x="636" y="78" width="114" height="28" rx="6" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.2" />
+            <text x="693" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#4f46e5">"striped, 4-leg"</text>
+            <line x1="750" y1="92" x2="788" y2="112" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#arrow-slate)" />
 
-            <rect x="570" y="198" width="84" height="24" rx="5" fill="#ecfdf5" stroke="#6ee7b7" />
-            <text x="612" y="214" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#059669">"wings, beak"</text>
-            <line x1="654" y1="210" x2="704" y2="195" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-slate)" />
+            <rect x="636" y="198" width="114" height="28" rx="6" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.2" />
+            <text x="693" y="216" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#0d9488">"wings, beak"</text>
+            <line x1="750" y1="212" x2="788" y2="196" stroke="#0d9488" stroke-width="1.6" marker-end="url(#arrow-slate)" />
 
-            <!-- Projected Semantic Prototypes -->
-            <circle cx="716" cy="112" r="9" fill="#1d4ed8" stroke="#fff" stroke-width="2" />
-            <text x="730" y="116" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1d4ed8">h(v₁)</text>
-            <circle cx="716" cy="192" r="9" fill="#059669" stroke="#fff" stroke-width="2" />
-            <text x="730" y="196" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#059669">h(v₂)</text>
+            <!-- Projected Semantic Prototypes (well inside right border 906) -->
+            <circle cx="802" cy="116" r="9.5" fill="#4f46e5" stroke="#fff" stroke-width="2" />
+            <text x="818" y="120" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#4f46e5">h(v₁)</text>
+            <circle cx="802" cy="192" r="9.5" fill="#0d9488" stroke="#fff" stroke-width="2" />
+            <text x="818" y="196" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#0d9488">h(v₂)</text>
 
             <!-- Query image embedded into same space -->
-            <line x1="760" y1="142" x2="722" y2="116" stroke="#e11d48" stroke-width="1.8" />
-            <polygon points="762,133 772,143 762,153 752,143" fill="#e11d48" stroke="#fff" stroke-width="1.5" />
-            <text x="762" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#e11d48">f_φ(x*)</text>
+            <line x1="854" y1="150" x2="810" y2="122" stroke="#e11d48" stroke-width="1.8" />
+            <polygon points="856,141 866,151 856,161 846,151" fill="#e11d48" stroke="#fff" stroke-width="1.6" />
+            <text x="856" y="177" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#e11d48">f<tspan dy="2" font-size="8">φ</tspan><tspan dy="-2">(x*)</tspan></text>
 
-            <text x="682" y="250" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#475569">Joint Visual-Semantic Space (cf. CLIP)</text>
+            <text x="764" y="258" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Joint Visual-Semantic Space (cf. CLIP)</text>
           </svg>
           <figcaption class="figure-caption">
             <strong>Figure 1.2 — Geometric Unification:</strong> (A) Matching Networks compute an attention-weighted combination
@@ -383,7 +391,10 @@
           is the one-hot label vector of support example $i$. The predicted label distribution for a query $\mathbf{x}^*$ is:
         </p>
         <div class="math-block">
-          $$\textcolor{#d97706}{\hat{\mathbf{y}}(\mathbf{x}^*)} = \sum_{i=1}^{NK} \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)}\,\mathbf{y}_i, \qquad \text{where}\quad \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)} = \frac{\exp\!\Big(\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_i)}\big)\Big)}{\sum_{j=1}^{NK} \exp\!\Big(\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_j)}\big)\Big)}$$
+          $$\begin{aligned}
+          \textcolor{#d97706}{\hat{\mathbf{y}}(\mathbf{x}^*)} &= \sum_{i=1}^{NK} \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)}\,\mathbf{y}_i, \\[8pt]
+          \textcolor{#7c3aed}{a(\mathbf{x}^*, \mathbf{x}_i)} &= \frac{\exp\!\Big(\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_i)}\big)\Big)}{\sum_{j=1}^{NK} \exp\!\Big(\textcolor{#7c3aed}{\cos}\big(\textcolor{#e11d48}{f_\theta(\mathbf{x}^*)},\, \textcolor{#1d4ed8}{g_\theta(\mathbf{x}_j)}\big)\Big)}
+          \end{aligned}$$
         </div>
         <p>
           Here, $\cos(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u}^\top \mathbf{v}}{\|\mathbf{u}\|_2 \|\mathbf{v}\|_2}$ is cosine
@@ -559,7 +570,10 @@
           learning a semantic projection network $h_\psi: \mathbb{R}^{d_s} \to \mathbb{R}^d$ that generates the prototype directly:
         </p>
         <div class="math-block">
-          $$\textcolor{#059669}{\mathbf{c}_k^{\text{ZSL}}} = h_\psi(\mathbf{v}_k), \qquad \textcolor{#d97706}{p_{\phi,\psi}(y=k \mid \mathbf{x}^*)} = \frac{\exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_k)}\|_2^2\big)}{\sum_{k'=1}^{N} \exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_{k'})}\|_2^2\big)}$$
+          $$\begin{aligned}
+          \textcolor{#059669}{\mathbf{c}_k^{\text{ZSL}}} &= h_\psi(\mathbf{v}_k), \\[8pt]
+          \textcolor{#d97706}{p_{\phi,\psi}(y=k \mid \mathbf{x}^*)} &= \frac{\exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_k)}\|_2^2\big)}{\sum_{k'=1}^{N} \exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_{k'})}\|_2^2\big)}
+          \end{aligned}$$
         </div>
         <div class="callout frontier">
           <div class="callout-title">Modern Frontier Bridge · From Zero-Shot ProtoNets to CLIP &amp; Multimodal Foundation Models</div>
@@ -695,26 +709,33 @@
           <div class="step-header"><span class="step-num">4</span> Exact Backward Pass: Contrastive Pull-Push Gradients</div>
           <p>
             Differentiating $J = \|\mathbf{z}^* - \mathbf{c}_{y^*}\|_2^2 + \log \sum_{k=1}^N \exp(-\|\mathbf{z}^* - \mathbf{c}_k\|_2^2)$
-            with respect to $\mathbf{z}^*$ and each prototype $\mathbf{c}_k$:
+            with respect to $\mathbf{z}^*$ and each prototype $\mathbf{c}_k$ yields:
           </p>
-          $$\frac{\partial J}{\partial \mathbf{z}^*} = 2(\mathbf{z}^* - \mathbf{c}_1) - 2\sum_{k=1}^{3} p_k(\mathbf{z}^* - \mathbf{c}_k) = 2\Bigg(\underbrace{\sum_{k=1}^{3} p_k \mathbf{c}_k}_{\mathbb{E}_p[\mathbf{c}]} - \mathbf{c}_1\Bigg), \qquad \frac{\partial J}{\partial \mathbf{c}_k} = 2\big(p_k - \mathbb{I}[k = y^*]\big)(\mathbf{z}^* - \mathbf{c}_k).$$
+          $$\begin{aligned}
+          \frac{\partial J}{\partial \mathbf{z}^*} &= 2(\mathbf{z}^* - \mathbf{c}_1) - 2\sum_{k=1}^{3} p_k(\mathbf{z}^* - \mathbf{c}_k) = 2\Bigg(\underbrace{\sum_{k=1}^{3} p_k \mathbf{c}_k}_{\mathbb{E}_p[\mathbf{c}]} - \mathbf{c}_1\Bigg), \\[8pt]
+          \frac{\partial J}{\partial \mathbf{c}_k} &= 2\big(p_k - \mathbb{I}[k = y^*]\big)(\mathbf{z}^* - \mathbf{c}_k).
+          \end{aligned}$$
           <p>Plugging in our exact numbers:</p>
           <ul>
             <li>
-              Expected prototype: $\mathbb{E}_p[\mathbf{c}] = 0.763878[2,2]^\top + 0.103380[0,2]^\top + 0.132742[1.5,0]^\top = [1.726870,\; 1.734516]^\top$.
+              <strong>Expected prototype:</strong>
+              $$\mathbb{E}_p[\mathbf{c}] = 0.763878\,[2, 2]^\top + 0.103380\,[0, 2]^\top + 0.132742\,[1.5, 0]^\top = [1.726870,\; 1.734516]^\top.$$
             </li>
             <li>
-              Query gradient: $\frac{\partial J}{\partial \mathbf{z}^*} = 2([1.726870, 1.734516]^\top - [2, 2]^\top) = \mathbf{[-0.546261,\; -0.530969]^\top}$.
-              A descent step $-\eta \frac{\partial J}{\partial \mathbf{z}^*}$ moves $\mathbf{z}^*$ by $[+0.546\eta,\; +0.531\eta]^\top$—directly toward $\mathbf{c}_1 = [2, 2]^\top$!
+              <strong>Query gradient:</strong>
+              $\frac{\partial J}{\partial \mathbf{z}^*} = 2\big([1.726870,\; 1.734516]^\top - [2,\; 2]^\top\big) = \mathbf{[-0.546261,\; -0.530969]^\top}$.
+              A descent step $-\eta\,\frac{\partial J}{\partial \mathbf{z}^*}$ shifts $\mathbf{z}^*$ by $[+0.546\eta,\; +0.531\eta]^\top$—pulling it directly toward $\mathbf{c}_1 = [2, 2]^\top$.
             </li>
             <li>
-              Prototype gradients:
-              $\frac{\partial J}{\partial \mathbf{c}_1} = \mathbf{[+0.2361,\; +0.2361]^\top}$ (descent pulls $\mathbf{c}_1$ down-left toward $\mathbf{z}^*$);
-              $\frac{\partial J}{\partial \mathbf{c}_2} = \mathbf{[+0.3101,\; -0.1034]^\top}$ (descent pushes $\mathbf{c}_2$ up-left away from $\mathbf{z}^*$);
-              $\frac{\partial J}{\partial \mathbf{c}_3} = \mathbf{[0.0000,\; +0.3982]^\top}$ (descent pushes $\mathbf{c}_3$ downward away from $\mathbf{z}^*$).
+              <strong>Prototype gradients (pull-push force):</strong>
+              <br/>• Class 1 (True): $\frac{\partial J}{\partial \mathbf{c}_1} = \mathbf{[+0.2361,\; +0.2361]^\top}$ &rarr; descent pulls $\mathbf{c}_1$ down-left toward $\mathbf{z}^*$.
+              <br/>• Class 2 (Imposter): $\frac{\partial J}{\partial \mathbf{c}_2} = \mathbf{[+0.3101,\; -0.1034]^\top}$ &rarr; descent pushes $\mathbf{c}_2$ up-left away from $\mathbf{z}^*$.
+              <br/>• Class 3 (Imposter): $\frac{\partial J}{\partial \mathbf{c}_3} = \mathbf{[0.0000,\; +0.3982]^\top}$ &rarr; descent pushes $\mathbf{c}_3$ downward away from $\mathbf{z}^*$.
             </li>
             <li>
-              Because $\mathbf{c}_k = \frac{1}{K}\sum_{j=1}^K \mathbf{z}_{k,j}$, each support embedding receives $\frac{\partial J}{\partial \mathbf{z}_{k,j}} = \frac{1}{K}\frac{\partial J}{\partial \mathbf{c}_k}$.
+              <strong>Support-set gradient distribution:</strong>
+              Since $\mathbf{c}_k = \frac{1}{K}\sum_{j=1}^K \mathbf{z}_{k,j}$, each support embedding receives an equal share:
+              $\frac{\partial J}{\partial \mathbf{z}_{k,j}} = \frac{1}{K}\frac{\partial J}{\partial \mathbf{c}_k}$.
             </li>
           </ul>
         </div>
