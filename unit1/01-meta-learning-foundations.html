@@ -8,7 +8,7 @@
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
 
   <!-- KaTeX -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
@@ -18,13 +18,14 @@
   <!-- Shared Textbook Styles -->
   <link rel="stylesheet" href="../assets/styles.css" />
 </head>
-<body>
-  <!-- Sticky Top Navigation Bar (No GitHub Repo Button) -->
+<body class="theme-unit1">
+  <!-- Sticky Frosted-Glass Navbar (Zero GitHub Repo Links) -->
   <header class="site-nav">
     <div class="nav-inner">
       <div class="nav-left">
         <a class="nav-back-link" href="../index.html">← Back to Course Hub</a>
-        <span class="nav-breadcrumb"><strong>Unit 1 · Ch 01</strong> — Meta-Learning Foundations</span>
+        <span class="nav-emblem">ADL</span>
+        <span class="nav-breadcrumb"><strong>Unit I · Ch 01</strong> — Meta-Learning Foundations</span>
       </div>
 
       <div class="study-timer" data-study-timer role="timer" aria-live="off">
@@ -134,7 +135,7 @@
           </li>
         </ul>
 
-        <div class="callout">
+        <div class="callout motivation">
           <div class="callout-title">Strict Disjointness Principle (Meta-Train vs. Meta-Test)</div>
           <p>
             Unlike standard train/test splits where examples are disjoint but classes are identical, meta-learning requires
@@ -181,15 +182,18 @@
            LAYER 2: INTUITIVE GEOMETRY FIRST
            ================================================================ -->
       <section class="chapter-section" id="layer-2">
-        <span class="layer-badge">Layer 2 · Intuitive Geometry First</span>
+        <span class="layer-badge teal">Layer 2 · Intuitive Geometry First</span>
         <h2>Metric Space Geometry: Non-Parametric Kernels vs. Voronoi Prototypes</h2>
 
-        <p>
-          Before writing a single matrix equation, visualize what <strong>metric-based meta-learning</strong> actually does.
-          Rather than learning a fixed linear classifier on top of features, we learn a nonlinear embedding function
-          $f_\phi: \mathcal{X} \to \mathbb{R}^d$ that warps raw inputs (pixels, spectrograms, sentences) into a geometric
-          embedding space where <em>semantic similarity equals spatial proximity</em>.
-        </p>
+        <div class="callout intuition">
+          <div class="callout-title">Geometric Intuition: Learning to Warp Space</div>
+          <p>
+            Before writing a single matrix equation, visualize what <strong>metric-based meta-learning</strong> actually does.
+            Rather than learning a fixed linear classifier on top of features, we learn a nonlinear embedding function
+            $f_\phi: \mathcal{X} \to \mathbb{R}^d$ that warps raw inputs (pixels, spectrograms, sentences) into a geometric
+            embedding space where <em>semantic similarity equals spatial proximity</em>.
+          </p>
+        </div>
 
         <!-- SVG 1: Episodic N-way K-shot Paradigm -->
         <figure class="figure-card">
@@ -359,7 +363,7 @@
            LAYER 3: ZERO-SKIP MATHEMATICAL DERIVATIONS
            ================================================================ -->
       <section class="chapter-section" id="layer-3">
-        <span class="layer-badge">Layer 3 · Zero-Skip Mathematical Derivations</span>
+        <span class="layer-badge violet">Layer 3 · Zero-Skip Mathematical Derivations</span>
         <h2>Formal Derivations &amp; Theoretical Guarantees</h2>
 
         <p>Throughout this section, we use consistent color-coding so you can track the exact physical role of every symbol:</p>
@@ -557,19 +561,22 @@
         <div class="math-block">
           $$\textcolor{#059669}{\mathbf{c}_k^{\text{ZSL}}} = h_\psi(\mathbf{v}_k), \qquad \textcolor{#d97706}{p_{\phi,\psi}(y=k \mid \mathbf{x}^*)} = \frac{\exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_k)}\|_2^2\big)}{\sum_{k'=1}^{N} \exp\!\big(-\|\textcolor{#e11d48}{f_\phi(\mathbf{x}^*)} - \textcolor{#059669}{h_\psi(\mathbf{v}_{k'})}\|_2^2\big)}$$
         </div>
-        <p>
-          Modern vision-language foundation models like <strong>CLIP</strong> (Radford et al., 2021) are direct large-scale
-          descendants of this formulation: they replace squared Euclidean distance with $\ell_2$-normalized cosine similarity
-          scaled by a learnable inverse temperature $\gamma = \exp(t)$, pairing an image encoder $f_\phi$ with a Transformer
-          text encoder $h_\psi$.
-        </p>
+        <div class="callout frontier">
+          <div class="callout-title">Modern Frontier Bridge · From Zero-Shot ProtoNets to CLIP &amp; Multimodal Foundation Models</div>
+          <p>
+            Modern vision-language foundation models like <strong>CLIP</strong> (Radford et al., 2021) and <strong>SigLIP</strong>
+            are direct large-scale descendants of this formulation: they replace squared Euclidean distance with $\ell_2$-normalized
+            cosine similarity scaled by a learnable inverse temperature $\gamma = \exp(t)$, pairing an image encoder $f_\phi$ with
+            a Transformer text encoder $h_\psi$ whose prompt embeddings act as zero-shot class prototypes.
+          </p>
+        </div>
       </section>
 
       <!-- ================================================================
            LAYER 4: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
            ================================================================ -->
       <section class="chapter-section" id="layer-4">
-        <span class="layer-badge">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
+        <span class="layer-badge amber">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
         <h2>Hand-Computed 3-Way 2-Shot Episode in $\mathbb{R}^2$</h2>
 
         <p>
@@ -717,7 +724,7 @@
            LAYER 5: INTERACTIVE 2D METRIC SPACE EXPLORER
            ================================================================ -->
       <section class="chapter-section" id="layer-5">
-        <span class="layer-badge">Layer 5 · Interactive Simulator</span>
+        <span class="layer-badge emerald">Layer 5 · Interactive Simulator</span>
         <h2>2D Prototypical Embedding &amp; Metric Space Explorer</h2>
 
         <p>
@@ -766,26 +773,26 @@
 
                 <div class="prob-row">
                   <div class="prob-row-top">
-                    <span class="prob-class-name"><span class="prob-dot" style="background:#1d4ed8"></span>Class A</span>
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#4f46e5"></span>Class A</span>
                     <span class="prob-metrics" id="prob-text-0">0.0% · d=0.00</span>
                   </div>
-                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-0" style="width:0%;background:#1d4ed8"></div></div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-0" style="width:0%;background:linear-gradient(90deg,#4f46e5,#9333ea)"></div></div>
                 </div>
 
                 <div class="prob-row">
                   <div class="prob-row-top">
-                    <span class="prob-class-name"><span class="prob-dot" style="background:#059669"></span>Class B</span>
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#0d9488"></span>Class B</span>
                     <span class="prob-metrics" id="prob-text-1">0.0% · d=0.00</span>
                   </div>
-                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-1" style="width:0%;background:#059669"></div></div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-1" style="width:0%;background:linear-gradient(90deg,#0284c7,#0d9488)"></div></div>
                 </div>
 
                 <div class="prob-row">
                   <div class="prob-row-top">
-                    <span class="prob-class-name"><span class="prob-dot" style="background:#7c3aed"></span>Class C</span>
+                    <span class="prob-class-name"><span class="prob-dot" style="background:#f97316"></span>Class C</span>
                     <span class="prob-metrics" id="prob-text-2">0.0% · d=0.00</span>
                   </div>
-                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-2" style="width:0%;background:#7c3aed"></div></div>
+                  <div class="prob-bar-track"><div class="prob-bar-fill" id="prob-bar-2" style="width:0%;background:linear-gradient(90deg,#f97316,#e11d48)"></div></div>
                 </div>
               </div>
 
@@ -834,7 +841,7 @@
            LAYER 6: MINIMAL PYTORCH CODE + GRADUATE VIVA CHECKPOINTS
            ================================================================ -->
       <section class="chapter-section" id="layer-6">
-        <span class="layer-badge">Layer 6 · Minimal PyTorch &amp; Graduate Viva</span>
+        <span class="layer-badge coral">Layer 6 · Minimal PyTorch &amp; Graduate Viva</span>
         <h2>From-Scratch PyTorch Implementation &amp; Viva Checkpoints</h2>
 
         <p>
@@ -1081,9 +1088,9 @@ if __name__ == "__main__":
       const ctx = canvas.getContext('2d');
 
       const CLASSES = [
-        { name: 'Class A', color: '#1d4ed8', rgb: [29, 78, 216] },
-        { name: 'Class B', color: '#059669', rgb: [5, 150, 105] },
-        { name: 'Class C', color: '#7c3aed', rgb: [124, 58, 237] },
+        { name: 'Class A', color: '#4f46e5', rgb: [79, 70, 229] },
+        { name: 'Class B', color: '#0d9488', rgb: [13, 148, 136] },
+        { name: 'Class C', color: '#f97316', rgb: [249, 115, 22] },
       ];
 
       // World coordinate bounds [-4, 4] x [-3, 3]

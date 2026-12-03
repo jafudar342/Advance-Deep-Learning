@@ -36,7 +36,33 @@ Build a graduate-level (MIT / Stanford CS330, CS224W, CS236 caliber) interactive
 - `unit5/02-vision-nlp-and-tcav.html`: Saliency Maps, Grad-CAM, NLP Attention Interpretability, TCAV, Confidence Profiles.
 - `unit5/03-mechanistic-interpretability.html`: Modern Frontier: Circuits, Polysemanticity & Superposition, Sparse Autoencoders (SAEs), Activation Patching.
 
+## Visual Design & Color System
+- **Theme**: Vibrant, bright, crisp light mode (zero external CSS frameworks, projector- and mobile-friendly).
+- **Sticky Navbar**: Frosted-glass white bar, vibrant gradient `ADL` emblem (`#4f46e5 -> #0d9488 -> #f97316`), bold title ("Advanced Deep Learning • CAI602C"), and a colorful gradient pill for the live **Study Timer** (pulsing green live dot, Pause/Resume, Reset, auto-pause on tab switch). NEVER add any GitHub Repo button or link anywhere.
+- **Vibrant Hero Banner**: Full rounded gradient hero (`125deg, #312e81 -> #4f46e5 -> #0d9488 -> #f97316`) with subtle glowing decorative orbs, white bold typography, live syllabus progress bar, and elevated crisp-white Search + Unit Filter Chip toolbar.
+- **Distinct Color Identity Per Unit** (applied to unit headers, 6px card top accent bars, tags, badges, and chapter callouts):
+  - **Unit I (Meta-Learning)**: Electric Indigo & Violet (`#4f46e5` → `#9333ea`, soft tint `#eef2ff`)
+  - **Unit II (Attention & Transformers)**: Ocean Cyan & Teal (`#0284c7` → `#0d9488`, soft tint `#ecfeff`)
+  - **Unit III (GANs, Diffusion & Flow Matching)**: Vibrant Coral & Rose (`#f97316` → `#e11d48`, soft tint `#fff7ed`)
+  - **Unit IV (Graph Neural Networks)**: Emerald & Lime (`#059669` → `#65a30d`, soft tint `#ecfdf5`)
+  - **Unit V (XAI & Mechanistic Interpretability)**: Amber & Magenta (`#d97706` → `#db2777`, soft tint `#fffbeb`)
+- **Chapter Pedagogical Callout Tints**:
+  - First-Principles Motivation: Indigo tint
+  - Geometric Intuition: Teal tint
+  - Key Equation / Theorem: Violet border + color-coded KaTeX variable legend
+  - Worked Numerical Example: Amber/Gold tint
+  - Collapsible Proof Drawer (`<details class="proof">`): Slate/Indigo interactive accordion
+  - Modern Frontier Bridge: Coral/Rose gradient highlight
+  - Code Blocks: Dark-slate (`#0f172a`) with colored header bar and one-click Copy Code button
+
 ## Engineering Rules
 - Never fabricate citations, benchmarks, or theorem claims; state exact assumptions clearly.
 - Keep all JS self-contained and error-free so every file opens cleanly via local preview or GitHub Pages.
 - Update `index.html` status badges whenever a new chapter is completed.
+
+## Autonomous Git Publish Workflow
+After finishing ANY task (creating/updating chapters, CSS, or `index.html`), ALWAYS:
+1. Verify there are no broken relative links or JS syntax errors.
+2. Check `git config user.email` to confirm it uses a `@users.noreply.github.com` address (never expose a private email).
+3. Run `git add -A`, commit with a clear descriptive message, and run `git push origin main` automatically without waiting for manual git commands.
+
