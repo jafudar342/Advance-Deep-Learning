@@ -4,12 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Paper 01: Attention Is All You Need (Vaswani et al., 2017) — Advanced Deep Learning</title>
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
   <link rel="stylesheet" href="../assets/styles.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script defer src="../assets/app.js"></script>
   <style>
+    .warmup-intro { padding: 0.9rem 1.25rem 0.2rem; }
     .sim-tabs {
       display: flex;
       flex-wrap: wrap;
@@ -125,34 +133,30 @@
   <!-- Sticky Frosted-Glass Navbar (Zero GitHub Repo Links) -->
   <header class="site-nav">
     <div class="nav-inner">
-      <a href="../index.html" class="brand" aria-label="Back to Course Hub">
-        <span class="brand-badge">ADL</span>
-        <span class="brand-text">
-          <span class="brand-title">Advanced Deep Learning</span>
-          <span class="brand-sub">CAI602C · Special Unit B · Paper 01</span>
-        </span>
-      </a>
+      <div class="nav-left">
+        <a class="nav-back-link" href="../index.html">← Back to Course Hub</a>
+        <span class="nav-emblem">ADL</span>
+        <span class="nav-breadcrumb"><strong>Special Unit B · Paper 01</strong> — Attention Is All You Need</span>
+      </div>
 
-      <div class="nav-controls">
-        <a href="../index.html" class="nav-back-btn">← Back to Course Hub</a>
-        <div class="study-timer" role="region" aria-label="Study Timer">
-          <span class="timer-dot" id="timer-dot" aria-hidden="true"></span>
-          <span class="timer-display" id="timer-display">00:00:00</span>
-          <button type="button" class="timer-btn" id="timer-toggle">Pause</button>
-          <button type="button" class="timer-btn" id="timer-reset">Reset</button>
-        </div>
+      <div class="study-timer" data-study-timer role="timer" aria-live="off">
+        <span class="timer-dot" aria-hidden="true"></span>
+        <span class="timer-label">Study</span>
+        <span class="timer-display" data-timer-display>00:00</span>
+        <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+        <button type="button" class="timer-btn" data-timer-reset>Reset</button>
       </div>
     </div>
-    <div class="reading-progress-track" aria-hidden="true">
-      <div class="reading-progress-bar" id="reading-progress"></div>
+    <div class="reading-progress-track">
+      <div class="reading-progress-bar" data-reading-progress></div>
     </div>
   </header>
 
-  <main class="chapter-shell">
+  <div class="chapter-layout">
     <!-- Left Sticky Table of Contents -->
     <aside class="chapter-toc" aria-label="Chapter Navigation">
-      <div class="toc-title">Paper Dissection Map</div>
-      <ol class="toc-list">
+      <div class="toc-heading">Paper Dissection Map</div>
+      <ul class="toc-list">
         <li><a href="#warmup">0. Paper Card &amp; Warm-Up</a></li>
         <li><a href="#sec1-2">1. Paper §1–§2: The RNN Bottleneck</a></li>
         <li><a href="#sec3-arch">2. Paper §3.1: Figure 1 &amp; Stack</a></li>
@@ -164,31 +168,29 @@
         <li><a href="#simulator">8. Interactive Transformer Lab</a></li>
         <li><a href="#pytorch-2026">9. PyTorch &amp; 2026 Frontier</a></li>
         <li><a href="#viva">10. Graduate Viva Checkpoints</a></li>
-      </ol>
+      </ul>
     </aside>
 
     <!-- Main Chapter Article -->
-    <article class="chapter-content">
+    <main class="chapter-article">
       <!-- Vibrant Deep Crimson & Gold Hero -->
-      <section class="chapter-hero">
-        <div class="hero-eyebrow">Special Unit B · Landmark Paper Dissection 01</div>
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Special Unit B · Paper 01</span>
+          <span class="meta-pill secondary">Vaswani et al. (2017) · NeurIPS 2017</span>
+          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+        </div>
         <h1>Attention Is All You Need</h1>
-        <p class="hero-subtitle">
+        <p class="chapter-abstract">
           A zero-assumption, equation-by-equation dissection of Vaswani et al. (2017)—the 11-page paper that deleted
           recurrence, unlocked parallel GPU training, and birthed every modern Large Language Model.
         </p>
-        <div class="hero-meta-row">
-          <span class="meta-pill">Paper §1–§6 · Tables 1–3</span>
-          <span class="meta-pill">Zero-Leap Proofs</span>
-          <span class="meta-pill">Dual-Tab Canvas Lab</span>
-          <span class="meta-pill">2026 Architecture Bridge</span>
-        </div>
-      </section>
+      </header>
 
       <!-- ================================================================
            0. PAPER IDENTITY CARD & ZERO-ASSUMPTION WARM-UP CARD
            ================================================================ -->
-      <section id="warmup">
+      <section class="chapter-section" id="warmup">
         <div class="paper-meta-card">
           <div class="paper-meta-header">
             <h2 class="paper-meta-title">Attention Is All You Need</h2>
@@ -211,11 +213,8 @@
         </div>
 
         <details class="warmup-card" open>
-          <summary>
-            <span>Math &amp; Jargon Warm-Up: Every Term &amp; Symbol in Vaswani et al. (2017)</span>
-            <span class="warmup-badge">Start Here · Zero Assumptions</span>
-          </summary>
-          <div class="warmup-body">
+          <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol in Vaswani et al. (2017) (Click to Expand)</summary>
+          <div class="warmup-intro">
             <p>
               Before reading a single equation from the paper, let us decode every technical phrase and mathematical
               symbol used by Vaswani et al. (2017) into plain everyday English. Hover or tap any
@@ -225,7 +224,7 @@
             <div class="warmup-grid">
               <div class="warmup-col">
                 <h4>Key Paper Jargon</h4>
-                <ul>
+                <ul class="warmup-list">
                   <li><strong>Seq2Seq (Sequence Transduction):</strong> Turning one input sequence (e.g., an English sentence) into an output sequence (e.g., a German translation).</li>
                   <li><strong>Autoregressive:</strong> Generating output one token at a time from left to right, feeding each newly generated token back in as input to predict the next token.</li>
                   <li><strong>Sub-layer:</strong> One modular building block inside an Encoder or Decoder layer—either Multi-Head Attention or the Position-wise Feed-Forward Network (FFN).</li>
@@ -239,7 +238,7 @@
               </div>
               <div class="warmup-col">
                 <h4>Every Paper Symbol &amp; Shape</h4>
-                <ul>
+                <ul class="warmup-list">
                   <li>$N = 6$: Number of stacked identical Encoder layers (and 6 Decoder layers) in Transformer-base.</li>
                   <li>$d_{\text{model}} = 512$: Width (vector length) of every token representation flowing through the model.</li>
                   <li>$h = 8$: Number of parallel attention heads running side-by-side in Multi-Head Attention.</li>
@@ -260,7 +259,7 @@
       <!-- ================================================================
            1. PAPER §1–§2: INTRODUCTION & BACKGROUND (THE RNN BOTTLENECK)
            ================================================================ -->
-      <section id="sec1-2">
+      <section class="chapter-section" id="sec1-2">
         <h2>1. Why Delete Recurrence? <span class="paper-section-tag">Paper §1–§2</span></h2>
 
         <p>
@@ -296,7 +295,7 @@
       <!-- ================================================================
            2. PAPER §3.1: ARCHITECTURE & FIGURE 1 DISSECTION
            ================================================================ -->
-      <section id="sec3-arch">
+      <section class="chapter-section" id="sec3-arch">
         <h2>2. Architecture Dissection: Rebuilding Figure 1 <span class="paper-section-tag">Paper §3.1</span></h2>
 
         <p>
@@ -340,7 +339,7 @@
         </div>
 
         <!-- Crisp Zero-Overlap Annotated SVG of Paper Figure 1 -->
-        <figure class="diagram-card">
+        <figure class="figure-card">
           <svg viewBox="0 0 860 510" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Annotated Figure 1 of the Vaswani et al. 2017 Transformer Encoder-Decoder architecture with exact tensor shapes">
             <defs>
               <linearGradient id="encGrad" x1="0" y1="0" x2="1" y2="1">
@@ -469,7 +468,7 @@
       <!-- ================================================================
            3. PAPER §3.2: SCALED DOT-PRODUCT & MULTI-HEAD ATTENTION
            ================================================================ -->
-      <section id="sec3-attn">
+      <section class="chapter-section" id="sec3-attn">
         <h2>3. Scaled Dot-Product &amp; Multi-Head Attention <span class="paper-section-tag">Paper §3.2 · Eq. (1)</span></h2>
 
         <p>
@@ -587,7 +586,7 @@
       <!-- ================================================================
            4. PAPER §3.3–§3.5: FFN, WEIGHT-TIED EMBEDDINGS & SINUSOIDAL PE
            ================================================================ -->
-      <section id="sec3-ffn-pe">
+      <section class="chapter-section" id="sec3-ffn-pe">
         <h2>4. Position-wise FFN, Weight Tying &amp; Sinusoidal PE <span class="paper-section-tag">Paper §3.3–§3.5</span></h2>
 
         <p>
@@ -678,7 +677,7 @@
         </details>
 
         <!-- SVG: Sinusoidal PE Multi-Frequency Clock Visualization -->
-        <figure class="diagram-card">
+        <figure class="figure-card">
           <svg viewBox="0 0 820 215" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sinusoidal Positional Encoding multi-frequency waves across token positions">
             <rect x="0" y="0" width="820" height="215" rx="12" fill="#ffffff" />
             <text x="410" y="24" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#881337">
@@ -723,7 +722,7 @@
       <!-- ================================================================
            5. PAPER §4: TABLE 1 COMPLEXITY DISSECTION
            ================================================================ -->
-      <section id="sec4-table1">
+      <section class="chapter-section" id="sec4-table1">
         <h2>5. Why Self-Attention Wins: Table 1 Dissected <span class="paper-section-tag">Paper §4 · Table 1</span></h2>
 
         <p>
@@ -791,7 +790,7 @@
       <!-- ================================================================
            6. PAPER §5–§6: TRAINING RECIPE, NOAM LR & TABLE 3 ABLATIONS
            ================================================================ -->
-      <section id="sec5-6-train">
+      <section class="chapter-section" id="sec5-6-train">
         <h2>6. Training Recipe, Noam LR &amp; Table 3 Ablations <span class="paper-section-tag">Paper §5–§6 · Eq. (3) &amp; Table 3</span></h2>
 
         <p>
@@ -820,7 +819,7 @@
           </div>
         </div>
 
-        <div class="callout example">
+        <div class="callout worked">
           <div class="callout-title">Worked Numerical Check of Paper Eq. (3) ($d_{\text{model}} = 512,\; \text{warmup\_steps} = 4000$)</div>
           <p>
             First compute the two constants: $512^{-0.5} = 0.044194$ and $4000^{-1.5} = 3.95285 \times 10^{-6}$.
@@ -935,7 +934,7 @@
       <!-- ================================================================
            7. BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
            ================================================================ -->
-      <section id="worked">
+      <section class="chapter-section" id="worked">
         <h2>7. Byte-by-Byte Worked Numerical Pass ($T = 3, d_k = 4, d_v = 2$)</h2>
         <p>
           Let us execute Paper Eq. (1) completely by hand for a tiny 3-token sentence (<code>"The"</code>, <code>"cat"</code>,
@@ -1005,7 +1004,7 @@
       <!-- ================================================================
            8. INTERACTIVE DUAL-TAB TRANSFORMER PAPER LAB
            ================================================================ -->
-      <section id="simulator">
+      <section class="chapter-section" id="simulator">
         <h2>8. Interactive Transformer Paper Lab (Vanilla JS / Canvas)</h2>
         <p>
           Switch between the two tabs below to experiment directly with the paper's two most critical equations:
@@ -1013,13 +1012,8 @@
           high $d_k$) and <strong>Eq. (3)</strong> (explore the Noam warmup &amp; decay curve).
         </p>
 
-        <div class="simulator-card">
-          <div class="sim-header">
-            <div>
-              <div class="sim-title">Vaswani et al. (2017) Interactive Paper Lab</div>
-              <div class="sim-sub">Live Eq. (1) Attention Heatmap &amp; Eq. (3) Noam LR Schedule Plotter</div>
-            </div>
-          </div>
+        <div class="sim-card">
+          <div class="sim-toolbar"><div><strong>Vaswani et al. (2017) Interactive Paper Lab</strong> — <span style="color: var(--ink-muted); font-size: 0.85rem;">Live Eq. (1) Attention Heatmap &amp; Eq. (3) Noam LR Schedule Plotter</span></div></div>
 
           <div class="sim-tabs" role="tablist">
             <button type="button" class="sim-tab-btn active" data-sim-tab="attn">Tab A: Eq. (1) Attention &amp; √d_k Scaling</button>
@@ -1028,8 +1022,8 @@
 
           <!-- TAB A: Scaled Dot-Product Attention -->
           <div class="sim-panel active" id="sim-panel-attn">
-            <div class="sim-controls">
-              <label class="sim-control">
+            <div class="sim-toolbar">
+              <label class="sim-control-group">
                 <span>Key Dimension $d_k$: <strong id="dk-val">64</strong></span>
                 <input type="range" id="dk-slider" min="4" max="512" step="4" value="64" />
               </label>
@@ -1044,7 +1038,7 @@
               <button type="button" class="sim-btn" id="resample-btn">Resample Q, K</button>
             </div>
 
-            <div class="canvas-wrap">
+            <div class="sim-canvas-wrap">
               <canvas id="attn-canvas" width="760" height="310" aria-label="Interactive Scaled Dot-Product Attention Matrix Heatmap"></canvas>
             </div>
 
@@ -1070,22 +1064,22 @@
 
           <!-- TAB B: Noam LR Schedule Plotter -->
           <div class="sim-panel" id="sim-panel-noam">
-            <div class="sim-controls">
-              <label class="sim-control">
+            <div class="sim-toolbar">
+              <label class="sim-control-group">
                 <span>$d_{\text{model}}$: <strong id="dmodel-val">512</strong></span>
                 <input type="range" id="dmodel-slider" min="128" max="2048" step="128" value="512" />
               </label>
-              <label class="sim-control">
+              <label class="sim-control-group">
                 <span><code>warmup_steps</code>: <strong id="warmup-val">4000</strong></span>
                 <input type="range" id="warmup-slider" min="500" max="16000" step="500" value="4000" />
               </label>
-              <label class="sim-control">
+              <label class="sim-control-group">
                 <span>Inspect Step: <strong id="step-val">4000</strong></span>
                 <input type="range" id="step-slider" min="100" max="100000" step="100" value="4000" />
               </label>
             </div>
 
-            <div class="canvas-wrap">
+            <div class="sim-canvas-wrap">
               <canvas id="noam-canvas" width="760" height="310" aria-label="Interactive Noam Learning Rate Schedule Plot"></canvas>
             </div>
 
@@ -1114,17 +1108,17 @@
       <!-- ================================================================
            9. PYTORCH REPRODUCTION & "WHAT CHANGED BY 2026?" BRIDGE
            ================================================================ -->
-      <section id="pytorch-2026">
+      <section class="chapter-section" id="pytorch-2026">
         <h2>9. Minimal PyTorch Reproduction &amp; "What Changed by 2026?"</h2>
         <p>
           Below is a clean, self-contained PyTorch implementation of Vaswani et al.'s Multi-Head Attention, Encoder Layer
           (exact Post-LN wiring), and Noam LR schedule—with every line cross-referenced to its Paper Equation and tensor shape.
         </p>
 
-        <div class="code-card">
+        <div class="code-block">
           <div class="code-header">
-            <span class="code-lang">PyTorch · Vaswani et al. (2017) Transformer Block &amp; Noam LR</span>
-            <button type="button" class="copy-code-btn" data-copy-target="code-transformer">Copy Code</button>
+            <span class="code-title">PyTorch · Vaswani et al. (2017) Transformer Block &amp; Noam LR</span>
+            <button type="button" class="copy-code-btn">Copy</button>
           </div>
           <pre><code id="code-transformer">import math
 import torch
@@ -1259,10 +1253,11 @@ def noam_lr(step_num, d_model=512, warmup_steps=4000):
       <!-- ================================================================
            10. GRADUATE VIVA CHECKPOINTS
            ================================================================ -->
-      <section id="viva">
+      <section class="chapter-section" id="viva">
         <h2>10. Graduate Viva Checkpoints</h2>
         <p>Test your command of Vaswani et al. (2017) before moving on to the next landmark paper.</p>
 
+        <div class="viva-list">
         <details class="viva-card">
           <summary>Q1. Why does Paper §3.2.1 Footnote 4 divide $Q K^\top$ by $\sqrt{d_k}$ instead of $d_k$?</summary>
           <div class="viva-answer">
@@ -1304,21 +1299,18 @@ def noam_lr(step_num, d_model=512, warmup_steps=4000):
             From Paper Table 1, Self-Attention costs $O(n^2 d)$ while an RNN costs $O(n d^2)$. Self-Attention is cheaper whenever $n &lt; d$ (typical in 2017 sentence translation where $n \approx 30, d = 512$), and becomes more expensive per layer once $n &gt; d$ (modern long-context LLMs with $n = 128\text{K}$). Even then, Self-Attention's $O(1)$ parallel depth and $O(1)$ path length keep it dominant—paired with FlashAttention and GQA/MLA.
           </div>
         </details>
-      </section>
+      </div></section>
 
-      <!-- Chapter Footer Navigation -->
-      <nav class="chapter-footer-nav" aria-label="Chapter Navigation">
-        <a href="../index.html" class="footer-nav-link">
-          <span class="nav-dir">← Course Hub</span>
-          <span class="nav-label">All Core &amp; Special Units</span>
-        </a>
-        <a href="../special-foundations/01-neural-language-models-and-embeddings.html" class="footer-nav-link">
-          <span class="nav-dir">Special Unit A · Ch 01 →</span>
-          <span class="nav-label">Neural Language Models &amp; Embeddings</span>
-        </a>
-      </nav>
-    </article>
-  </main>
+          </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Special Unit B · Paper 01 — Attention Is All You Need (Vaswani et al., 2017) · CAI602C</span>
+    <a href="../index.html">← Return to Course Hub</a>
+  </footer>
+
+  <!-- Shared Textbook Runtime -->
+  <script src="../assets/app.js"></script>
 
   <!-- ================================================================
        INTERACTIVE VANILLA JS SIMULATOR (DUAL-TAB PAPER LAB)

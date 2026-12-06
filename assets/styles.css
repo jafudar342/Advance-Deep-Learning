@@ -1154,6 +1154,14 @@ a:hover {
   overflow: hidden;
 }
 
+.theme-special-foundations .chapter-header {
+  background: linear-gradient(130deg, #172554 0%, var(--unit-from) 52%, var(--unit-to) 100%);
+}
+
+.theme-special-papers .chapter-header {
+  background: linear-gradient(130deg, #4c0519 0%, var(--unit-from) 52%, var(--unit-to) 100%);
+}
+
 .chapter-header::after {
   content: '';
   position: absolute;
