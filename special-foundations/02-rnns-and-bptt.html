@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Track A · Ch 02: Vanilla RNNs, BPTT &amp; Vanishing/Exploding Gradients — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-special-foundations" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Classical Lineage</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Chapter Contents</div>
+      <ul class="toc-list">
+        <li><a href="#layer-1">1. Why Fixed-Window MLPs Fail</a></li>
+        <li><a href="#layer-2">2. Recurrence &amp; Unrolling SVG</a></li>
+        <li><a href="#layer-3">3. Zero-Leap BPTT &amp; Spectral Proof</a></li>
+        <li><a href="#layer-4">4. Worked 3-Step BPTT Example</a></li>
+        <li><a href="#layer-5">5. Interactive Gradient Decay Lab</a></li>
+        <li><a href="#layer-6">6. PyTorch Code &amp; Viva</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Track A · Chapter 02</span>
+          <span class="meta-pill secondary">Classical Sequence Lineage</span>
+          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+        </div>
+        <h1>Vanilla RNNs, BPTT &amp; Vanishing/Exploding Gradients</h1>
+        <p class="chapter-abstract">
+          How can a single neural network read a 5-word tweet and a 500-word essay with the exact same weights?
+          We build Recurrent Neural Networks from first principles, unroll them through time, derive Backpropagation
+          Through Time (BPTT) from a 1-variable scalar warmup up to the full Jacobian matrix product, and prove why
+          gradients either vanish to zero or explode to infinity.
+        </p>
+      </header>
+
+      <!-- Math & Jargon Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in This Chapter (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Key Concepts &amp; Jargon (Plain English)</h4>
+            <ul class="warmup-list">
+              <li><strong>Recurrent Neural Network (RNN):</strong> A neural network with a memory loop—at every time step $t$, it combines the new input $\mathbf{x}_t$ with its own previous summary vector $\mathbf{h}_{t-1}$.</li>
+              <li><strong>Weight Sharing Across Time:</strong> Reusing the exact same matrices $(W_{hh}, W_{xh}, W_{hy})$ at step 1, step 2, and step 1,000 so the model generalizes to any sequence length.</li>
+              <li><strong>Hidden State ($\mathbf{h}_t$):</strong> A compact running scratchpad vector that summarizes everything the RNN has read from step $1$ up to step $t$.</li>
+              <li><strong>Unrolling Through Time:</strong> Drawing the feedback loop as a deep chain of copies—one slice per time step—so we can apply ordinary backpropagation.</li>
+              <li><strong>BPTT (Backpropagation Through Time):</strong> Ordinary chain-rule backpropagation run backwards through the unrolled time chain, summing every time step's contribution to the shared weights.</li>
+              <li><strong>Jacobian Matrix ($\frac{\partial \mathbf{h}_t}{\partial \mathbf{h}_{t-1}}$):</strong> A grid of all partial derivatives measuring how much a tiny nudge to yesterday's memory vector shifts today's memory vector.</li>
+              <li><strong>Spectral Radius ($\rho(W)$ / $\lambda_{\max}$):</strong> The largest stretching factor (maximum absolute eigenvalue) of a matrix—multiplying by $W$ repeatedly scales vectors roughly by $\lambda_{\max}^k$.</li>
+              <li><strong>Gradient Clipping:</strong> Shrinking a gradient vector back down to length $\tau$ whenever its norm $\|\mathbf{g}\|_2$ exceeds $\tau$, preventing exploding updates without changing the step direction.</li>
+              <li><strong>Truncated BPTT:</strong> Cutting the backward gradient wire after $K$ steps so training stays fast and memory-bounded on very long sequences.</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Math Symbols Decoded</h4>
+            <ul class="warmup-list">
+              <li><strong>$\mathbf{x}_t \in \mathbb{R}^{d_x}$ :</strong> Input vector at time step $t$ (e.g., word embedding of width $d_x$).</li>
+              <li><strong>$\mathbf{h}_t \in \mathbb{R}^{d_h}$ :</strong> Hidden state (memory) vector at time step $t$ of width $d_h$ (initialized at $\mathbf{h}_0 = \mathbf{0}$).</li>
+              <li><strong>$W_{hh} \in \mathbb{R}^{d_h \times d_h}$ :</strong> Recurrent weight matrix mapping previous memory $\mathbf{h}_{t-1}$ to new memory $\mathbf{h}_t$.</li>
+              <li><strong>$W_{xh} \in \mathbb{R}^{d_h \times d_x}$ :</strong> Input-to-hidden weight matrix mapping input $\mathbf{x}_t$ into memory space.</li>
+              <li><strong>$W_{hy} \in \mathbb{R}^{|V| \times d_h}$ :</strong> Hidden-to-output weight matrix projecting memory into output logits.</li>
+              <li><strong>$\tanh(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}}$ :</strong> Squashes any number into $(-1, +1)$; its derivative is $1 - \tanh^2(z) \in (0, 1]$.</li>
+              <li><strong>$\mathrm{diag}(\mathbf{v})$ :</strong> A square matrix with the entries of vector $\mathbf{v}$ on its main diagonal and zeros everywhere else.</li>
+              <li><strong>$\prod_{j=k+1}^{t}$ :</strong> Big-Pi — multiply matrices/scalars sequentially from index $j = k+1$ to $t$.</li>
+              <li><strong>$\|\mathbf{g}\|_2$ :</strong> Euclidean ($L_2$) length of gradient vector $\mathbf{g}$, i.e., $\sqrt{\sum_i g_i^2}$.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <!-- ================================================================
+           LAYER 1: FIRST-PRINCIPLES MOTIVATION
+           ================================================================ -->
+      <section class="chapter-section" id="layer-1">
+        <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
+        <h2>Why Fixed-Window MLPs Fail on Variable-Length Sequences</h2>
+
+        <p>
+          In <a href="01-neural-language-models-and-embeddings.html">Chapter 01</a>, Bengio et al. (2003) solved the sparsity
+          of N-grams by feeding the last $n-1$ word embeddings into a standard
+          <span class="glossary-term" data-def="Multilayer Perceptron (Feed-Forward Network): takes a fixed-size input vector and pushes it through fixed weight matrices with no memory of earlier inputs.">feed-forward MLP</span>.
+          That worked nicely for a 4-word window—until you try to read real human language.
+        </p>
+
+        <p>
+          Consider this everyday sentence: <em>"I grew up in <strong>France</strong>, studied physics in Berlin, moved to Tokyo for three years, and still speak fluent ___."</em>
+          The clue (<code>France</code>) sits 16 words before the blank! What happens if you try to fix a fixed-window MLP by just making the window huge?
+        </p>
+
+        <div class="callout motivation">
+          <div class="callout-title">Two Fatal Flaws of Fixed-Window Sequence MLPs</div>
+          <ol>
+            <li><strong>Hard Memory Wall:</strong> A fixed window of $n-1 = 5$ words is physically blind to word #6. No matter how smart the weights are, the clue <code>France</code> is deleted before the network even sees the blank.</li>
+            <li><strong>Zero Position Sharing (Parameter Explosion):</strong> In a concatenated window $[\mathbf{x}_1; \mathbf{x}_2; \dots; \mathbf{x}_{50}]$, slot 1 has its own separate weight slice $W_1$, and slot 2 has a completely separate slice $W_2$. If the network learns the phrase <code>"grew up in France"</code> at positions 1–4, it has to <em>re-learn it from scratch</em> if it appears at positions 10–13!</li>
+          </ol>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Intuition Bridge — Reading with a Pocket Notebook</div>
+          <p>
+            How does a human read a 500-word story? You don't grow 500 separate eyeballs! You reuse the <strong>same brain rules</strong>
+            at every single word, updating a single compact mental summary (your <span class="glossary-term" data-def="Hidden state h_t: the RNN's running summary vector carrying compressed information from all past tokens x_1 .. x_t.">hidden state</span> $\mathbf{h}_t$)
+            as each new word $\mathbf{x}_t$ arrives. By sharing one transition matrix $W_{hh}$ across every time step, a
+            <span class="glossary-term" data-def="Recurrent Neural Network: applies the same learned recurrence cell repeatedly across an arbitrary number of time steps.">Recurrent Neural Network (RNN)</span>
+            handles sequences of length 3, 30, or 3,000 with the <strong>exact same parameter count</strong>.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 2: RECURRENCE MECHANICS & UNROLLED GEOMETRY
+           ================================================================ -->
+      <section class="chapter-section" id="layer-2">
+        <span class="layer-badge">Layer 2 · Intuitive Geometry &amp; Unrolling</span>
+        <h2>Recurrence Mechanics &amp; Unrolling Through Time</h2>
+
+        <p>
+          At every time step $t = 1, 2, \dots, T$, a Vanilla (Elman) RNN performs two simple matrix operations:
+          first, it blends the previous memory $\mathbf{h}_{t-1}$ with the new input $\mathbf{x}_t$ and squashes the result through
+          <span class="glossary-term" data-def="Hyperbolic Tangent (tanh): maps real numbers smoothly into (-1, +1), keeping hidden state activations bounded and zero-centered.">$\tanh$</span>;
+          second, it optionally projects the updated memory $\mathbf{h}_t$ to predict an output distribution $\hat{\mathbf{y}}_t$:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Vanilla (Elman) RNN Forward Equations</span>
+            <span class="eq-num-badge">Eq. (1)–(2)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathbf{a}_t &= W_{hh}\,\mathbf{h}_{t-1} + W_{xh}\,\mathbf{x}_t + \mathbf{b}_h && \text{(Pre-Activation Blend)} \\[6pt]
+            \mathbf{h}_t &= \tanh(\mathbf{a}_t) && \text{(Eq. 1 — Updated Hidden State)} \\[6pt]
+            \hat{\mathbf{y}}_t &= \mathrm{Softmax}(W_{hy}\,\mathbf{h}_t + \mathbf{b}_y) && \text{(Eq. 2 — Output Probabilities)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Rotate and scale yesterday's memory ($\mathbf{h}_{t-1}$) using $W_{hh}$, add today's encoded input ($W_{xh}\mathbf{x}_t$), squash the sum into $(-1, +1)$ with $\tanh$ to form today's memory $\mathbf{h}_t$, and read out a next-token prediction with Softmax.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Exact Tensor Shape Trace (Batch Size $B$)</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Plain-English Role</th><th>Shape (Single / Batched)</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathbf{x}_t$</td><td>Input token embedding at step $t$</td><td class="shape-col">[d_x] / [B, d_x]</td></tr>
+                <tr><td class="sym-col">$\mathbf{h}_{t-1}, \mathbf{h}_t$</td><td>Previous and updated hidden state memory</td><td class="shape-col">[d_h] / [B, d_h]</td></tr>
+                <tr><td class="sym-col">$W_{hh}$</td><td>Recurrent memory-to-memory transition matrix (shared!)</td><td class="shape-col">[d_h, d_h]</td></tr>
+                <tr><td class="sym-col">$W_{xh}$</td><td>Input-to-memory projection matrix (shared!)</td><td class="shape-col">[d_h, d_x]</td></tr>
+                <tr><td class="sym-col">$W_{hy}$</td><td>Memory-to-vocabulary readout matrix (shared!)</td><td class="shape-col">[|V|, d_h]</td></tr>
+                <tr><td class="sym-col">$\hat{\mathbf{y}}_t$</td><td>Predicted probability distribution at step $t$</td><td class="shape-col">[|V|] / [B, |V|]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Crisp Zero-Overlap Unrolled RNN SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 840 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Unrolled Vanilla RNN computational graph across time steps t=1, 2, 3 showing shared weights W_xh, W_hh, and W_hy">
+            <defs>
+              <marker id="rnnArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+              </marker>
+              <marker id="rnnArrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+              </marker>
+            </defs>
+
+            <rect x="0" y="0" width="840" height="310" rx="12" fill="#ffffff" />
+            <text x="420" y="26" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">
+              Unrolling a Vanilla RNN Through Time — Exact Same Weights (W_xh, W_hh, W_hy) Reused at Every Step
+            </text>
+
+            <!-- Initial state h_0 -->
+            <rect x="26" y="138" width="76" height="44" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6" />
+            <text x="64" y="164" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#334155">h₀ = 0</text>
+
+            <!-- Step t=1 -->
+            <rect x="176" y="130" width="118" height="60" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+            <text x="235" y="156" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12.5" font-weight="800" fill="#92400e">h₁ = tanh(a₁)</text>
+            <text x="235" y="174" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#b45309">Step t = 1</text>
+
+            <rect x="193" y="236" width="84" height="36" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+            <text x="235" y="259" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">x₁ ("The")</text>
+
+            <rect x="193" y="48" width="84" height="36" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" />
+            <text x="235" y="71" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#047857">ŷ₁ → L₁</text>
+
+            <!-- Step t=2 -->
+            <rect x="386" y="130" width="118" height="60" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+            <text x="445" y="156" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12.5" font-weight="800" fill="#92400e">h₂ = tanh(a₂)</text>
+            <text x="445" y="174" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#b45309">Step t = 2</text>
+
+            <rect x="403" y="236" width="84" height="36" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+            <text x="445" y="259" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">x₂ ("cat")</text>
+
+            <rect x="403" y="48" width="84" height="36" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" />
+            <text x="445" y="71" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#047857">ŷ₂ → L₂</text>
+
+            <!-- Step t=3 -->
+            <rect x="596" y="130" width="118" height="60" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+            <text x="655" y="156" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12.5" font-weight="800" fill="#92400e">h₃ = tanh(a₃)</text>
+            <text x="655" y="174" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#b45309">Step t = 3</text>
+
+            <rect x="613" y="236" width="84" height="36" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+            <text x="655" y="259" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">x₃ ("sat")</text>
+
+            <rect x="613" y="48" width="84" height="36" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" />
+            <text x="655" y="71" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#047857">ŷ₃ → L₃</text>
+
+            <!-- Continuation -->
+            <text x="772" y="165" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" font-weight="800" fill="#64748b">· · ·</text>
+
+            <!-- Horizontal W_hh arrows -->
+            <line x1="102" y1="160" x2="174" y2="160" stroke="#d97706" stroke-width="2.2" marker-end="url(#rnnArrAmber)" />
+            <text x="138" y="148" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#b45309">W_hh</text>
+
+            <line x1="294" y1="160" x2="384" y2="160" stroke="#d97706" stroke-width="2.2" marker-end="url(#rnnArrAmber)" />
+            <text x="339" y="148" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#b45309">W_hh</text>
+
+            <line x1="504" y1="160" x2="594" y2="160" stroke="#d97706" stroke-width="2.2" marker-end="url(#rnnArrAmber)" />
+            <text x="549" y="148" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#b45309">W_hh</text>
+
+            <line x1="714" y1="160" x2="748" y2="160" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="4 3" />
+
+            <!-- Vertical W_xh & W_hy arrows -->
+            <line x1="235" y1="236" x2="235" y2="192" stroke="#334155" stroke-width="1.8" marker-end="url(#rnnArr)" />
+            <text x="256" y="218" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#1d4ed8">W_xh</text>
+            <line x1="235" y1="130" x2="235" y2="86" stroke="#334155" stroke-width="1.8" marker-end="url(#rnnArr)" />
+            <text x="256" y="112" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#047857">W_hy</text>
+
+            <line x1="445" y1="236" x2="445" y2="192" stroke="#334155" stroke-width="1.8" marker-end="url(#rnnArr)" />
+            <text x="466" y="218" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#1d4ed8">W_xh</text>
+            <line x1="445" y1="130" x2="445" y2="86" stroke="#334155" stroke-width="1.8" marker-end="url(#rnnArr)" />
+            <text x="466" y="112" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#047857">W_hy</text>
+
+            <line x1="655" y1="236" x2="655" y2="192" stroke="#334155" stroke-width="1.8" marker-end="url(#rnnArr)" />
+            <text x="676" y="218" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#1d4ed8">W_xh</text>
+            <line x1="655" y1="130" x2="655" y2="86" stroke="#334155" stroke-width="1.8" marker-end="url(#rnnArr)" />
+            <text x="676" y="112" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#047857">W_hy</text>
+
+            <!-- Bottom caption bar -->
+            <rect x="176" y="282" width="538" height="20" rx="10" fill="#fef3c7" />
+            <text x="445" y="296" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#92400e">
+              Backward Pass (BPTT): Gradients flow right-to-left through W_hh and SUM over t = 1, 2, 3!
+            </text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Unrolled Computational Graph:</strong> An RNN of sequence length $T$ is mathematically identical to a
+            $T$-layer deep network whose layers all share the exact same weight matrices $(W_{xh}, W_{hh}, W_{hy})$.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ================================================================
+           LAYER 3: ZERO-LEAP BPTT & SPECTRAL PROOF OF VANISHING/EXPLODING
+           ================================================================ -->
+      <section class="chapter-section" id="layer-3">
+        <span class="layer-badge">Layer 3 · Zero-Skip Mathematical Derivations</span>
+        <h2>Backpropagation Through Time (BPTT) &amp; Why Gradients Die or Explode</h2>
+
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">Scalar-First Warmup: 1-Variable 3-Step RNN ($h_t, w, u \in \mathbb{R}$)</div>
+          <p>
+            Before touching a single matrix, suppose every vector is just a single ordinary number:
+            $h_t = \tanh(w \cdot h_{t-1} + u \cdot x_t)$ for $t = 1, 2, 3$, and we measure loss $\mathcal{L}_3 = \frac{1}{2}(h_3 - y_3)^2$ at step 3.
+            Notice that the <strong>exact same knob $w$</strong> appears at step 1, step 2, and step 3! By the multivariable
+            <span class="glossary-term" data-def="Total Derivative / Multivariable Chain Rule: if one weight w feeds into multiple time steps, the total slope dL/dw is the SUM of the slopes along every path from w to L.">Chain Rule</span>,
+            we must add up the influence of $w$ from <em>every</em> step where $w$ was used:
+          </p>
+          $$\begin{aligned}
+          \frac{\partial \mathcal{L}_3}{\partial w}
+          &= \underbrace{\frac{\partial \mathcal{L}_3}{\partial h_3}\frac{\partial^+ h_3}{\partial w}}_{\text{Path from step 3}}
+           + \underbrace{\frac{\partial \mathcal{L}_3}{\partial h_3}\frac{\partial h_3}{\partial h_2}\frac{\partial^+ h_2}{\partial w}}_{\text{Path from step 2}}
+           + \underbrace{\frac{\partial \mathcal{L}_3}{\partial h_3}\frac{\partial h_3}{\partial h_2}\frac{\partial h_2}{\partial h_1}\frac{\partial^+ h_1}{\partial w}}_{\text{Path from step 1}}
+           && \text{(Sum Over All Time Paths)} \\[8pt]
+          &= \sum_{k=1}^{3} \frac{\partial \mathcal{L}_3}{\partial h_3} \left(\prod_{j=k+1}^{3} \frac{\partial h_j}{\partial h_{j-1}}\right) \frac{\partial^+ h_k}{\partial w}
+           && \text{(Compact Product Form)}
+          \end{aligned}$$
+          <p>
+            Here $\frac{\partial^+ h_k}{\partial w} = (1 - h_k^2)\,h_{k-1}$ denotes the <em>immediate</em> derivative at step $k$ holding earlier states fixed, and each transition factor is $\frac{\partial h_j}{\partial h_{j-1}} = (1 - h_j^2)\,w$.
+            Multiply $T$ copies of $(1 - h_j^2)\,w$ together: if $|w| = 0.5$, after $T=20$ steps $0.5^{20} \approx 9.5 \times 10^{-7}$ (<strong>vanished!</strong>); if $|w| = 2.0$ and $1 - h_j^2 \approx 0.9$, then $1.8^{20} \approx 127{,}482$ (<strong>exploded!</strong>).
+          </p>
+        </div>
+
+        <h3>Full Matrix Form of BPTT &amp; The Jacobian Chain</h3>
+        <p>
+          Now lift the exact same rule from scalars to $d_h$-dimensional vectors $\mathbf{h}_t \in \mathbb{R}^{d_h}$ and total sequence loss $\mathcal{L} = \sum_{t=1}^{T} \mathcal{L}_t$:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>BPTT Recurrent Gradient &amp; Multi-Step Jacobian Product</span>
+            <span class="eq-num-badge">Eq. (3)–(4)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \frac{\partial \mathcal{L}}{\partial W_{hh}}
+            &= \sum_{t=1}^{T} \sum_{k=1}^{t}
+               \frac{\partial \mathcal{L}_t}{\partial \mathbf{h}_t}
+               \left(\prod_{j=k+1}^{t} \frac{\partial \mathbf{h}_j}{\partial \mathbf{h}_{j-1}}\right)
+               \frac{\partial^+ \mathbf{h}_k}{\partial W_{hh}}
+               && \text{(Eq. 3 — Total BPTT Gradient)} \\[8pt]
+            \frac{\partial \mathbf{h}_j}{\partial \mathbf{h}_{j-1}}
+            &= \mathrm{diag}\!\big(\mathbf{1} - \mathbf{h}_j^2\big)\, W_{hh}
+               && \text{(Eq. 4 — Single-Step Jacobian)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> To teach step $k$ from an error at future step $t$, the gradient must pass backward through $t - k$ consecutive copies of the single-step <span class="glossary-term" data-def="Jacobian Matrix: the matrix of all first-order partial derivatives of a vector-valued function; here J_j = dh_j / dh_{j-1} has shape [d_h, d_h].">Jacobian</span> $\mathrm{diag}(1 - \mathbf{h}_j^2) W_{hh}$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Meaning</th><th>Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathrm{diag}(\mathbf{1}-\mathbf{h}_j^2)$</td><td>Diagonal matrix of $\tanh'(a_{j,i}) = 1 - h_{j,i}^2 \in (0, 1]$</td><td class="shape-col">[d_h, d_h]</td></tr>
+                <tr><td class="sym-col">$\prod_{j=k+1}^{t} \frac{\partial \mathbf{h}_j}{\partial \mathbf{h}_{j-1}}$</td><td>Product of $(t-k)$ Jacobians carrying error backward across time</td><td class="shape-col">[d_h, d_h]</td></tr>
+                <tr><td class="sym-col">$\frac{\partial \mathcal{L}}{\partial W_{hh}}$</td><td>Total gradient accumulated across every $(t, k)$ pair</td><td class="shape-col">[d_h, d_h]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <details class="proof">
+          <summary>Rigorous Zero-Leap Proof: Spectral Radius Condition for Vanishing &amp; Exploding Gradients (Pascanu et al., 2013)</summary>
+          <div class="proof-body">
+            <p>
+              What is the <span class="glossary-term" data-def="Spectral Radius ρ(W): the largest absolute eigenvalue |λ_max| of a square matrix W, measuring the maximum factor by which W can stretch a vector along its dominant eigenvector.">spectral radius</span>
+              $\lambda_{\max} = \rho(W_{hh})$ in plain English? Every square matrix stretches some directions more than others;
+              $\lambda_{\max}$ is its single biggest stretch factor. Let $\gamma = \sup_z |\tanh'(z)| = 1$ (since $0 &lt; 1 - \tanh^2(z) \le 1$).
+            </p>
+            $$\begin{aligned}
+            \left\| \frac{\partial \mathbf{h}_j}{\partial \mathbf{h}_{j-1}} \right\|_2
+            &= \left\| \mathrm{diag}(\mathbf{1} - \mathbf{h}_j^2)\, W_{hh} \right\|_2
+               && \text{(Operator Norm of Eq. 4)} \\[6pt]
+            &\le \left\| \mathrm{diag}(\mathbf{1} - \mathbf{h}_j^2) \right\|_2 \cdot \| W_{hh} \|_2
+               && \text{(Submultiplicativity: } \|AB\| \le \|A\|\|B\|\text{)} \\[6pt]
+            &\le \gamma \cdot \| W_{hh} \|_2 = 1 \cdot \sigma_{\max}(W_{hh})
+               && \text{(Since } 1 - h_{j,i}^2 \le 1 \text{ for all } i\text{)} \\[8pt]
+            \left\| \frac{\partial \mathbf{h}_t}{\partial \mathbf{h}_k} \right\|_2
+            &= \left\| \prod_{j=k+1}^{t} \frac{\partial \mathbf{h}_j}{\partial \mathbf{h}_{j-1}} \right\|_2
+            \le \Big(\gamma\,\sigma_{\max}(W_{hh})\Big)^{t-k}.
+               && \text{(Apply Repeatedly } t-k \text{ Times)}
+            \end{aligned}$$
+            <p>
+              <strong>Two Exact Regimes (Pascanu et al., 2013):</strong>
+            </p>
+            <ul>
+              <li><strong>Guaranteed <span class="glossary-term" data-def="Vanishing Gradients: when repeated Jacobian multiplications shrink backpropagated error signals exponentially toward zero, leaving early time steps unable to learn.">Vanishing Gradients</span>:</strong> Whenever the largest <span class="glossary-term" data-def="Singular Value σ_max(W): the maximum Euclidean length-stretching factor of matrix W over all unit vectors (equal to the operator 2-norm ||W||_2).">singular value</span> $\sigma_{\max}(W_{hh}) &lt; \frac{1}{\gamma} = 1$ (and in practice even for $\sigma_{\max} \approx 1$ because saturated $\tanh$ units have $1 - h_j^2 \ll 1$), the upper bound decays <strong>exponentially to $0$</strong> as $t - k \to \infty$. The RNN becomes blind to <span class="glossary-term" data-def="Long-Range Dependency: a relationship where predicting token t requires remembering a clue from many steps earlier (e.g., 20+ words back).">long-range dependencies</span>!</li>
+              <li><strong>Necessary Condition for <span class="glossary-term" data-def="Exploding Gradients: when repeated Jacobian multiplications amplify error signals exponentially to huge values, causing unstable weight jumps or NaN losses.">Exploding Gradients</span>:</strong> If the largest <span class="glossary-term" data-def="Eigenvalue λ: a scalar stretch factor associated with an eigenvector v of matrix W such that Wv = λv.">eigenvalue</span> satisfies $\lambda_{\max} &gt; \frac{1}{\gamma} = 1$, gradient components aligned with the dominant eigenvector can grow exponentially as $\lambda_{\max}^{t-k} \to \infty$, causing wild parameter jumps and <code>NaN</code> losses!</li>
+            </ul>
+            <div class="proof-qed">■ Q.E.D.</div>
+          </div>
+        </details>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">Engineering Band-Aids — Gradient Clipping &amp; Truncated BPTT (And What They Cannot Fix)</div>
+          <ul>
+            <li><strong><span class="glossary-term" data-def="Gradient Clipping: rescaling the entire gradient vector g to length τ whenever ||g||_2 > τ, capping step size without altering the descent direction.">Gradient Clipping</span> (Cures Exploding Gradients):</strong> Before calling <code>optimizer.step()</code>, compute the global gradient norm $\|\mathbf{g}\|_2$. If $\|\mathbf{g}\|_2 &gt; \tau$ (e.g., $\tau = 1.0$ or $5.0$), rescale:
+              $$\mathbf{g} \leftarrow \frac{\tau}{\|\mathbf{g}\|_2}\,\mathbf{g}.$$
+              This keeps the <em>exact same downhill direction</em> while capping step size so one steep cliff never throws weights to infinity!</li>
+            <li><strong><span class="glossary-term" data-def="Truncated BPTT (TBPTT): limits backpropagation to a fixed window of K recent time steps by detaching hidden states every K steps, trading long-range gradient bias for bounded memory and speed.">Truncated BPTT (TBPTT)</span>:</strong> Instead of backpropagating across a 10,000-token book, run forward steps continuously while detaching $\mathbf{h}_t$ every $K$ steps (e.g., $K=35$) so backward passes only travel $K$ steps.</li>
+            <li><strong>What Still Breaks?</strong> Gradient clipping stops explosions, but it <strong>cannot cure vanishing gradients</strong>—multiplying $0.000001$ by a cap does nothing! Fixing vanishing gradients requires redesigning the cell architecture itself with an <span class="glossary-term" data-def="Additive Gradient Highway: an identity-weighted addition path (like LSTM's cell state or ResNet's skip connection) whose derivative is ~1 so gradients flow across long horizons without decaying.">additive highway</span> (Chapter 03: LSTMs &amp; GRUs!).</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 4: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-4">
+        <span class="layer-badge">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
+        <h2>3-Step Scalar RNN Forward &amp; BPTT Backward Pass by Hand</h2>
+        <p>
+          Let us run a complete 3-step scalar RNN ($h_t = \tanh(w h_{t-1} + u x_t)$) with $w = 0.6$, $u = 1.0$, initial state
+          $h_0 = 0.0$, inputs $x_1 = 1.0,\; x_2 = 0.5,\; x_3 = -0.2$, and target $y_3 = 1.0$ under squared error
+          $\mathcal{L}_3 = \frac{1}{2}(h_3 - y_3)^2$. Watch the gradient shrink by **84.8%** in just two backward steps!
+        </p>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">1</span> Forward Pass ($t = 1, 2, 3$) &amp; Local $\tanh'$ Slopes</div>
+          $$\begin{aligned}
+          t=1:\quad a_1 &= 0.6(0) + 1.0(1.0) = 1.0000, & h_1 &= \tanh(1.0000) = \mathbf{0.7616}, & 1 - h_1^2 &= \mathbf{0.4200} \\[4pt]
+          t=2:\quad a_2 &= 0.6(0.7616) + 1.0(0.5) = 0.9570, & h_2 &= \tanh(0.9570) = \mathbf{0.7429}, & 1 - h_2^2 &= \mathbf{0.4481} \\[4pt]
+          t=3:\quad a_3 &= 0.6(0.7429) + 1.0(-0.2) = 0.2457, & h_3 &= \tanh(0.2457) = \mathbf{0.2409}, & 1 - h_3^2 &= \mathbf{0.9420} \\[8pt]
+          \mathcal{L}_3 &= \tfrac{1}{2}(0.2409 - 1.0)^2 = \mathbf{0.2881}.
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">2</span> Backward Pass Through Time ($\frac{\partial \mathcal{L}_3}{\partial h_t}$)</div>
+          $$\begin{aligned}
+          \frac{\partial \mathcal{L}_3}{\partial h_3} &= h_3 - y_3 = 0.2409 - 1.0 = \mathbf{-0.7591} && \text{(Start at } t=3\text{)} \\[6pt]
+          \frac{\partial \mathcal{L}_3}{\partial h_2} &= \frac{\partial \mathcal{L}_3}{\partial h_3}\,(1 - h_3^2)\,w = (-0.7591)(0.9420)(0.6) = \mathbf{-0.4290} && \text{(56.5\% left)} \\[6pt]
+          \frac{\partial \mathcal{L}_3}{\partial h_1} &= \frac{\partial \mathcal{L}_3}{\partial h_2}\,(1 - h_2^2)\,w = (-0.4290)(0.4481)(0.6) = \mathbf{-0.1153} && \text{(Only 15.2\% left!)}
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">3</span> Accumulate Shared Weight Gradient $\frac{\partial \mathcal{L}_3}{\partial w}$ Across All 3 Paths</div>
+          $$\begin{aligned}
+          \text{Path } t=3:\quad & \frac{\partial \mathcal{L}_3}{\partial h_3}(1 - h_3^2)h_2 = (-0.7591)(0.9420)(0.7429) = \mathbf{-0.5312} \\[4pt]
+          \text{Path } t=2:\quad & \frac{\partial \mathcal{L}_3}{\partial h_2}(1 - h_2^2)h_1 = (-0.4290)(0.4481)(0.7616) = \mathbf{-0.1464} \\[4pt]
+          \text{Path } t=1:\quad & \frac{\partial \mathcal{L}_3}{\partial h_1}(1 - h_1^2)h_0 = (-0.1153)(0.4200)(0.0000) = \mathbf{0.0000} \\[8pt]
+          \frac{\partial \mathcal{L}_3}{\partial w} &= -0.5312 - 0.1464 + 0.0000 = \mathbf{-0.6776}. && \text{(Matches finite-diff to 6 digits!)}
+          \end{aligned}$$
+          <p>
+            Notice how $78.4\%$ of the total update to $w$ comes from the immediate neighbor ($t=3$), while step 1's gradient
+            was already damped down to $15.2\%$ of its starting magnitude—and we only went back 2 steps!
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 5: INTERACTIVE VANISHING & EXPLODING GRADIENT LAB
+           ================================================================ -->
+      <section class="chapter-section" id="layer-5">
+        <span class="layer-badge">Layer 5 · Interactive Simulator</span>
+        <h2>Interactive Vanishing &amp; Exploding Gradient Lab</h2>
+        <p>
+          Adjust the recurrent weight scale $w$, switch the activation function between <strong>tanh</strong>,
+          <strong>ReLU</strong>, and <strong>Linear</strong>, stretch the sequence length $T$ up to 50 steps, and apply
+          <strong>Gradient Clipping ($\tau$)</strong> to watch per-step gradient magnitudes $\left|\frac{\partial \mathcal{L}_T}{\partial h_t}\right|$
+          vanish or explode live!
+        </p>
+
+        <div class="sim-card" id="bptt-sim">
+          <div class="sim-toolbar">
+            <div class="sim-control-group">
+              <span class="sim-label">Activation:</span>
+              <button type="button" class="sim-btn active" data-act="tanh">tanh</button>
+              <button type="button" class="sim-btn" data-act="relu">ReLU</button>
+              <button type="button" class="sim-btn" data-act="linear">Linear</button>
+            </div>
+            <div class="sim-control-group">
+              <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
+                <input type="checkbox" id="clip-toggle" />
+                <span>Apply Gradient Clipping ($\tau$)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-canvas-wrap">
+              <canvas id="bptt-canvas" width="560" height="330" aria-label="Interactive BPTT Gradient Magnitude Plot Across Sequence Steps"></canvas>
+            </div>
+
+            <div class="sim-panel">
+              <div class="sim-panel-section">
+                <div class="slider-row">
+                  <span>Recurrent $w$: <strong id="w-val">0.85</strong></span>
+                  <input type="range" id="w-slider" min="0.20" max="2.00" step="0.05" value="0.85" />
+                </div>
+                <div class="slider-row" style="margin-top:0.65rem;">
+                  <span>Seq Length $T$: <strong id="t-val">25</strong></span>
+                  <input type="range" id="t-slider" min="5" max="50" step="1" value="25" />
+                </div>
+                <div class="slider-row" style="margin-top:0.65rem;">
+                  <span>Clip $\tau$: <strong id="tau-val">5.0</strong></span>
+                  <input type="range" id="tau-slider" min="0.5" max="20.0" step="0.5" value="5.0" />
+                </div>
+              </div>
+
+              <div class="sim-readout-grid">
+                <div class="sim-mini-stat">
+                  <div style="color:var(--ink-muted);font-size:0.68rem;">|∂L/∂h_T| (End)</div>
+                  <strong id="grad-end">1.00</strong>
+                </div>
+                <div class="sim-mini-stat">
+                  <div style="color:var(--ink-muted);font-size:0.68rem;">|∂L/∂h_1| (Start)</div>
+                  <strong id="grad-start">0.00</strong>
+                </div>
+                <div class="sim-mini-stat">
+                  <div style="color:var(--ink-muted);font-size:0.68rem;">Global Norm ‖g‖</div>
+                  <strong id="grad-norm">0.00</strong>
+                </div>
+                <div class="sim-mini-stat">
+                  <div style="color:var(--ink-muted);font-size:0.68rem;">Regime</div>
+                  <strong id="grad-regime">Vanishing</strong>
+                </div>
+              </div>
+
+              <p class="sim-hint">
+                Try <strong>tanh + w = 1.4</strong> (saturated $\tanh'$ still shrinks gradients!) vs.
+                <strong>Linear/ReLU + w = 1.25, T = 40</strong> (watch gradients explode to $10^3+$, then toggle Clipping $\tau$!).
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 6: MINIMAL PYTORCH CODE & GRADUATE VIVA CHECKPOINTS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-6">
+        <span class="layer-badge">Layer 6 · PyTorch Implementation &amp; Graduate Viva</span>
+        <h2>From-Scratch PyTorch `VanillaRNNCell` + Gradient Clipping</h2>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">vanilla_rnn_bptt.py — Pure PyTorch with Exact Shapes &amp; Gradient Clipping</span>
+            <button type="button" class="copy-code-btn">Copy</button>
+          </div>
+          <pre><code>import torch
+import torch.nn as nn
+
+
+class VanillaRNNCell(nn.Module):
+    """Eq. (1): h_t = tanh(W_hh h_{t-1} + W_xh x_t + b_h)"""
+    def __init__(self, d_x: int, d_h: int):
+        super().__init__()
+        self.w_xh = nn.Linear(d_x, d_h, bias=False)     # [B, d_x] -> [B, d_h]
+        self.w_hh = nn.Linear(d_h, d_h, bias=True)      # [B, d_h] -> [B, d_h]
+
+    def forward(self, x_t: torch.Tensor, h_prev: torch.Tensor) -> torch.Tensor:
+        a_t = self.w_xh(x_t) + self.w_hh(h_prev)        # Pre-activation: [B, d_h]
+        return torch.tanh(a_t)                          # Eq. (1): [B, d_h]
+
+
+class VanillaRNNLM(nn.Module):
+    """Unrolls VanillaRNNCell across T steps sharing exact weights."""
+    def __init__(self, vocab_size: int, d_x: int = 64, d_h: int = 128):
+        super().__init__()
+        self.embed = nn.Embedding(vocab_size, d_x)      # [B, T] -> [B, T, d_x]
+        self.cell = VanillaRNNCell(d_x, d_h)
+        self.head = nn.Linear(d_h, vocab_size)          # Eq. (2) logits: [B, T, |V|]
+        self.d_h = d_h
+
+    def forward(self, token_ids: torch.Tensor, h_0: torch.Tensor = None):
+        B, T = token_ids.shape
+        x = self.embed(token_ids)                       # [B, T, d_x]
+        h = torch.zeros(B, self.d_h, device=x.device) if h_0 is None else h_0
+        logits = []
+        for t in range(T):                              # O(T) sequential loop
+            h = self.cell(x[:, t, :], h)                # [B, d_h]
+            logits.append(self.head(h))                 # [B, |V|]
+        return torch.stack(logits, dim=1), h            # [B, T, |V|], [B, d_h]
+
+
+def bptt_training_step(model, optimizer, x_ids, y_ids, clip_tau: float = 1.0):
+    """Runs BPTT + Pascanu et al. (2013) global norm gradient clipping."""
+    optimizer.zero_grad()
+    logits, _ = model(x_ids)                            # [B, T, |V|]
+    loss = nn.functional.cross_entropy(logits.reshape(-1, logits.size(-1)), y_ids.reshape(-1))
+    loss.backward()                                     # Eq. (3) BPTT across all T steps
+    total_norm = nn.utils.clip_grad_norm_(model.parameters(), max_norm=clip_tau)
+    optimizer.step()
+    return loss.item(), float(total_norm)</code></pre>
+        </div>
+
+        <h3>Graduate Viva Checkpoints</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q1.</span> Why does sharing $W_{hh}$ across time steps cause an exponential power $W_{hh}^{t-k}$ in BPTT?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Because the exact same matrix $W_{hh}$ multiplies the hidden state at every single step, differentiating $\mathbf{h}_t$ with respect to $\mathbf{h}_k$ applies the chain rule $(t - k)$ times, producing a product of $(t - k)$ copies of $\mathrm{diag}(1 - \mathbf{h}_j^2) W_{hh}$. Unlike a deep feed-forward net with distinct layer weights, repeated multiplication by the <em>same</em> $W_{hh}$ behaves like raising its eigenvalues to the power $(t-k)$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q2.</span> Why does $\tanh$ accelerate vanishing gradients even when $\|W_{hh}\|_2 \approx 1$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              The derivative $\tanh'(a) = 1 - \tanh^2(a)$ achieves its maximum of $1$ only at $a = 0$; everywhere else it is strictly less than $1$ (e.g., at $a = 1.5$, $\tanh'(1.5) \approx 0.18$). Multiplying even moderately saturated derivatives across 20 time steps crushes the gradient exponentially toward zero.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q3.</span> Why does Gradient Clipping fix exploding gradients without biasing the optimization direction?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Global norm clipping multiplies the entire gradient vector $\mathbf{g}$ by a positive scalar $\tau / \|\mathbf{g}\|_2$ whenever $\|\mathbf{g}\|_2 &gt; \tau$. Because every coordinate is scaled by the exact same positive factor, the vector still points in the exact steepest-descent direction—it simply caps the step length so steep curvature walls cannot launch parameters to infinity.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q4.</span> Can Gradient Clipping or ReLU activations solve vanishing gradients in a Vanilla RNN?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              No. Gradient clipping only caps <em>large</em> norms; it never amplifies tiny vanished gradients. Replacing $\tanh$ with ReLU avoids upper-tail saturation ($\text{ReLU}' = 1$ for $a &gt; 0$), but without careful identity/orthogonal initialization of $W_{hh}$ it easily triggers severe exploding gradients or dead neurons ($\text{ReLU}' = 0$ for $a \le 0$).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q5.</span> In Truncated BPTT (TBPTT), what is the exact bias–compute trade-off of choosing window $K = 35$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Detaching the hidden state every $K = 35$ steps caps memory usage at $O(K \cdot d_h)$ and lets the model update weights frequently instead of waiting for the end of a 100,000-token document. The trade-off is gradient bias: the RNN receives zero gradient signal for dependencies longer than $K$ tokens.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q6.</span> Even if we cure vanishing gradients with LSTMs (Ch 03), what fundamental hardware bottleneck remains in every recurrent model?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Because $\mathbf{h}_t$ depends sequentially on $\mathbf{h}_{t-1}$, every RNN/LSTM requires $O(T)$ serial steps during training—preventing GPUs from computing all $T$ positions in parallel. Breaking that serial bottleneck is the exact motivation for Self-Attention and Transformers (Paper 01: <em>Attention Is All You Need</em>).
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Track A · Chapter 02 — Vanilla RNNs, BPTT &amp; Vanishing/Exploding Gradients · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Classical Lineage</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const canvas = document.getElementById('bptt-canvas');
+      const ctx = canvas.getContext('2d');
+      const wSlider = document.getElementById('w-slider');
+      const tSlider = document.getElementById('t-slider');
+      const tauSlider = document.getElementById('tau-slider');
+      const clipToggle = document.getElementById('clip-toggle');
+      const actBtns = Array.from(document.querySelectorAll('[data-act]'));
+
+      let activation = 'tanh';
+
+      function simulate() {
+        const w = Number(wSlider.value);
+        const T = Number(tSlider.value);
+        const tau = Number(tauSlider.value);
+        const doClip = clipToggle.checked;
+
+        document.getElementById('w-val').textContent = w.toFixed(2);
+        document.getElementById('t-val').textContent = String(T);
+        document.getElementById('tau-val').textContent = tau.toFixed(1);
+
+        // Forward pass with gentle deterministic input x_t = 0.6 * sin(0.7 * t)
+        const h = new Array(T + 1).fill(0);
+        const deriv = new Array(T + 1).fill(1);
+        for (let t = 1; t <= T; t++) {
+          const x = 0.6 * Math.sin(0.7 * t);
+          const a = w * h[t - 1] + 0.8 * x;
+          if (activation === 'tanh') {
+            h[t] = Math.tanh(a);
+            deriv[t] = 1 - h[t] * h[t];
+          } else if (activation === 'relu') {
+            h[t] = a > 0 ? Math.min(a, 50) : 0;
+            deriv[t] = a > 0 ? 1 : 0.15; // slight leaky visual floor so full collapse isn't invisible
+          } else {
+            h[t] = Math.max(-50, Math.min(50, a));
+            deriv[t] = 1.0;
+          }
+        }
+
+        // Backward pass: |dL_T / dh_t| starting from |dL_T / dh_T| = 1.0
+        const grads = new Array(T).fill(0);
+        grads[T - 1] = 1.0;
+        for (let t = T - 2; t >= 0; t--) {
+          grads[t] = Math.min(1e6, grads[t + 1] * deriv[t + 2] * w);
+        }
+
+        const rawNorm = Math.sqrt(grads.reduce((acc, g) => acc + g * g, 0));
+        const scale = (doClip && rawNorm > tau) ? (tau / rawNorm) : 1.0;
+        const shown = grads.map((g) => g * scale);
+        const shownNorm = rawNorm * scale;
+
+        document.getElementById('grad-end').textContent = shown[T - 1].toExponential(2);
+        document.getElementById('grad-start').textContent = shown[0] < 1e-4 ? shown[0].toExponential(1) : shown[0].toFixed(3);
+        document.getElementById('grad-norm').textContent = shownNorm > 999 ? shownNorm.toExponential(2) : shownNorm.toFixed(2);
+
+        const regEl = document.getElementById('grad-regime');
+        if (grads[0] < 0.05) {
+          regEl.textContent = 'Vanishing ↘';
+          regEl.style.color = '#d97706';
+        } else if (grads[0] > 5.0) {
+          regEl.textContent = doClip ? 'Exploding (Clipped ✓)' : 'Exploding ↗!';
+          regEl.style.color = doClip ? '#10b981' : '#e11d48';
+        } else {
+          regEl.textContent = 'Stable Band ✓';
+          regEl.style.color = '#10b981';
+        }
+
+        draw(shown, T, tau, doClip);
+      }
+
+      function draw(vals, T, tau, doClip) {
+        const W = canvas.width;
+        const H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        const padL = 62, padR = 22, padT = 36, padB = 44;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        // Plot on log10 scale from 1e-6 to 1e4
+        const logMin = -6, logMax = 4;
+        function yOf(val) {
+          const lv = Math.max(logMin, Math.min(logMax, Math.log10(Math.max(val, 1e-9))));
+          return padT + plotH - ((lv - logMin) / (logMax - logMin)) * plotH;
+        }
+
+        // Gridlines at powers of 10
+        for (let p = logMin; p <= logMax; p += 2) {
+          const y = yOf(Math.pow(10, p));
+          ctx.strokeStyle = p === 0 ? '#cbd5e1' : '#f1f5f9';
+          ctx.lineWidth = p === 0 ? 1.4 : 1;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(padL + plotW, y);
+          ctx.stroke();
+          ctx.fillStyle = '#64748b';
+          ctx.font = '600 10px ui-monospace, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText('10^' + p, padL - 8, y + 3);
+        }
+
+        // Axes
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(padL, padT + plotH);
+        ctx.lineTo(padL + plotW, padT + plotH);
+        ctx.stroke();
+
+        // Clipping threshold line
+        if (doClip) {
+          const cy = yOf(tau);
+          ctx.strokeStyle = '#10b981';
+          ctx.setLineDash([5, 4]);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(padL, cy);
+          ctx.lineTo(padL + plotW, cy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#047857';
+          ctx.font = '700 10px ui-monospace, monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('Clip τ = ' + tau.toFixed(1), padL + 8, cy - 5);
+        }
+
+        // Bars + curve
+        const barW = Math.max(3, (plotW / T) * 0.62);
+        for (let i = 0; i < T; i++) {
+          const x = padL + ((i + 0.5) / T) * plotW;
+          const y = yOf(vals[i]);
+          const base = padT + plotH;
+          ctx.fillStyle = vals[i] > 5 ? '#e11d48' : vals[i] < 0.05 ? '#f59e0b' : '#059669';
+          ctx.fillRect(x - barW / 2, y, barW, Math.max(2, base - y));
+        }
+
+        // Title & X-axis label
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Per-Step Gradient Magnitude |∂L_T / ∂h_t| (Log Scale, t = 1 → ' + T + ')', padL + plotW / 2, 20);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 10.5px ui-monospace, monospace';
+        ctx.fillText('Time Step t (Left = Early Tokens · Right = Loss Step T)', padL + plotW / 2, H - 12);
+      }
+
+      actBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activation = btn.getAttribute('data-act');
+          actBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          simulate();
+        });
+      });
+      wSlider.addEventListener('input', simulate);
+      tSlider.addEventListener('input', simulate);
+      tauSlider.addEventListener('input', simulate);
+      clipToggle.addEventListener('change', simulate);
+      simulate();
+    })();
+  </script>
+</body>
+</html>

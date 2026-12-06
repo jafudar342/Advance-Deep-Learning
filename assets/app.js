@@ -76,7 +76,7 @@
     { title: 'Modern Frontier: Mechanistic Interpretability, Superposition & SAEs', unit: 'Unit 05 · Ch 5.3', path: 'unit5/03-mechanistic-interpretability.html', status: 'planned', tags: 'mechanistic circuits superposition sae sparse autoencoder patching frontier' },
     // Special Unit A
     { title: 'Neural Language Models & Word Embeddings (N-Grams, Bengio 2003, Word2Vec, GloVe)', unit: 'Track A · Ch 01', path: 'special-foundations/01-neural-language-models-and-embeddings.html', status: 'live', tags: 'n-gram bengio word2vec skip-gram cbow glove pmi negative sampling embeddings' },
-    { title: 'Vanilla RNNs, BPTT & Vanishing/Exploding Gradients', unit: 'Track A · Ch 02', path: 'special-foundations/02-rnns-and-bptt.html', status: 'planned', tags: 'rnn bptt jacobian vanishing exploding gradient' },
+    { title: 'Vanilla RNNs, BPTT & Vanishing/Exploding Gradients', unit: 'Track A · Ch 02', path: 'special-foundations/02-rnns-and-bptt.html', status: 'live', tags: 'rnn bptt jacobian vanishing exploding gradient clipping truncated' },
     { title: 'LSTMs & GRUs: The Cell-State Gradient Highway', unit: 'Track A · Ch 03', path: 'special-foundations/03-lstms-and-grus.html', status: 'planned', tags: 'lstm gru gates cell state highway' },
     { title: 'Seq2Seq & Classical Attention (Bahdanau & Luong)', unit: 'Track A · Ch 04', path: 'special-foundations/04-seq2seq-and-classical-attention.html', status: 'planned', tags: 'seq2seq bahdanau luong classical attention' },
     // Special Unit B
