@@ -55,6 +55,18 @@
   --u5-tint: #fffbeb;
   --u5-border: #fde68a;
 
+  /* Special Unit A (Classical DL & Sequence Lineage): Royal Slate Blue & Cyan */
+  --sf-from: #1d4ed8;
+  --sf-to: #06b6d4;
+  --sf-tint: #eff6ff;
+  --sf-border: #bfdbfe;
+
+  /* Special Unit B (Landmark Research Papers): Deep Crimson & Warm Gold */
+  --sp-from: #9f1239;
+  --sp-to: #d97706;
+  --sp-tint: #fff1f2;
+  --sp-border: #fecdd3;
+
   /* Default Active Unit (overridden by data-unit or theme-unitX) */
   --unit-from: var(--u1-from);
   --unit-to: var(--u1-to);
@@ -119,6 +131,18 @@
   --unit-to: var(--u5-to);
   --unit-tint: var(--u5-tint);
   --unit-border: var(--u5-border);
+}
+[data-unit="special-foundations"], .unit-special-foundations, .theme-special-foundations {
+  --unit-from: var(--sf-from);
+  --unit-to: var(--sf-to);
+  --unit-tint: var(--sf-tint);
+  --unit-border: var(--sf-border);
+}
+[data-unit="special-papers"], .unit-special-papers, .theme-special-papers {
+  --unit-from: var(--sp-from);
+  --unit-to: var(--sp-to);
+  --unit-tint: var(--sp-tint);
+  --unit-border: var(--sp-border);
 }
 
 /* ---------- Animations ---------- */
@@ -611,6 +635,173 @@ a:hover {
 .filter-chip[data-filter="unit5"].active { background: linear-gradient(135deg, var(--u5-from), var(--u5-to)); }
 .filter-chip[data-filter="live"].active  { background: linear-gradient(135deg, #059669, #10b981); }
 .filter-chip[data-filter="frontier"].active { background: linear-gradient(135deg, #f97316, #e11d48); }
+.filter-chip[data-filter="special-foundations"].active { background: linear-gradient(135deg, var(--sf-from), var(--sf-to)); }
+.filter-chip[data-filter="special-papers"].active { background: linear-gradient(135deg, var(--sp-from), var(--sp-to)); }
+
+/* Dual Syllabus Progress Grid (Core + Special Units) */
+.syllabus-progress-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.5rem;
+}
+
+.syllabus-progress-split .syllabus-progress-card {
+  margin-bottom: 0;
+}
+
+.syllabus-progress-fill.special-fill {
+  background: linear-gradient(90deg, #38bdf8, #fbbf24);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+}
+
+/* Special Units Divider Banner on Course Hub */
+.special-divider-banner {
+  margin: 3.25rem 0 2.25rem;
+  padding: 1.65rem 1.85rem;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #0f172a 0%, #1d4ed8 46%, #9f1239 82%, #d97706 100%);
+  color: #ffffff;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.special-divider-banner::after {
+  content: '';
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  right: -60px;
+  top: -80px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 70%);
+  pointer-events: none;
+}
+
+.special-divider-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 68ch;
+}
+
+.special-divider-eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  margin-bottom: 0.55rem;
+}
+
+.special-divider-banner h2 {
+  font-family: var(--font-serif);
+  font-size: 1.65rem;
+  margin: 0 0 0.35rem;
+  color: #ffffff;
+}
+
+.special-divider-banner p {
+  margin: 0;
+  font-size: 0.94rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.special-divider-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  position: relative;
+  z-index: 2;
+}
+
+/* Landmark Paper Dissection Components (Special Unit B) */
+.paper-meta-card {
+  border: 1.5px solid var(--sp-border);
+  border-left: 5px solid var(--sp-from);
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #fff1f2 0%, #fffbeb 55%, #ffffff 100%);
+  padding: 1.25rem 1.4rem;
+  margin: 0 0 1.85rem;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.paper-meta-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid #fecdd3;
+}
+
+.paper-meta-title {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #881337;
+  margin: 0;
+}
+
+.paper-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+  font-size: 0.86rem;
+}
+
+.paper-meta-item .k {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9f1239;
+  margin-bottom: 0.15rem;
+}
+
+.paper-meta-item .v {
+  color: var(--ink-primary);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.paper-section-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: #9f1239;
+  background: linear-gradient(135deg, #fff1f2, #fef3c7);
+  border: 1px solid #fda4af;
+  padding: 0.18rem 0.62rem;
+  border-radius: 999px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .syllabus-progress-split {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* ==========================================================================
    Unit Sections & Rich Interactive Chapter Cards

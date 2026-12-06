@@ -41,26 +41,38 @@
         <div class="hero-top-row">
           <span class="hero-eyebrow">M.Tech Artificial Intelligence • Graduate Textbook Portal</span>
           <div class="hero-pills">
-            <span class="hero-stat-pill">5 Units</span>
-            <span class="hero-stat-pill">15 Chapters</span>
-            <span class="hero-stat-pill">6-Layer Pedagogy</span>
+            <span class="hero-stat-pill">5 Core Units</span>
+            <span class="hero-stat-pill">2 Special Units</span>
+            <span class="hero-stat-pill">26 Chapters</span>
           </div>
         </div>
 
         <h1>Advanced Deep Learning (CAI602C)</h1>
         <p class="hub-hero-lead">
-          First-principles theory, zero-skip mathematical proofs, byte-by-byte numerical verifications,
-          hands-on HTML5 Canvas simulators, and 2024–2026 frontier architectures—crafted at MIT/Stanford graduate depth.
+          First-principles theory, zero-assumption explanations, zero-skip mathematical proofs, hands-on HTML5 Canvas
+          simulators, classical DL lineage, and line-by-line landmark paper dissections—crafted at MIT/Stanford graduate depth.
         </p>
 
-        <!-- Live Syllabus Progress Bar -->
-        <div class="syllabus-progress-card">
-          <div class="syllabus-progress-header">
-            <span>Living Textbook Build Progress</span>
-            <span class="syllabus-progress-count" id="syllabus-count">3 / 15 Chapters Live (20.0%)</span>
+        <!-- Dual Live Syllabus Progress Bars (Core + Special Units) -->
+        <div class="syllabus-progress-split">
+          <div class="syllabus-progress-card">
+            <div class="syllabus-progress-header">
+              <span>Core Syllabus (Units I–V)</span>
+              <span class="syllabus-progress-count" id="core-count">Core Syllabus: 3 / 15 Live</span>
+            </div>
+            <div class="syllabus-progress-track" role="progressbar" aria-valuenow="3" aria-valuemin="0" aria-valuemax="15">
+              <div class="syllabus-progress-fill" id="core-bar" style="width: 20.00%;"></div>
+            </div>
           </div>
-          <div class="syllabus-progress-track" role="progressbar" aria-valuenow="3" aria-valuemin="0" aria-valuemax="15">
-            <div class="syllabus-progress-fill" id="syllabus-bar" style="width: 20.00%;"></div>
+
+          <div class="syllabus-progress-card">
+            <div class="syllabus-progress-header">
+              <span>Special Units (Foundations + Papers)</span>
+              <span class="syllabus-progress-count" id="special-count">Special Units: 0 / 11 Live</span>
+            </div>
+            <div class="syllabus-progress-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="11">
+              <div class="syllabus-progress-fill special-fill" id="special-bar" style="width: 0%;"></div>
+            </div>
           </div>
         </div>
 
@@ -75,13 +87,13 @@
               type="search"
               id="chapter-search"
               class="search-input"
-              placeholder="Search chapters, proofs, architectures (e.g., Prototypical, MAML, FlashAttention, Flow Matching, GraphRAG, SHAP)..."
+              placeholder="Search chapters, papers, proofs (e.g., Prototypical, MAML, LSTM, Vaswani, ResNet, DDPM, LoRA, SHAP)..."
               autocomplete="off"
             />
           </div>
 
           <div class="filter-chips" role="tablist" aria-label="Filter by unit or category">
-            <button type="button" class="filter-chip active" data-filter="all">All Units (15)</button>
+            <button type="button" class="filter-chip active" data-filter="all">All Chapters (26)</button>
             <button type="button" class="filter-chip" data-filter="live">● Live Only (3)</button>
             <button type="button" class="filter-chip" data-filter="frontier">✦ Modern Frontier (5)</button>
             <button type="button" class="filter-chip" data-filter="unit1">Unit I · Meta-Learning</button>
@@ -89,6 +101,8 @@
             <button type="button" class="filter-chip" data-filter="unit3">Unit III · Generative Models</button>
             <button type="button" class="filter-chip" data-filter="unit4">Unit IV · Graph Neural Nets</button>
             <button type="button" class="filter-chip" data-filter="unit5">Unit V · XAI &amp; Mech Interp</button>
+            <button type="button" class="filter-chip" data-filter="special-foundations">📘 Foundations (4)</button>
+            <button type="button" class="filter-chip" data-filter="special-papers">📜 Paper Dissections (7)</button>
           </div>
         </div>
       </div>
@@ -513,8 +527,309 @@
       </div>
     </section>
 
+    <!-- ================================================================
+         SPECIAL UNITS DIVIDER BANNER
+         ================================================================ -->
+    <div class="special-divider-banner" id="special-divider">
+      <div class="special-divider-copy">
+        <span class="special-divider-eyebrow">Companion Curriculum · Beyond the 5 Core Units</span>
+        <h2>Special Units: Classical Lineage &amp; Landmark Paper Dissections</h2>
+        <p>
+          Build rock-solid sequence-modeling intuition from N-grams to Bahdanau Attention, and read the 7 most influential
+          deep learning papers line-by-line with original section/equation numbers, interactive simulators, and 2026 updates.
+        </p>
+      </div>
+      <div class="special-divider-badges">
+        <span class="hero-stat-pill">Special Unit A · 4 Chapters</span>
+        <span class="hero-stat-pill">Special Unit B · 7 Papers</span>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         SPECIAL UNIT A: Royal Slate Blue & Cyan (#1d4ed8 -> #06b6d4)
+         ================================================================ -->
+    <section class="unit-section unit-special-foundations" data-unit="special-foundations">
+      <div class="unit-header">
+        <div class="unit-title-group">
+          <span class="unit-num">Special Unit A</span>
+          <h2>Classical DL &amp; Sequence Lineage</h2>
+        </div>
+        <span class="unit-count">0 / 4 Live</span>
+      </div>
+
+      <div class="chapter-grid">
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-foundations"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit a foundations classical dl neural language models embeddings n-grams bengio 2003 word2vec skip-gram cbow glove"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">SPECIAL A · CH 01</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Neural Language Models &amp; Word Embeddings</h3>
+          <p>
+            From sparse N-gram count tables and the curse of dimensionality to Bengio (2003) distributed representations, Word2Vec (Skip-Gram &amp; Negative Sampling), and GloVe co-occurrence matrix factorization.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">Foundations</span>
+            <span class="tag math">NCE &amp; PMI Math</span>
+            <span class="tag sim">Embedding Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-foundations/01-neural-language-models-and-embeddings.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-foundations"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit a foundations rnns recurrent neural networks bptt backpropagation through time jacobian proof vanishing exploding gradients"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">SPECIAL A · CH 02</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Vanilla RNNs, BPTT &amp; Vanishing/Exploding Gradients</h3>
+          <p>
+            Unrolling recurrent hidden states across time, deriving Backpropagation Through Time (BPTT) step-by-step, and proving via Jacobian eigenvalue products why long-range gradients vanish or explode.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">Foundations</span>
+            <span class="tag math">Jacobian Proof</span>
+            <span class="tag sim">BPTT Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-foundations/02-rnns-and-bptt.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-foundations"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit a foundations lstms grus long short-term memory cell state highway gates forget input output gated recurrent unit"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">SPECIAL A · CH 03</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>LSTMs &amp; GRUs: The Cell-State Gradient Highway</h3>
+          <p>
+            How additive cell-state highways cure vanishing gradients, byte-by-byte worked gate equations (forget, input, output), and how GRUs streamline gating with reset and update mechanisms.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">Foundations</span>
+            <span class="tag math">Gate Calculus</span>
+            <span class="tag sim">LSTM Gate Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-foundations/03-lstms-and-grus.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-foundations"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit a foundations seq2seq sequence to sequence encoder decoder bottleneck bahdanau additive luong multiplicative classical attention"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">SPECIAL A · CH 04</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Seq2Seq &amp; Classical Attention (Bahdanau &amp; Luong)</h3>
+          <p>
+            The fixed-length context-vector bottleneck in Seq2Seq translation, Bahdanau additive alignment vs. Luong multiplicative scoring, and the direct bridge to modern Transformer self-attention.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">Foundations</span>
+            <span class="tag math">Alignment Math</span>
+            <span class="tag sim">Attention Map Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-foundations/04-seq2seq-and-classical-attention.html</span><span>Queued</span></span>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SPECIAL UNIT B: Deep Crimson & Warm Gold (#9f1239 -> #d97706)
+         ================================================================ -->
+    <section class="unit-section unit-special-papers" data-unit="special-papers">
+      <div class="unit-header">
+        <div class="unit-title-group">
+          <span class="unit-num">Special Unit B</span>
+          <h2>Landmark Research Papers (Line-by-Line Dissections)</h2>
+        </div>
+        <span class="unit-count">0 / 7 Live</span>
+      </div>
+
+      <div class="chapter-grid">
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-papers"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit b paper dissection vaswani 2017 attention is all you need transformer scaled dot-product multi-head positional encoding table 1"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">PAPER 01 · 2017</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Attention Is All You Need (Vaswani et al., 2017)</h3>
+          <p>
+            Line-by-line dissection of §3–§6: Scaled Dot-Product Attention (Eq. 1), Multi-Head projections, Table 1 path-length complexity, sinusoidal PEs, WMT ablations, and what changed by 2026 (RoPE, GQA, Pre-LN).
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">NeurIPS 2017</span>
+            <span class="tag math">§3.2 · Eq. (1)</span>
+            <span class="tag sim">Attention Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-papers/01-attention-is-all-you-need.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-papers"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit b paper dissection he 2015 deep residual learning resnet skip connections identity mapping degradation problem bottleneck"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">PAPER 02 · 2015</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Deep Residual Learning (ResNet — He et al., 2015)</h3>
+          <p>
+            Why 56-layer plain nets degrade worse than 20-layer nets, residual mapping F(x) + x gradient flow, bottleneck blocks, ImageNet ablations, and how skip connections became universal in Transformers.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">CVPR 2016</span>
+            <span class="tag math">Identity Highway</span>
+            <span class="tag sim">Grad Flow Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-papers/02-deep-residual-learning-resnet.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-papers"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit b paper dissection goodfellow 2014 generative adversarial nets gan minimax game optimal discriminator jensen-shannon divergence"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">PAPER 03 · 2014</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Generative Adversarial Nets (Goodfellow et al., 2014)</h3>
+          <p>
+            Exact walkthrough of §3–§4: the minimax value function V(D, G), Proposition 1 optimal discriminator D*(x), Theorem 1 global optimality via Jensen–Shannon divergence, and the non-saturating log D(G(z)) heuristic.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">NeurIPS 2014</span>
+            <span class="tag math">Thm 1 · JSD</span>
+            <span class="tag sim">1D GAN Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-papers/03-generative-adversarial-nets.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-papers"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit b paper dissection finn 2017 maml model-agnostic meta-learning bi-level optimization algorithm 1 2 3 sinusoid omniglot"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">PAPER 04 · 2017</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>MAML Paper Dissection (Finn et al., 2017)</h3>
+          <p>
+            Complete dissection of Algorithms 1–3, exact inner/outer Hessian-vector derivation, first-order approximation ablation on MiniImageNet &amp; Omniglot, and how MAML connects to modern ICL and TTT.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">ICML 2017</span>
+            <span class="tag math">Alg 1–3 · HVP</span>
+            <span class="tag sim">Bi-Level Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-papers/04-maml-paper-dissection.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-papers"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit b paper dissection kipf welling 2017 gcn semi-supervised classification graph convolutional networks chebyshev renormalization trick"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">PAPER 05 · 2017</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Semi-Supervised GCN (Kipf &amp; Welling, 2017)</h3>
+          <p>
+            From spectral graph convolutions and 1st-order Chebyshev polynomials to the renormalization trick D̃⁻¹/² Ã D̃⁻¹/², Cora/Citeseer/Pubmed benchmarks, over-smoothing limits, and Graph Transformers in 2026.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">ICLR 2017</span>
+            <span class="tag math">Eq. (2)–(9)</span>
+            <span class="tag sim">Graph Conv Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-papers/05-gcn-kipf-welling.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-papers"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit b paper dissection ho 2020 ddpm denoising diffusion probabilistic models variational bound elbo noise prediction epsilon"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">PAPER 06 · 2020</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>Denoising Diffusion Models (DDPM — Ho et al., 2020)</h3>
+          <p>
+            Closed-form forward noising q(x_t | x_0), reverse posterior q(x_{t-1} | x_t, x_0), simplifying the ELBO into the iconic ε-prediction MSE loss (Eq. 14), and the leap to Flow Matching &amp; Rectified Flows by 2026.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">NeurIPS 2020</span>
+            <span class="tag math">ELBO · Eq. (14)</span>
+            <span class="tag sim">Diffusion Sim</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-papers/06-ddpm-diffusion-paper.html</span><span>Queued</span></span>
+        </article>
+
+        <article
+          class="chapter-card is-planned"
+          data-unit="special-papers"
+          data-status="planned"
+          data-frontier="false"
+          data-search="special unit b paper dissection hu 2021 lora low-rank adaptation large language models peft intrinsic rank svd weight merging"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">PAPER 07 · 2021</span>
+            <span class="status-badge planned">Planned</span>
+          </div>
+          <h3>LoRA: Low-Rank Adaptation of LLMs (Hu et al., 2021)</h3>
+          <p>
+            Intrinsic rank hypothesis, zero-latency weight merging W_0 + (α/r)BA, Table 5 rank-r and W_q/W_v ablations, subspace similarity SVD proofs, and 2026 descendants (QLoRA, DoRA, LoRA+).
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">ICLR 2022</span>
+            <span class="tag math">SVD &amp; Rank r</span>
+            <span class="tag sim">Rank Explorer</span>
+          </div>
+          <span class="chapter-cta-planned"><span>special-papers/07-lora-low-rank-adaptation.html</span><span>Queued</span></span>
+        </article>
+      </div>
+    </section>
+
     <div class="empty-state" id="empty-state">
-      <strong>No matching chapters found.</strong> Try clearing your search query or switching back to <em>All Units</em>.
+      <strong>No matching chapters found.</strong> Try clearing your search query or switching back to <em>All Chapters</em>.
     </div>
   </main>
 
@@ -532,21 +847,33 @@
       const sections = Array.from(document.querySelectorAll('.unit-section'));
       const cards = Array.from(document.querySelectorAll('.chapter-card'));
       const emptyState = document.getElementById('empty-state');
+      const specialDivider = document.getElementById('special-divider');
 
-      // Dynamically sync syllabus progress bar from DOM status badges
-      const totalChapters = cards.length;
-      const liveChapters = cards.filter((c) => c.getAttribute('data-status') === 'live').length;
-      const pct = totalChapters > 0 ? (liveChapters / totalChapters) * 100 : 0;
-      const countEl = document.getElementById('syllabus-count');
-      const barEl = document.getElementById('syllabus-bar');
-      if (countEl) countEl.textContent = `${liveChapters} / ${totalChapters} Chapters Live (${pct.toFixed(1)}%)`;
-      if (barEl) barEl.style.width = `${pct.toFixed(2)}%`;
+      // Dynamically sync Core Syllabus & Special Units progress bars from DOM
+      const coreCards = cards.filter((c) => !c.getAttribute('data-unit').startsWith('special-'));
+      const specialCards = cards.filter((c) => c.getAttribute('data-unit').startsWith('special-'));
+      const coreLive = coreCards.filter((c) => c.getAttribute('data-status') === 'live').length;
+      const specialLive = specialCards.filter((c) => c.getAttribute('data-status') === 'live').length;
+
+      const corePct = coreCards.length > 0 ? (coreLive / coreCards.length) * 100 : 0;
+      const specialPct = specialCards.length > 0 ? (specialLive / specialCards.length) * 100 : 0;
+
+      const coreCountEl = document.getElementById('core-count');
+      const coreBarEl = document.getElementById('core-bar');
+      if (coreCountEl) coreCountEl.textContent = `Core Syllabus: ${coreLive} / ${coreCards.length} Live`;
+      if (coreBarEl) coreBarEl.style.width = `${corePct.toFixed(2)}%`;
+
+      const specialCountEl = document.getElementById('special-count');
+      const specialBarEl = document.getElementById('special-bar');
+      if (specialCountEl) specialCountEl.textContent = `Special Units: ${specialLive} / ${specialCards.length} Live`;
+      if (specialBarEl) specialBarEl.style.width = `${specialPct.toFixed(2)}%`;
 
       let activeFilter = 'all';
 
       function applyFilters() {
         const query = (searchInput.value || '').trim().toLowerCase();
         let totalVisible = 0;
+        let specialVisible = 0;
 
         cards.forEach((card) => {
           const unit = card.getAttribute('data-unit');
@@ -566,13 +893,20 @@
           const show = matchesChip && matchesQuery;
 
           card.style.display = show ? '' : 'none';
-          if (show) totalVisible += 1;
+          if (show) {
+            totalVisible += 1;
+            if (unit.startsWith('special-')) specialVisible += 1;
+          }
         });
 
         sections.forEach((sec) => {
           const visibleInUnit = sec.querySelectorAll('.chapter-card:not([style*="display: none"])').length;
           sec.style.display = visibleInUnit > 0 ? '' : 'none';
         });
+
+        if (specialDivider) {
+          specialDivider.style.display = specialVisible > 0 ? '' : 'none';
+        }
 
         emptyState.style.display = totalVisible === 0 ? 'block' : 'none';
       }
