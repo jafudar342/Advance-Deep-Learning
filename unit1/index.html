@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 01: Meta-Learning &amp; Fast Adaptation — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-unit1" data-root="../">
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-shell">
+    <div class="hub-breadcrumb">
+      <a href="../index.html">Home</a><span>/</span>
+      <a href="../adl.html">Advanced Deep Learning</a><span>/</span>
+      <span>Unit 01</span>
+    </div>
+
+    <header class="hub-header">
+      <div class="hub-header-copy">
+        <span class="eyebrow-pill">CAI602C · Unit 01 · 3 / 3 Chapters Live</span>
+        <div style="display:flex;align-items:baseline;flex-wrap:wrap;">
+          <span class="unit-numeral hero-numeral">01</span>
+          <h1>Meta-Learning &amp; Fast Adaptation</h1>
+        </div>
+        <p>Learning to learn across tasks: metric spaces, second-order bi-level optimization, DARTS NAS, Bayesian HPO, and modern In-Context Learning.</p>
+      </div>
+      <div class="hub-nav-pills">
+        <a class="hub-pill-link" href="../adl.html">← All units</a> <a class="hub-pill-link" href="../unit2/index.html">Unit 02 →</a>
+      </div>
+    </header>
+
+    <section class="chapter-list-grid" aria-label="Unit 01 Chapters">
+      <a class="unit-chapter-card is-live" href="01-meta-learning-foundations.html">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 1.1</span>
+            <span class="status-pill live">● Live</span>
+          </div>
+          <h3>Meta-Learning Foundations: Few/One/Zero-Shot, Matching &amp; Prototypical Networks</h3>
+          <p>Episodic N-way K-shot learning, Matching Networks with FCE attention kernels, Prototypical Networks as Bregman divergence classifiers, Zero-Shot semantic prototypes, and an interactive 2D Metric Space Explorer.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Syllabus Core</span><span class="topic-tag">Bregman Proof</span><span class="topic-tag">2D Metric Sim</span></div>
+          <span class="portal-cta">Launch interactive chapter →</span>
+        </div>
+      </a>
+      <a class="unit-chapter-card is-live" href="02-maml-and-meta-rl.html">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 1.2</span>
+            <span class="status-pill live">● Live</span>
+          </div>
+          <h3>MAML Bi-Level Optimization, Meta-RL &amp; Domain Generalization</h3>
+          <p>Second-order bi-level gradients, Hessian-vector products, FOMAML &amp; Reptile approximations, policy-gradient Meta-RL, continuous adaptation, MLDG, and a live 2D MAML Bi-Level Optimizer.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Syllabus Core</span><span class="topic-tag">Bi-Level Math</span><span class="topic-tag">MAML Canvas</span></div>
+          <span class="portal-cta">Launch interactive chapter →</span>
+        </div>
+      </a>
+      <a class="unit-chapter-card is-live" href="03-nas-hpo-and-modern-icl.html">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 1.3</span>
+            <span class="status-pill live">● Live</span>
+          </div>
+          <h3>NAS (DARTS), HPO &amp; Modern Frontier: ICL, TTT &amp; LoRA/PEFT</h3>
+          <p>Bayesian Optimization (GP + UCB/EI) &amp; Hyperband, Differentiable Architecture Search (DARTS), In-Context Learning as implicit gradient descent, Test-Time Training (TTT), LoRA, and a live BO &amp; DARTS Lab.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Syllabus Core</span><span class="topic-tag">Modern Frontier</span><span class="topic-tag">BO &amp; DARTS Sim</span></div>
+          <span class="portal-cta">Launch interactive chapter →</span>
+        </div>
+      </a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Unit 01 · Meta-Learning &amp; Fast Adaptation · Jafar's Deep Notes</span>
+    <a href="../adl.html">← All Course Units</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

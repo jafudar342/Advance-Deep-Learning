@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Special Units — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-root="./">
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-shell">
+    <div class="hub-breadcrumb">
+      <a href="index.html">Home</a>
+      <span>/</span>
+      <span>Special Units</span>
+    </div>
+
+    <header class="hub-header">
+      <div class="hub-header-copy">
+        <span class="eyebrow-pill">Special · 3 / 12 Live</span>
+        <h1>Special Units</h1>
+        <p>Two companion tracks sitting outside the core syllabus: classical sequence foundations and line-by-line landmark paper dissections.</p>
+      </div>
+    </header>
+
+    <section class="track-grid" aria-label="Special Unit Tracks">
+      <!-- Track A -->
+      <a class="track-card track-a" href="special-foundations/index.html">
+        <div>
+          <div class="bento-top">
+            <span class="portal-badge" style="margin-bottom:0;">Track A · Classical Lineage</span>
+            <span class="dot-track"><span class="dot filled"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>1 / 4 Live</span></span>
+          </div>
+          <h2>Classical Sequence Lineage</h2>
+          <p>
+            Trace how sequence modeling evolved from sparse N-gram count tables and Word2Vec embeddings through BPTT,
+            LSTM cell-state highways, and Bahdanau Attention.
+          </p>
+          <div class="track-graphic" aria-hidden="true">
+            <svg viewBox="0 0 420 82" xmlns="http://www.w3.org/2000/svg">
+              <line x1="58" y1="36" x2="362" y2="36" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" opacity="0.65" />
+              <circle cx="58" cy="36" r="10" fill="#d97706" />
+              <circle cx="210" cy="36" r="10" fill="#ea580c" opacity="0.7" />
+              <circle cx="362" cy="36" r="10" fill="#f59e0b" opacity="0.45" />
+              <text x="58" y="64" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#fbbf24">Origin (N-Grams)</text>
+              <text x="210" y="64" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#94a3b8">Milestone (LSTM)</text>
+              <text x="362" y="64" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#94a3b8">Bridge (Attention)</text>
+            </svg>
+          </div>
+        </div>
+        <span class="portal-cta">Open the lineage →</span>
+      </a>
+
+      <!-- Track B -->
+      <a class="track-card track-b" href="special-papers/index.html">
+        <div>
+          <div class="bento-top">
+            <span class="portal-badge" style="margin-bottom:0;">Track B · Paper Dissections</span>
+            <span class="dot-track"><span class="dot filled"></span><span class="dot filled"></span><span class="dot"></span><span>2 / 8 Live</span></span>
+          </div>
+          <h2>Landmark Paper Dissections</h2>
+          <p>
+            Read the 8 most influential deep learning papers section-by-section with original equation numbers, verified
+            tables, interactive labs, PyTorch reproductions, and 2026 bridges.
+          </p>
+          <div class="track-graphic" aria-hidden="true">
+            <svg viewBox="0 0 420 82" xmlns="http://www.w3.org/2000/svg">
+              <rect x="46" y="16" width="110" height="52" rx="8" fill="rgba(159,18,57,0.28)" stroke="#fb7185" stroke-width="1.4" />
+              <text x="101" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#fecdd3">Vaswani '17</text>
+              <text x="101" y="54" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#fda4af">LIVE · Eq.(1)–(3)</text>
+
+              <rect x="166" y="10" width="110" height="52" rx="8" fill="rgba(217,119,6,0.25)" stroke="#fbbf24" stroke-width="1.4" />
+              <text x="221" y="32" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#fef3c7">GPT-3 '20</text>
+              <text x="221" y="48" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#fcd34d">LIVE · 175B ICL</text>
+
+              <rect x="286" y="18" width="96" height="48" rx="8" fill="rgba(148,163,184,0.12)" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3" />
+              <text x="334" y="40" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#94a3b8">+6 Papers</text>
+              <text x="334" y="54" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8.5" fill="#64748b">ResNet · DDPM · LoRA</text>
+            </svg>
+          </div>
+        </div>
+        <span class="portal-cta">Open the dissections →</span>
+      </a>
+    </section>
+
+    <a class="cross-link-strip" href="adl.html">
+      <div>
+        <div style="font-family:var(--font-mono);font-size:0.72rem;font-weight:800;letter-spacing:0.08em;color:var(--ink-muted);text-transform:uppercase;">Looking for Course Notes?</div>
+        <div style="font-size:1.05rem;font-weight:700;color:var(--ink-main);margin-top:0.2rem;">Advanced Deep Learning (CAI602C) — 5 Structured Units</div>
+      </div>
+      <span class="portal-cta">Open Course Hub →</span>
+    </a>
+  </main>
+
+  <footer class="site-footer">
+    <span>Special Units · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Orbit Landing</a>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

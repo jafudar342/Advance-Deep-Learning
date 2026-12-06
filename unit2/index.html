@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02: Attention &amp; Transformers — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-unit2" data-root="../">
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-shell">
+    <div class="hub-breadcrumb">
+      <a href="../index.html">Home</a><span>/</span>
+      <a href="../adl.html">Advanced Deep Learning</a><span>/</span>
+      <span>Unit 02</span>
+    </div>
+
+    <header class="hub-header">
+      <div class="hub-header-copy">
+        <span class="eyebrow-pill">CAI602C · Unit 02 · 0 / 3 Chapters Live</span>
+        <div style="display:flex;align-items:baseline;flex-wrap:wrap;">
+          <span class="unit-numeral hero-numeral">02</span>
+          <h1>Attention &amp; Transformers</h1>
+        </div>
+        <p>From Scaled Dot-Product variance proofs and Encoder–Decoder/ViT architectures to 2026 frontier LLMs (RoPE, GQA/MLA, FlashAttention, MoE &amp; Mamba).</p>
+      </div>
+      <div class="hub-nav-pills">
+        <a class="hub-pill-link" href="../adl.html">← All units</a> <a class="hub-pill-link" href="../unit1/index.html">← Unit 01</a> <a class="hub-pill-link" href="../unit3/index.html">Unit 03 →</a>
+      </div>
+    </header>
+
+    <section class="chapter-list-grid" aria-label="Unit 02 Chapters">
+      <article class="unit-chapter-card is-planned">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 2.1</span>
+            <span class="status-pill planned">Planned</span>
+          </div>
+          <h3>Attention From Scratch: Scaled Dot-Product, Multi-Head &amp; Positional Encoding</h3>
+          <p>Variance proof for 1/√d_k scaling, Multi-Head subspace projections, Self-Attention complexity, and Sinusoidal Positional Encoding linear shift geometry.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Syllabus Core</span><span class="topic-tag">Variance Proof</span><span class="topic-tag">Attention Sim</span></div>
+          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for upcoming release</span>
+        </div>
+      </article>
+      <article class="unit-chapter-card is-planned">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 2.2</span>
+            <span class="status-pill planned">Planned</span>
+          </div>
+          <h3>Encoder–Decoder Transformers, Vision Transformers (ViT) &amp; Fine-Tuning</h3>
+          <p>Cross-attention mechanics, Pre-LN vs Post-LN gradient flow, NLP sequence-to-sequence models, ViT patch embeddings, and LLM fine-tuning.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Syllabus Core</span><span class="topic-tag">ViT Patches</span><span class="topic-tag">Cross-Attn Sim</span></div>
+          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for upcoming release</span>
+        </div>
+      </article>
+      <article class="unit-chapter-card is-planned">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 2.3</span>
+            <span class="status-pill planned">Planned</span>
+          </div>
+          <h3>Modern LLM Frontier: RoPE, GQA/MLA, FlashAttention, MoE &amp; Mamba</h3>
+          <p>Rotary Position Embeddings, KV-cache compression via GQA &amp; Multi-Head Latent Attention (MLA), IO-aware tiled FlashAttention, sparse MoE, and Mamba SSMs.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Modern Frontier</span><span class="topic-tag">RoPE &amp; IO Math</span><span class="topic-tag">Interactive Sim</span></div>
+          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for upcoming release</span>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Attention &amp; Transformers · Jafar's Deep Notes</span>
+    <a href="../adl.html">← All Course Units</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

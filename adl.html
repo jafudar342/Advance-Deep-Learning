@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced Deep Learning (CAI602C) — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-root="./">
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-shell">
+    <div class="hub-breadcrumb">
+      <a href="index.html">Home</a>
+      <span>/</span>
+      <span>Advanced Deep Learning</span>
+    </div>
+
+    <header class="hub-header">
+      <div class="hub-header-copy">
+        <span class="eyebrow-pill">CAI602C · 3 / 15 Chapters Live</span>
+        <h1>Advanced Deep Learning</h1>
+        <p>Pick a unit to see its chapters. Each unit floats as its own dedicated hub.</p>
+      </div>
+      <input
+        type="search"
+        id="unit-filter-input"
+        class="hub-inline-search"
+        placeholder="Filter units &amp; topics (e.g., MAML, ViT, GAN, GNN, SHAP)..."
+        autocomplete="off"
+      />
+    </header>
+
+    <!-- 3x2 Bento Grid -->
+    <section class="bento-grid" id="unit-bento-grid" aria-label="Course Units">
+      <a class="bento-card" href="unit1/index.html" data-unit="unit1" data-filter-text="unit 01 meta-learning fast adaptation few-shot prototypical matching maml fomaml reptile nas darts hpo bayesian icl ttt lora peft">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">01</span>
+            <span class="dot-track" title="3 of 3 chapters live">
+              <span class="dot filled"></span><span class="dot filled"></span><span class="dot filled"></span>
+              <span>3/3 Live</span>
+            </span>
+          </div>
+          <h3>Meta-Learning &amp; Fast Adaptation</h3>
+          <p>Few/One/Zero-Shot Metric Spaces, MAML bi-level optimization, Meta-RL, DARTS NAS, Bayesian HPO, ICL, TTT &amp; LoRA.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 01 · COMPLETE</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card" href="unit2/index.html" data-unit="unit2" data-filter-text="unit 02 attention transformers scaled dot-product multi-head vit vision llm rope gqa mla flashattention moe mamba ssm">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">02</span>
+            <span class="dot-track" title="0 of 3 chapters live">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span>0/3 Live</span>
+            </span>
+          </div>
+          <h3>Attention &amp; Transformers</h3>
+          <p>Scaled Dot-Product variance proof, Encoder–Decoder &amp; ViT fine-tuning, plus RoPE, GQA/MLA, FlashAttention, MoE &amp; Mamba.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 02 · 3 CHAPTERS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card" href="unit3/index.html" data-unit="unit3" data-filter-text="unit 03 generative models gans minimax jensen-shannon dcgan stylegan cyclegan fid wgan ddpm diffusion score flow matching">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">03</span>
+            <span class="dot-track" title="0 of 3 chapters live">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span>0/3 Live</span>
+            </span>
+          </div>
+          <h3>Generative Models &amp; GANs</h3>
+          <p>Minimax optimal discriminator proof, GAN Zoo &amp; IS/FID metrics, WGAN-GP, DDPM variational bound, Score &amp; Flow Matching.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 03 · 3 CHAPTERS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card" href="unit4/index.html" data-unit="unit4" data-filter-text="unit 04 learning on graphs gnns deepwalk node2vec laplacian spectral gcn gat graphsage diffpool 1-wl graph transformers graphrag">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">04</span>
+            <span class="dot-track" title="0 of 3 chapters live">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span>0/3 Live</span>
+            </span>
+          </div>
+          <h3>Learning on Graphs (GNNs)</h3>
+          <p>DeepWalk/node2vec &amp; Spectral Graph Theory, Message Passing (GCN, GAT, GraphSAGE, DiffPool), 1-WL limits &amp; GraphRAG.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 04 · 3 CHAPTERS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card" href="unit5/index.html" data-unit="unit5" data-filter-text="unit 05 explainability interpretability xai lime shap shapley pdp grad-cam tcav mechanistic circuits superposition sae">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">05</span>
+            <span class="dot-track" title="0 of 3 chapters live">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span>0/3 Live</span>
+            </span>
+          </div>
+          <h3>Explainability &amp; Interpretability</h3>
+          <p>LIME &amp; Shapley axioms, Grad-CAM &amp; TCAV concept probing, plus Mechanistic Interpretability: Circuits, Superposition &amp; SAEs.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 05 · 3 CHAPTERS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card bento-special" href="special.html" data-filter-text="special units classical lineage landmark paper dissections vaswani gpt-3 word2vec rnn lstm">
+        <div>
+          <div class="bento-top">
+            <span class="portal-badge" style="margin-bottom:0;">Also Here</span>
+            <span class="dot-track">
+              <span class="dot filled"></span>
+              <span>3/12 Live</span>
+            </span>
+          </div>
+          <h3>Special Units</h3>
+          <p>Jump to standalone tracks outside the core syllabus: Classical Sequence Lineage (4 ch) &amp; Landmark Paper Dissections (8 papers).</p>
+        </div>
+        <div class="bento-foot">
+          <span>TRACKS A &amp; B</span>
+          <span>Explore tracks →</span>
+        </div>
+      </a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Advanced Deep Learning (CAI602C) · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Orbit Landing</a>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const inp = document.getElementById('unit-filter-input');
+      const cards = Array.from(document.querySelectorAll('#unit-bento-grid .bento-card'));
+      if (!inp) return;
+      inp.addEventListener('input', function () {
+        const q = inp.value.trim().toLowerCase();
+        cards.forEach(function (c) {
+          const txt = ((c.getAttribute('data-filter-text') || '') + ' ' + c.textContent).toLowerCase();
+          c.style.display = (!q || txt.includes(q)) ? '' : 'none';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

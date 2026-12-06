@@ -1,9 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Special A · Ch 1: Neural Language Models &amp; Word Embeddings — Advanced Deep Learning (CAI602C)</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -18,26 +21,43 @@
   <!-- Shared Textbook Styles -->
   <link rel="stylesheet" href="../assets/styles.css" />
 </head>
-<body class="theme-special-foundations">
-  <!-- Sticky Frosted-Glass Navbar (Zero GitHub Repo Links) -->
+<body class="theme-special-foundations" data-root="../">
+    <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
   <header class="site-nav">
     <div class="nav-inner">
       <div class="nav-left">
-        <a class="nav-back-link" href="../index.html">← Back to Course Hub</a>
-        <span class="nav-emblem">ADL</span>
-        <span class="nav-breadcrumb"><strong>Special Unit A · Ch 01</strong> — Neural Language Models &amp; Word Embeddings</span>
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Classical Lineage</a>
       </div>
 
-      <div class="study-timer" data-study-timer role="timer" aria-live="off">
-        <span class="timer-dot" aria-hidden="true"></span>
-        <span class="timer-label">Study</span>
-        <span class="timer-display" data-timer-display>00:00</span>
-        <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
-        <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
       </div>
-    </div>
-    <div class="reading-progress-track">
-      <div class="reading-progress-bar" data-reading-progress></div>
     </div>
   </header>
 

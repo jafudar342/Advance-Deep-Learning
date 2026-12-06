@@ -1,10 +1,12 @@
 /**
- * Advanced Deep Learning (CAI602C) — Shared Textbook Runtime
+ * Jafar's Deep Notes — Shared Textbook & Hub Runtime
+ * - Persistent Obsidian Dark / Crisp Light Theme Toggle (localStorage: 'jdn-theme')
+ * - Global Ctrl+K / 🔍 Search Modal across all 27 Chapters & Papers
  * - Live Study Timer (auto-start, Pause/Resume, Reset, auto-pause on tab switch)
  * - Reading Progress Bar
- * - Proof Drawer & Viva Checkpoint Enhancements
  * - One-Click Copy-Code Buttons
  * - Active TOC Scroll Spy
+ * - Interactive Glossary Tooltips (with viewport clamping)
  * - KaTeX Auto-Render Initialization
  */
 
@@ -12,7 +14,163 @@
   'use strict';
 
   /* ========================================================================
-     1. Live Study Timer
+     1. Persistent Dark / Light Theme Engine (Default: Dark)
+     ======================================================================== */
+  const THEME_KEY = 'jdn-theme';
+
+  function applyTheme(theme) {
+    const resolved = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', resolved);
+    try {
+      localStorage.setItem(THEME_KEY, resolved);
+    } catch (_) {}
+
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+      const isDark = resolved === 'dark';
+      btn.setAttribute('aria-label', isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
+      btn.setAttribute('title', isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
+      btn.innerHTML = isDark
+        ? '<span aria-hidden="true">☀️</span><span class="theme-btn-text">Light</span>'
+        : '<span aria-hidden="true">🌙</span><span class="theme-btn-text">Dark</span>';
+    });
+  }
+
+  function initThemeToggle() {
+    let saved = 'dark';
+    try {
+      saved = localStorage.getItem(THEME_KEY) || 'dark';
+    } catch (_) {}
+    applyTheme(saved);
+
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+    });
+  }
+
+  /* ========================================================================
+     2. Global Ctrl+K Search Modal (All 27 Chapters & Papers)
+     ======================================================================== */
+  const CHAPTER_INDEX = [
+    // Unit 1
+    { title: 'Meta-Learning Foundations: Few/One/Zero-Shot, Matching & Prototypical Networks', unit: 'Unit 01 · Ch 1.1', path: 'unit1/01-meta-learning-foundations.html', status: 'live', tags: 'meta-learning prototypical matching bregman few-shot one-shot zero-shot' },
+    { title: 'MAML Bi-Level Optimization, Meta-RL & Domain Generalization', unit: 'Unit 01 · Ch 1.2', path: 'unit1/02-maml-and-meta-rl.html', status: 'live', tags: 'maml fomaml reptile hessian bi-level meta-rl mldg' },
+    { title: 'NAS (DARTS), HPO & Modern Frontier: ICL, TTT & LoRA/PEFT', unit: 'Unit 01 · Ch 1.3', path: 'unit1/03-nas-hpo-and-modern-icl.html', status: 'live', tags: 'nas darts hpo bayesian hyperband icl ttt lora peft frontier' },
+    // Unit 2
+    { title: 'Attention From Scratch: Scaled Dot-Product, Multi-Head & Positional Encoding', unit: 'Unit 02 · Ch 2.1', path: 'unit2/01-attention-from-scratch.html', status: 'planned', tags: 'attention scaled dot-product multi-head positional encoding' },
+    { title: 'Encoder-Decoder Transformers, Vision Transformers (ViT) & Fine-Tuning', unit: 'Unit 02 · Ch 2.2', path: 'unit2/02-transformers-and-vit.html', status: 'planned', tags: 'transformer vit vision encoder decoder llm' },
+    { title: 'Modern LLM Frontier: RoPE, GQA/MLA, FlashAttention, MoE & Mamba', unit: 'Unit 02 · Ch 2.3', path: 'unit2/03-modern-llms-frontier.html', status: 'planned', tags: 'rope gqa mla flashattention moe mamba ssm frontier' },
+    // Unit 3
+    { title: 'GAN Theory & Math: Minimax Game, D*(x) Proof & Jensen–Shannon Divergence', unit: 'Unit 03 · Ch 3.1', path: 'unit3/01-gan-theory-and-math.html', status: 'planned', tags: 'gan minimax jensen-shannon divergence mode collapse' },
+    { title: 'The GAN Zoo & Evaluation Metrics: StyleGAN, CycleGAN, IS & FID', unit: 'Unit 03 · Ch 3.2', path: 'unit3/02-gan-zoo-and-metrics.html', status: 'planned', tags: 'dcgan cgan infogan cyclegan stylegan biggan fid is' },
+    { title: 'Modern Frontier: WGAN-GP, DDPM, Score Matching & Flow Matching', unit: 'Unit 03 · Ch 3.3', path: 'unit3/03-diffusion-and-flow-matching.html', status: 'planned', tags: 'wgan ddpm diffusion score matching flow matching rectified flows frontier' },
+    // Unit 4
+    { title: 'Graph Embeddings & Spectral Graph Theory', unit: 'Unit 04 · Ch 4.1', path: 'unit4/01-graph-embeddings-and-spectral.html', status: 'planned', tags: 'graph deepwalk node2vec laplacian spectral fourier' },
+    { title: 'GNN Architectures: Message Passing, GCN, GAT, GraphSAGE & DiffPool', unit: 'Unit 04 · Ch 4.2', path: 'unit4/02-gnn-architectures.html', status: 'planned', tags: 'gnn gcn gat graphsage diffpool graphrnn message passing' },
+    { title: 'Modern Frontier: 1-WL Expressivity, Graph Transformers & GraphRAG', unit: 'Unit 04 · Ch 4.3', path: 'unit4/03-graph-transformers-and-wl.html', status: 'planned', tags: '1-wl gin graph transformer graphrag frontier' },
+    // Unit 5
+    { title: 'Post-Hoc XAI Math: Permutation Importance, PDPs, LIME & SHAP Axioms', unit: 'Unit 05 · Ch 5.1', path: 'unit5/01-post-hoc-xai-math.html', status: 'planned', tags: 'xai lime shap shapley pdp permutation importance' },
+    { title: 'Vision, NLP & Concept Interpretability: Grad-CAM, Attention & TCAV', unit: 'Unit 05 · Ch 5.2', path: 'unit5/02-vision-nlp-and-tcav.html', status: 'planned', tags: 'saliency grad-cam tcav nlp interpretability' },
+    { title: 'Modern Frontier: Mechanistic Interpretability, Superposition & SAEs', unit: 'Unit 05 · Ch 5.3', path: 'unit5/03-mechanistic-interpretability.html', status: 'planned', tags: 'mechanistic circuits superposition sae sparse autoencoder patching frontier' },
+    // Special Unit A
+    { title: 'Neural Language Models & Word Embeddings (N-Grams, Bengio 2003, Word2Vec, GloVe)', unit: 'Track A · Ch 01', path: 'special-foundations/01-neural-language-models-and-embeddings.html', status: 'live', tags: 'n-gram bengio word2vec skip-gram cbow glove pmi negative sampling embeddings' },
+    { title: 'Vanilla RNNs, BPTT & Vanishing/Exploding Gradients', unit: 'Track A · Ch 02', path: 'special-foundations/02-rnns-and-bptt.html', status: 'planned', tags: 'rnn bptt jacobian vanishing exploding gradient' },
+    { title: 'LSTMs & GRUs: The Cell-State Gradient Highway', unit: 'Track A · Ch 03', path: 'special-foundations/03-lstms-and-grus.html', status: 'planned', tags: 'lstm gru gates cell state highway' },
+    { title: 'Seq2Seq & Classical Attention (Bahdanau & Luong)', unit: 'Track A · Ch 04', path: 'special-foundations/04-seq2seq-and-classical-attention.html', status: 'planned', tags: 'seq2seq bahdanau luong classical attention' },
+    // Special Unit B
+    { title: 'Attention Is All You Need (Vaswani et al., 2017)', unit: 'Track B · Paper 01', path: 'special-papers/01-attention-is-all-you-need.html', status: 'live', tags: 'vaswani 2017 transformer scaled dot-product multi-head noam table 1 table 3' },
+    { title: 'Deep Residual Learning (ResNet — He et al., 2015)', unit: 'Track B · Paper 02', path: 'special-papers/02-deep-residual-learning-resnet.html', status: 'planned', tags: 'he 2015 resnet residual skip connection' },
+    { title: 'Generative Adversarial Nets (Goodfellow et al., 2014)', unit: 'Track B · Paper 03', path: 'special-papers/03-generative-adversarial-nets.html', status: 'planned', tags: 'goodfellow 2014 gan minimax paper' },
+    { title: 'Model-Agnostic Meta-Learning (MAML — Finn et al., 2017)', unit: 'Track B · Paper 04', path: 'special-papers/04-maml-paper-dissection.html', status: 'planned', tags: 'finn 2017 maml paper' },
+    { title: 'Semi-Supervised GCN (Kipf & Welling, 2017)', unit: 'Track B · Paper 05', path: 'special-papers/05-gcn-kipf-welling.html', status: 'planned', tags: 'kipf welling 2017 gcn chebyshev' },
+    { title: 'Denoising Diffusion Probabilistic Models (DDPM — Ho et al., 2020)', unit: 'Track B · Paper 06', path: 'special-papers/06-ddpm-diffusion-paper.html', status: 'planned', tags: 'ho 2020 ddpm diffusion elbo' },
+    { title: 'LoRA: Low-Rank Adaptation of LLMs (Hu et al., 2021)', unit: 'Track B · Paper 07', path: 'special-papers/07-lora-low-rank-adaptation.html', status: 'planned', tags: 'hu 2021 lora low-rank peft' },
+    { title: 'Language Models are Few-Shot Learners (GPT-3 — Brown et al., 2020)', unit: 'Track B · Paper 08', path: 'special-papers/08-gpt3-few-shot-learners.html', status: 'live', tags: 'brown 2020 gpt-3 few-shot in-context scaling laws chinchilla contamination' }
+  ];
+
+  function initGlobalSearch() {
+    const rootPrefix = (document.body && document.body.getAttribute('data-root')) || './';
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'search-modal-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-label', 'Search Jafar\'s Deep Notes');
+    backdrop.innerHTML =
+      '<div class="search-modal">' +
+        '<div class="search-modal-header">' +
+          '<span aria-hidden="true">🔍</span>' +
+          '<input type="search" class="search-modal-input" placeholder="Search 27 chapters & papers (e.g., MAML, GPT-3, Vaswani, Word2Vec, RoPE)..." autocomplete="off" />' +
+          '<button type="button" class="search-modal-close">ESC</button>' +
+        '</div>' +
+        '<div class="search-modal-results"></div>' +
+      '</div>';
+    document.body.appendChild(backdrop);
+
+    const input = backdrop.querySelector('.search-modal-input');
+    const resultsEl = backdrop.querySelector('.search-modal-results');
+    const closeBtn = backdrop.querySelector('.search-modal-close');
+
+    function renderResults(q) {
+      const query = (q || '').trim().toLowerCase();
+      const matches = CHAPTER_INDEX.filter((item) => {
+        if (!query) return true;
+        return (item.title + ' ' + item.unit + ' ' + item.tags).toLowerCase().includes(query);
+      });
+
+      if (matches.length === 0) {
+        resultsEl.innerHTML = '<div style="padding:1.25rem;text-align:center;color:var(--ink-muted);font-size:0.9rem;">No matching chapters or papers found.</div>';
+        return;
+      }
+
+      resultsEl.innerHTML = matches.map((item) => {
+        const badge = '<span class="search-result-badge ' + item.status + '">' + item.status + '</span>';
+        const inner =
+          '<div>' +
+            '<span class="search-result-title">' + item.title + '</span>' +
+            '<span class="search-result-meta">' + item.unit + '</span>' +
+          '</div>' + badge;
+        if (item.status === 'live') {
+          return '<a class="search-result-item" href="' + rootPrefix + item.path + '">' + inner + '</a>';
+        }
+        return '<div class="search-result-item is-planned">' + inner + '</div>';
+      }).join('');
+    }
+
+    function openModal() {
+      backdrop.classList.add('is-open');
+      renderResults(input.value);
+      window.setTimeout(() => input.focus(), 20);
+    }
+
+    function closeModal() {
+      backdrop.classList.remove('is-open');
+    }
+
+    document.querySelectorAll('[data-search-trigger]').forEach((btn) => {
+      btn.addEventListener('click', openModal);
+    });
+    closeBtn.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    input.addEventListener('input', () => renderResults(input.value));
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (backdrop.classList.contains('is-open')) closeModal();
+        else openModal();
+      } else if (e.key === 'Escape' && backdrop.classList.contains('is-open')) {
+        closeModal();
+      }
+    });
+  }
+
+  /* ========================================================================
+     3. Live Study Timer
      ======================================================================== */
   const TIMER_STORAGE_KEY = 'cai602c_study_timer_seconds';
 
@@ -21,7 +179,7 @@
     const mins = Math.floor((totalSeconds % 3600) / 60);
     const secs = totalSeconds % 60;
     const pad = (n) => String(n).padStart(2, '0');
-    return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+    return hrs > 0 ? pad(hrs) + ':' + pad(mins) + ':' + pad(secs) : pad(mins) + ':' + pad(secs);
   }
 
   function initStudyTimer() {
@@ -40,19 +198,12 @@
     let intervalId = null;
 
     function render() {
-      if (displayEl) {
-        displayEl.textContent = formatDuration(elapsedSeconds);
-      }
+      if (displayEl) displayEl.textContent = formatDuration(elapsedSeconds);
       widget.classList.toggle('is-paused', !isRunning);
       if (toggleBtn) {
         toggleBtn.textContent = isRunning ? 'Pause' : 'Resume';
         toggleBtn.setAttribute('aria-pressed', String(!isRunning));
       }
-      widget.title = pausedByVisibility
-        ? 'Study Timer paused automatically while tab was inactive'
-        : isRunning
-          ? 'Live Study Timer (auto-pauses on tab switch)'
-          : 'Study Timer paused';
     }
 
     function startTicking() {
@@ -75,11 +226,8 @@
       toggleBtn.addEventListener('click', () => {
         pausedByVisibility = false;
         isRunning = !isRunning;
-        if (isRunning) {
-          startTicking();
-        } else {
-          stopTicking();
-        }
+        if (isRunning) startTicking();
+        else stopTicking();
         render();
       });
     }
@@ -92,7 +240,6 @@
       });
     }
 
-    // Auto-pause on tab switch, auto-resume on return if it was running
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (isRunning) {
@@ -109,49 +256,39 @@
       }
     });
 
-    // Auto-start if tab is visible
-    if (!document.hidden) {
-      startTicking();
-    } else {
-      isRunning = false;
-      pausedByVisibility = true;
-    }
+    if (!document.hidden) startTicking();
+    else { isRunning = false; pausedByVisibility = true; }
     render();
   }
 
   /* ========================================================================
-     2. Reading Progress Bar
+     4. Reading Progress Bar
      ======================================================================== */
   function initReadingProgress() {
     const bar = document.querySelector('[data-reading-progress]');
     if (!bar) return;
 
     let ticking = false;
-
     function updateProgress() {
       const scrollTop = window.scrollY || document.documentElement.scrollTop;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
-      bar.style.width = `${pct.toFixed(2)}%`;
+      bar.style.width = pct.toFixed(2) + '%';
       ticking = false;
     }
 
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (!ticking) {
-          window.requestAnimationFrame(updateProgress);
-          ticking = true;
-        }
-      },
-      { passive: true }
-    );
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        window.requestAnimationFrame(updateProgress);
+        ticking = true;
+      }
+    }, { passive: true });
     window.addEventListener('resize', updateProgress, { passive: true });
     updateProgress();
   }
 
   /* ========================================================================
-     3. Copy-Code Buttons
+     5. Copy-Code Buttons
      ======================================================================== */
   async function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
@@ -161,271 +298,137 @@
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.style.position = 'fixed';
-    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
     document.execCommand('copy');
     document.body.removeChild(ta);
   }
 
-  function initCopyCodeButtons() {
-    const blocks = document.querySelectorAll('.code-block');
-    blocks.forEach((block) => {
-      const codeEl = block.querySelector('pre code');
-      if (!codeEl) return;
-
-      let btn = block.querySelector('.copy-code-btn');
-      if (!btn) {
-        let header = block.querySelector('.code-header');
-        if (!header) {
-          header = document.createElement('div');
-          header.className = 'code-header';
-          header.innerHTML = '<span class="code-title">Code</span>';
-          block.insertBefore(header, block.firstChild);
-        }
-        btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'copy-code-btn';
-        btn.textContent = 'Copy';
-        header.appendChild(btn);
-      }
-
+  function initCopyButtons() {
+    document.querySelectorAll('.copy-code-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const original = btn.textContent;
+        const block = btn.closest('.code-block');
+        const codeEl = block ? block.querySelector('pre code') : null;
+        if (!codeEl) return;
         try {
           await copyText(codeEl.textContent || '');
+          const orig = btn.textContent;
           btn.textContent = 'Copied ✓';
-          btn.classList.add('copied');
-          window.setTimeout(() => {
-            btn.textContent = original;
-            btn.classList.remove('copied');
-          }, 1800);
-        } catch (err) {
-          btn.textContent = 'Copy Failed';
-          window.setTimeout(() => {
-            btn.textContent = original;
-          }, 1800);
+          window.setTimeout(() => { btn.textContent = orig; }, 1600);
+        } catch (_) {
+          btn.textContent = 'Failed';
         }
       });
     });
   }
 
   /* ========================================================================
-     4. Proof Drawers, Warm-Up Cards & Viva Checkpoints
-     ======================================================================== */
-  function initProofDrawers() {
-    document.querySelectorAll('details.proof, details.viva-card, details.warmup-card').forEach((drawer) => {
-      drawer.addEventListener('toggle', () => {
-        if (drawer.open && typeof window.renderMathInElement === 'function') {
-          window.renderMathInElement(drawer, {
-            delimiters: [
-              { left: '$$', right: '$$', display: true },
-              { left: '\\[', right: '\\]', display: true },
-              { left: '$', right: '$', display: false },
-              { left: '\\(', right: '\\)', display: false },
-            ],
-            throwOnError: false,
-          });
-        }
-      });
-    });
-  }
-
-  /* ========================================================================
-     5. Active Table of Contents Highlighting
+     6. Active TOC Scroll Spy
      ======================================================================== */
   function initTocScrollSpy() {
-    const tocLinks = Array.from(document.querySelectorAll('.toc-list a[href^="#"]'));
-    if (!tocLinks.length || typeof IntersectionObserver === 'undefined') return;
+    const links = Array.from(document.querySelectorAll('.toc-list a[href^="#"]'));
+    if (links.length === 0) return;
 
-    const sections = tocLinks
-      .map((link) => {
-        const id = link.getAttribute('href').slice(1);
-        const el = document.getElementById(id);
-        return el ? { link, el } : null;
-      })
-      .filter(Boolean);
+    const pairs = links
+      .map((a) => ({ link: a, el: document.getElementById(a.getAttribute('href').slice(1)) }))
+      .filter((p) => p.el);
+    if (pairs.length === 0) return;
 
-    if (!sections.length) return;
-
-    const setActive = (activeLink) => {
-      tocLinks.forEach((l) => l.classList.toggle('active', l === activeLink));
-    };
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0) {
-          const match = sections.find((s) => s.el === visible[0].target);
-          if (match) setActive(match.link);
-        }
-      },
-      { rootMargin: '-80px 0px -60% 0px', threshold: 0.05 }
-    );
-
-    sections.forEach((s) => observer.observe(s.el));
-    setActive(sections[0].link);
-  }
-
-  /* ========================================================================
-     6. KaTeX Auto-Render Initialization
-     ======================================================================== */
-  function initKaTeX() {
-    if (typeof window.renderMathInElement === 'function') {
-      window.renderMathInElement(document.body, {
-        delimiters: [
-          { left: '$$', right: '$$', display: true },
-          { left: '\\[', right: '\\]', display: true },
-          { left: '$', right: '$', display: false },
-          { left: '\\(', right: '\\)', display: false },
-        ],
-        throwOnError: false,
-        strict: false,
-      });
+    function updateActive() {
+      const y = window.scrollY + 130;
+      let current = pairs[0];
+      for (const p of pairs) {
+        if (p.el.offsetTop <= y) current = p;
+      }
+      pairs.forEach((p) => p.link.classList.toggle('active', p === current));
     }
+
+    window.addEventListener('scroll', updateActive, { passive: true });
+    updateActive();
   }
 
   /* ========================================================================
-     7. Interactive Glossary Tooltips (Hover + Tap + Viewport Clamping)
+     7. Interactive Glossary Tooltips (Viewport-Clamped)
      ======================================================================== */
   function initGlossaryTooltips() {
     const terms = Array.from(document.querySelectorAll('.glossary-term[data-def]'));
-    if (!terms.length) return;
+    if (terms.length === 0) return;
 
-    const popover = document.createElement('div');
-    popover.className = 'glossary-popover';
-    popover.setAttribute('role', 'tooltip');
-    popover.innerHTML =
-      '<div class="glossary-popover-title"><span data-gp-title></span><span class="glossary-popover-hint">Plain English</span></div><div data-gp-body></div>';
-    document.body.appendChild(popover);
-
-    const titleEl = popover.querySelector('[data-gp-title]');
-    const bodyEl = popover.querySelector('[data-gp-body]');
+    const pop = document.createElement('div');
+    pop.className = 'glossary-popover';
+    pop.setAttribute('role', 'tooltip');
+    document.body.appendChild(pop);
 
     let activeTerm = null;
-    let hideTimer = null;
-
-    function positionPopover(target) {
-      const rect = target.getBoundingClientRect();
-      const pad = 12;
-      const gap = 8;
-
-      // Temporarily ensure measurable dimensions
-      popover.style.left = '0px';
-      popover.style.top = '0px';
-      const popW = Math.min(330, window.innerWidth - pad * 2);
-      popover.style.maxWidth = `${popW}px`;
-      const pRect = popover.getBoundingClientRect();
-
-      let left = rect.left + rect.width / 2 - pRect.width / 2;
-      left = Math.max(pad, Math.min(window.innerWidth - pRect.width - pad, left));
-
-      // Prefer above; flip below if near top navbar
-      let top = rect.top - pRect.height - gap;
-      if (top < 74) {
-        top = rect.bottom + gap;
-      }
-      if (top + pRect.height > window.innerHeight - pad) {
-        top = Math.max(pad, window.innerHeight - pRect.height - pad);
-      }
-
-      popover.style.left = `${Math.round(left)}px`;
-      popover.style.top = `${Math.round(top)}px`;
-    }
 
     function show(term) {
-      if (hideTimer) {
-        window.clearTimeout(hideTimer);
-        hideTimer = null;
-      }
-      if (activeTerm && activeTerm !== term) {
-        activeTerm.classList.remove('is-active');
-      }
       activeTerm = term;
-      term.classList.add('is-active');
-      titleEl.textContent = term.getAttribute('data-title') || term.textContent.trim();
-      bodyEl.textContent = term.getAttribute('data-def') || '';
-      popover.classList.add('is-visible');
-      positionPopover(term);
+      pop.innerHTML =
+        '<span class="glossary-popover-title">' + term.textContent.trim() + '</span>' +
+        '<span>' + term.getAttribute('data-def') + '</span>';
+      pop.classList.add('is-visible');
+
+      const rect = term.getBoundingClientRect();
+      const popRect = pop.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - popRect.width / 2;
+      left = Math.max(12, Math.min(window.innerWidth - popRect.width - 12, left));
+      let top = rect.top - popRect.height - 10;
+      if (top < 12) top = rect.bottom + 10;
+
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
     }
 
-    function hide(immediate) {
-      if (hideTimer) window.clearTimeout(hideTimer);
-      const doHide = () => {
-        if (activeTerm) {
-          activeTerm.classList.remove('is-active');
-          activeTerm = null;
-        }
-        popover.classList.remove('is-visible');
-      };
-      if (immediate) {
-        doHide();
-      } else {
-        hideTimer = window.setTimeout(doHide, 140);
-      }
+    function hide() {
+      activeTerm = null;
+      pop.classList.remove('is-visible');
     }
 
-    terms.forEach((term) => {
-      if (!term.hasAttribute('tabindex')) term.setAttribute('tabindex', '0');
-
-      term.addEventListener('mouseenter', () => show(term));
-      term.addEventListener('mouseleave', () => hide(false));
-      term.addEventListener('focus', () => show(term));
-      term.addEventListener('blur', () => hide(false));
-
-      term.addEventListener('click', (evt) => {
-        evt.stopPropagation();
-        if (activeTerm === term && popover.classList.contains('is-visible')) {
-          hide(true);
-        } else {
-          show(term);
-        }
+    terms.forEach((t) => {
+      t.setAttribute('tabindex', '0');
+      t.addEventListener('mouseenter', () => show(t));
+      t.addEventListener('mouseleave', hide);
+      t.addEventListener('focus', () => show(t));
+      t.addEventListener('blur', hide);
+      t.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (activeTerm === t) hide();
+        else show(t);
       });
     });
 
-    popover.addEventListener('mouseenter', () => {
-      if (hideTimer) {
-        window.clearTimeout(hideTimer);
-        hideTimer = null;
-      }
-    });
-    popover.addEventListener('mouseleave', () => hide(false));
-
-    document.addEventListener('click', (evt) => {
-      if (activeTerm && !popover.contains(evt.target) && !activeTerm.contains(evt.target)) {
-        hide(true);
-      }
-    });
-
-    document.addEventListener('keydown', (evt) => {
-      if (evt.key === 'Escape') hide(true);
-    });
-
-    window.addEventListener('scroll', () => {
-      if (activeTerm && popover.classList.contains('is-visible')) {
-        positionPopover(activeTerm);
-      }
-    }, { passive: true });
-
-    window.addEventListener('resize', () => {
-      if (activeTerm && popover.classList.contains('is-visible')) {
-        positionPopover(activeTerm);
-      }
-    }, { passive: true });
+    document.addEventListener('click', hide);
+    window.addEventListener('scroll', hide, { passive: true });
   }
 
   /* ========================================================================
-     Bootstrap
+     8. KaTeX Auto-Render Initialization
      ======================================================================== */
+  function initKaTeX() {
+    if (typeof window.renderMathInElement !== 'function') return;
+    window.renderMathInElement(document.body, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false },
+        { left: '\\[', right: '\\]', display: true }
+      ],
+      throwOnError: false,
+      strict: false
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    initThemeToggle();
+    initGlobalSearch();
     initStudyTimer();
     initReadingProgress();
-    initCopyCodeButtons();
-    initProofDrawers();
+    initCopyButtons();
     initTocScrollSpy();
-    initKaTeX();
     initGlossaryTooltips();
+    initKaTeX();
   });
+
+  window.addEventListener('load', initKaTeX);
 })();
