@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Track A · Ch 04: Seq2Seq &amp; Classical Attention (Bahdanau &amp; Luong) — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-special-foundations" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Classical Lineage</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Chapter Contents</div>
+      <ul class="toc-list">
+        <li><a href="#layer-1">1. The Information Bottleneck</a></li>
+        <li><a href="#layer-2">2. Bahdanau Additive Attention</a></li>
+        <li><a href="#layer-3">3. Luong, Decoding &amp; Transformer Bridge</a></li>
+        <li><a href="#layer-4">4. Worked Numerical Pass</a></li>
+        <li><a href="#layer-5">5. Interactive Alignment Explorer</a></li>
+        <li><a href="#layer-6">6. PyTorch Code &amp; Viva</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Track A · Chapter 04 (Finale)</span>
+          <span class="meta-pill secondary">Classical Sequence Lineage</span>
+          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+        </div>
+        <h1>Seq2Seq &amp; Classical Attention (Bahdanau &amp; Luong)</h1>
+        <p class="chapter-abstract">
+          LSTMs solved vanishing gradients, yet Sutskever et al.'s (2014) Encoder–Decoder still forced an entire 50-word
+          sentence through one tiny fixed-length vector. Here we derive Bahdanau Additive Attention (2015) and Luong
+          Multiplicative Attention (2015), unpack Teacher Forcing and Beam Search, and step right across the bridge into
+          modern Self-Attention Transformers.
+        </p>
+      </header>
+
+      <!-- Math & Jargon Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in This Chapter (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Key Concepts &amp; Jargon (Plain English)</h4>
+            <ul class="warmup-list">
+              <li><strong>Seq2Seq (Encoder–Decoder):</strong> Two neural networks working in tandem: an <em>Encoder</em> reads the source sentence ($T_x$ tokens) and a <em>Decoder</em> generates the target sentence ($T_y$ tokens) of potentially different length.</li>
+              <li><strong>Information Bottleneck:</strong> Compressing an entire 40-word source sentence into one fixed-size vector $\mathbf{c} = \mathbf{h}_{T_x}^{\text{enc}}$ before decoding starts, causing translation quality to collapse on long sentences.</li>
+              <li><strong>Bidirectional Encoder:</strong> Running one RNN left-to-right and a second RNN right-to-left, concatenating their states so every word vector $\mathbf{h}_j$ knows both its past and future neighbors.</li>
+              <li><strong>Alignment Energy ($e_{t,j}$):</strong> A raw compatibility score measuring how strongly target decoding step $t$ needs information from source word $j$.</li>
+              <li><strong>Attention Weights ($\alpha_{t,j}$):</strong> Softmax-normalized alignment probabilities summing to $1$ across all source words—acting as a differentiable soft spotlight.</li>
+              <li><strong>Dynamic Context Vector ($\mathbf{c}_t$):</strong> A fresh weighted average $\sum_j \alpha_{t,j}\mathbf{h}_j$ recomputed at <em>every</em> decoding step $t$.</li>
+              <li><strong>Teacher Forcing &amp; Exposure Bias:</strong> Feeding the true ground-truth previous word during training (fast convergence), which creates a mismatch at test time when the model must condition on its own imperfect guesses.</li>
+              <li><strong>Greedy vs. Beam Search:</strong> Picking only the single highest-probability word at each step (Greedy) vs. tracking the top-$B$ highest cumulative log-probability partial sentences (Beam Search).</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Math Symbols Decoded</h4>
+            <ul class="warmup-list">
+              <li><strong>$T_x,\; T_y$ :</strong> Length of the source sentence (input) and target sentence (output).</li>
+              <li><strong>$\mathbf{h}_j = [\overrightarrow{\mathbf{h}}_j; \overleftarrow{\mathbf{h}}_j]$ :</strong> Bidirectional encoder annotation for source word $j$, shape $[2d_h]$.</li>
+              <li><strong>$\mathbf{s}_t \in \mathbb{R}^{d_s}$ :</strong> Decoder hidden state at target generation step $t$.</li>
+              <li><strong>$e_{t,j} \in \mathbb{R}$ :</strong> Unnormalized scalar alignment score between target step $t$ and source word $j$.</li>
+              <li><strong>$\alpha_{t,j} \in (0, 1)$ :</strong> Softmax attention weight with $\sum_{j=1}^{T_x} \alpha_{t,j} = 1$.</li>
+              <li><strong>$\mathbf{c}_t \in \mathbb{R}^{2d_h}$ :</strong> Dynamic context vector blended specifically for target step $t$.</li>
+              <li><strong>$W_a, U_a, \mathbf{v}_a$ :</strong> Learned alignment parameters in Bahdanau's additive scoring MLP.</li>
+              <li><strong>$\tau &gt; 0$ :</strong> Softmax temperature—smaller $\tau$ sharpens attention into a laser pointer; larger $\tau$ flattens it toward a uniform blur.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <!-- ================================================================
+           LAYER 1: FIRST-PRINCIPLES MOTIVATION (THE INFORMATION BOTTLENECK)
+           ================================================================ -->
+      <section class="chapter-section" id="layer-1">
+        <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
+        <h2>The Information Bottleneck in Classical Seq2Seq</h2>
+
+        <p>
+          Suppose I hand you a dense 60-word English legal paragraph, give you 10 seconds to memorize it, <strong>take the
+          paper away</strong>, and ask you to write the exact French translation purely from memory. You would easily
+          translate a 5-word sentence—but by word 40, details from the beginning would blur and vanish!
+        </p>
+
+        <div class="callout motivation">
+          <div class="callout-title">Why Sutskever et al. (2014) Seq2Seq Collapses on Long Sentences</div>
+          <p>
+            In the original <span class="glossary-term" data-def="Seq2Seq (Sutskever et al., 2014): an LSTM Encoder reads x_1..x_{T_x} into one final hidden state c = h_{T_x}, which initializes an LSTM Decoder that generates y_1..y_{T_y}.">Encoder–Decoder Seq2Seq</span>
+            architecture, the Encoder LSTM reads the source sentence $x_1, \dots, x_{T_x}$ and throws away every intermediate
+            hidden state, handing the Decoder <em>only</em> the single final vector:
+            $$\mathbf{c} = \mathbf{h}_{T_x}^{\text{enc}} \in \mathbb{R}^{d_h}.$$
+            Whether the source sentence has 4 words or 80 words, 100% of its grammar, names, numbers, and word order must
+            squeeze through that one <span class="glossary-term" data-def="Information Bottleneck: forcing arbitrary-length input sequences through a single fixed-dimensional vector c before decoding begins.">fixed-length bottleneck</span>.
+            As Cho et al. (2014) empirically proved, <span class="glossary-term" data-def="BLEU (Bilingual Evaluation Understudy): a 0–100 translation quality metric measuring n-gram overlap against human reference translations.">BLEU</span>
+            scores plummet sharply as soon as sentences exceed ~20–30 words!
+          </p>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Intuition Bridge — Glancing Back at the Source Page</div>
+          <p>
+            How does a real human translator work? They <em>keep the English page open on the desk</em>! When writing the
+            French noun <code>"chat"</code>, their eyes glance back at English <code>"cat"</code>; when writing the adjective
+            <code>"noir"</code>, their eyes glance back at <code>"black"</code> (even though French swaps the word order!).
+            <strong><span class="glossary-term" data-def="Bahdanau Attention (2015): dynamically computes a fresh weighted average of all encoder hidden states at every decoder step using a learned alignment MLP.">Classical Attention (Bahdanau et al., 2015)</span></strong> gives the Decoder eyes: keep <em>all</em> encoder
+            states $\mathbf{h}_1, \dots, \mathbf{h}_{T_x}$ on the desk, and let the Decoder compute a fresh weighted lookup
+            $\mathbf{c}_t$ at every single output word!
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 2: BAHDANAU ADDITIVE ATTENTION (2015) — BYTE-BY-BYTE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-2">
+        <span class="layer-badge">Layer 2 · Bahdanau Additive Attention (2015)</span>
+        <h2>Bidirectional Annotations &amp; Differentiable Soft Alignment</h2>
+
+        <p>
+          Before the Decoder glances back, Bahdanau et al. (2015) make each source word vector maximally informative using a
+          <span class="glossary-term" data-def="Bidirectional RNN (BiRNN): runs one forward RNN (left-to-right) and one backward RNN (right-to-left), concatenating both hidden states at every position j.">Bidirectional Encoder</span>:
+          a forward RNN reads left-to-right ($\overrightarrow{\mathbf{h}}_j$) and a backward RNN reads right-to-left
+          ($\overleftarrow{\mathbf{h}}_j$). Concatenating them produces the <span class="glossary-term" data-def="Annotation h_j = [h_j^→ ; h_j^←]: the bidirectional encoder vector at source position j summarizing word j in both its left and right context.">annotation</span>
+          $\mathbf{h}_j = [\overrightarrow{\mathbf{h}}_j;\, \overleftarrow{\mathbf{h}}_j] \in \mathbb{R}^{2 d_h}$.
+        </p>
+
+        <!-- Crisp Zero-Overlap SVG Contrasting Fixed Bottleneck vs Dynamic Attention -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 840 315" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side-by-side comparison of Fixed Bottleneck Seq2Seq versus Dynamic Attention Seq2Seq">
+            <defs>
+              <marker id="seqArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+              </marker>
+              <marker id="seqArrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+              </marker>
+            </defs>
+
+            <rect x="0" y="0" width="840" height="315" rx="12" fill="#ffffff" />
+
+            <!-- LEFT HALF: Fixed Bottleneck -->
+            <rect x="18" y="16" width="384" height="282" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.6" />
+            <text x="210" y="42" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#9f1239">
+              Fixed Bottleneck Seq2Seq (2014)
+            </text>
+
+            <!-- Encoder states -->
+            <rect x="38" y="116" width="54" height="36" rx="8" fill="#e2e8f0" stroke="#64748b" />
+            <text x="65" y="139" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#334155">h₁</text>
+            <rect x="114" y="116" width="54" height="36" rx="8" fill="#e2e8f0" stroke="#64748b" />
+            <text x="141" y="139" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#334155">h₂</text>
+            <rect x="190" y="116" width="54" height="36" rx="8" fill="#fee2e2" stroke="#e11d48" stroke-width="2" />
+            <text x="217" y="139" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="800" fill="#9f1239">h_T=c</text>
+
+            <line x1="92" y1="134" x2="112" y2="134" stroke="#334155" stroke-width="1.6" marker-end="url(#seqArr)" />
+            <line x1="168" y1="134" x2="188" y2="134" stroke="#334155" stroke-width="1.6" marker-end="url(#seqArr)" />
+
+            <!-- Single bottleneck wire -->
+            <line x1="244" y1="134" x2="294" y2="134" stroke="#e11d48" stroke-width="2.6" marker-end="url(#seqArr)" />
+            <rect x="296" y="116" width="84" height="36" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+            <text x="338" y="139" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#1d4ed8">Decoder s_t</text>
+
+            <rect x="38" y="188" width="342" height="86" rx="10" fill="#fff1f2" stroke="#fda4af" />
+            <text x="209" y="212" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#9f1239">Single Vector Choke Point!</text>
+            <text x="209" y="234" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#881337">h₁ and h₂ are discarded after encoding.</text>
+            <text x="209" y="254" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#881337">BLEU collapses when T_x &gt; 30 words.</text>
+
+            <!-- RIGHT HALF: Dynamic Attention -->
+            <rect x="422" y="16" width="400" height="282" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="2" />
+            <text x="622" y="42" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#92400e">
+              Dynamic Attention Seq2Seq (Bahdanau '15)
+            </text>
+
+            <!-- BiRNN Encoder Memory -->
+            <rect x="444" y="220" width="68" height="36" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="478" y="242" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="800" fill="#92400e">h₁ (bi)</text>
+
+            <rect x="546" y="220" width="68" height="36" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="580" y="242" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="800" fill="#92400e">h₂ (bi)</text>
+
+            <rect x="648" y="220" width="68" height="36" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="682" y="242" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="800" fill="#92400e">h₃ (bi)</text>
+
+            <!-- Weighted sum c_t -->
+            <rect x="520" y="128" width="120" height="38" rx="19" fill="#ffffff" stroke="#059669" stroke-width="2" />
+            <text x="580" y="151" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#047857">c_t = ∑ α_{t,j} h_j</text>
+
+            <!-- Attention arrows with weights -->
+            <line x1="478" y1="220" x2="544" y2="168" stroke="#d97706" stroke-width="1.6" marker-end="url(#seqArrAmber)" />
+            <text x="494" y="192" font-family="ui-monospace, monospace" font-size="10" font-weight="800" fill="#b45309">α_{t,1}</text>
+
+            <line x1="580" y1="220" x2="580" y2="168" stroke="#d97706" stroke-width="3.0" marker-end="url(#seqArrAmber)" />
+            <text x="598" y="198" font-family="ui-monospace, monospace" font-size="10" font-weight="800" fill="#b45309">α_{t,2}</text>
+
+            <line x1="682" y1="220" x2="616" y2="168" stroke="#d97706" stroke-width="1.8" marker-end="url(#seqArrAmber)" />
+            <text x="668" y="192" font-family="ui-monospace, monospace" font-size="10" font-weight="800" fill="#b45309">α_{t,3}</text>
+
+            <!-- Decoder state s_t -->
+            <rect x="515" y="60" width="130" height="38" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="580" y="83" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#1d4ed8">Decoder s_t → y_t</text>
+            <line x1="580" y1="128" x2="580" y2="100" stroke="#059669" stroke-width="2.2" marker-end="url(#seqArr)" />
+
+            <text x="622" y="280" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#92400e">
+              Every output step t builds a custom soft lookup over ALL source words!
+            </text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Bottleneck vs. Attention:</strong> Classical attention eliminates the single-vector choke point by
+            allowing every decoder step $t$ to dynamically re-weight all $T_x$ encoder annotations.
+          </figcaption>
+        </figure>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Bahdanau Additive Attention (2015)</span>
+            <span class="eq-num-badge">Eq. (1)–(3)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            e_{t,j} &= \mathbf{v}_a^\top \tanh\!\big(W_a \mathbf{s}_{t-1} + U_a \mathbf{h}_j\big) && \text{(Eq. 1 — Additive Alignment Energy)} \\[8pt]
+            \alpha_{t,j} &= \frac{\exp(e_{t,j})}{\sum_{k=1}^{T_x} \exp(e_{t,k})} && \text{(Eq. 2 — Softmax Alignment Weights)} \\[8pt]
+            \mathbf{c}_t &= \sum_{j=1}^{T_x} \alpha_{t,j}\,\mathbf{h}_j && \text{(Eq. 3 — Dynamic Context Vector)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Compare the previous decoder state $\mathbf{s}_{t-1}$ against every source annotation $\mathbf{h}_j$ using a tiny 1-hidden-layer MLP to get raw <span class="glossary-term" data-def="Alignment Energy e_{t,j}: an unnormalized compatibility logit measuring how relevant source position j is for generating target token t.">match scores $e_{t,j}$</span>, turn those scores into percentages $\alpha_{t,j}$ summing to 1 via <span class="glossary-term" data-def="Softmax: normalizes arbitrary real scores into a valid probability distribution over the T_x source tokens so weights are positive and sum to 1.">Softmax</span>, and blend the source vectors into a custom <span class="glossary-term" data-def="Dynamic Context Vector c_t: the attention-weighted average of encoder annotations computed fresh at every single decoding step t.">summary $\mathbf{c}_t$</span> for step $t$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Exact Batched Tensor Shape Trace</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Meaning</th><th>Batched Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$H = [\mathbf{h}_1,\dots,\mathbf{h}_{T_x}]$</td><td>All bidirectional encoder annotations</td><td class="shape-col">[B, T_x, 2 d_h]</td></tr>
+                <tr><td class="sym-col">$\mathbf{s}_{t-1}$</td><td>Previous decoder hidden state (querying what to translate next)</td><td class="shape-col">[B, d_s]</td></tr>
+                <tr><td class="sym-col">$e_t,\; \boldsymbol{\alpha}_t$</td><td>Alignment energies &amp; Softmax attention weights across source words</td><td class="shape-col">[B, T_x]</td></tr>
+                <tr><td class="sym-col">$\mathbf{c}_t$</td><td>Dynamic context vector fed into decoder step $t$</td><td class="shape-col">[B, 2 d_h]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <details class="proof">
+          <summary>Why Softmax Attention Is a Differentiable Soft Lookup (Convex Hull Property)</summary>
+          <div class="proof-body">
+            <p>
+              Because $\alpha_{t,j} &gt; 0$ and $\sum_{j=1}^{T_x} \alpha_{t,j} = 1$, the context vector
+              $\mathbf{c}_t = \sum_{j=1}^{T_x} \alpha_{t,j} \mathbf{h}_j$ is a <span class="glossary-term" data-def="Convex Combination: a weighted average whose weights are non-negative and sum to 1, guaranteeing the result stays inside the geometric hull of the input vectors.">convex combination</span>
+              of the encoder states. Unlike hard discrete indexing ($\arg\max_j e_{t,j}$, whose gradient is zero almost everywhere),
+              Softmax is smoothly differentiable with respect to every score $e_{t,j}$:
+            </p>
+            $$\frac{\partial \mathbf{c}_t}{\partial e_{t,k}} = \alpha_{t,k}\,\big(\mathbf{h}_k - \mathbf{c}_t\big).$$
+            <p>
+              <strong>Physical Meaning:</strong> Backpropagation pushes up $e_{t,k}$ whenever source word $\mathbf{h}_k$ moves the
+              context vector closer to the desired translation direction than the current average $\mathbf{c}_t$—letting the
+              model learn bilingual word alignments <em>automatically from scratch without any word-alignment labels</em>!
+            </p>
+            <div class="proof-qed">■ Q.E.D.</div>
+          </div>
+        </details>
+      </section>
+
+      <!-- ================================================================
+           LAYER 3: LUONG ATTENTION, DECODING & TRANSFORMER BRIDGE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-3">
+        <span class="layer-badge">Layer 3 · Luong Attention, Decoding &amp; The Leap to Transformers</span>
+        <h2>Luong Multiplicative Attention, Teacher Forcing &amp; Beam Search</h2>
+
+        <p>
+          Just months after Bahdanau, <span class="glossary-term" data-def="Luong Attention (Luong et al., 2015): simplifies Bahdanau by using the current decoder state s_t and fast multiplicative dot/general scoring functions instead of an additive MLP.">Luong et al. (2015)</span>
+          introduced two streamlined upgrades that directly paved the road to modern Transformers:
+        </p>
+        <ol>
+          <li><strong>Simpler Timing ($\mathbf{s}_t$ instead of $\mathbf{s}_{t-1}$):</strong> First advance the decoder RNN to $\mathbf{s}_t$, then compute attention using $\mathbf{s}_t$, and combine $[\mathbf{c}_t; \mathbf{s}_t]$ to predict $y_t$.</li>
+          <li><strong>Three Scoring Functions:</strong> Replacing Bahdanau's slow broadcast-add MLP with pure GPU-friendly matrix multiplications:
+            $$\mathrm{score}(\mathbf{s}_t, \mathbf{h}_j) = \begin{cases} \mathbf{s}_t^\top \mathbf{h}_j & \text{(Dot — zero extra weights, fastest!)} \\[4pt] \mathbf{s}_t^\top W_a \mathbf{h}_j & \text{(General — bilinear matrix multiply)} \\[4pt] \mathbf{v}_a^\top \tanh(W_a [\mathbf{s}_t; \mathbf{h}_j]) & \text{(Concat — additive style)} \end{cases}$$
+          </li>
+        </ol>
+
+        <p>
+          <strong>Global vs. Local Attention:</strong> <span class="glossary-term" data-def="Global Attention: attends over all T_x source words at every decoding step (cost O(T_x * T_y)).">Global Attention</span>
+          scores every source word $j \in \{1,\dots,T_x\}$. For very long documents, Luong's
+          <span class="glossary-term" data-def="Local Attention: predicts a single aligned source position p_t and restricts attention to a local window [p_t - D, p_t + D] weighted by a Gaussian bell curve.">Local Attention</span>
+          predicts an alignment center $p_t \in [0, T_x]$ and applies a Gaussian window $\exp\!\left(-\frac{(j-p_t)^2}{2\sigma^2}\right)$
+          over a small window $[p_t - D, p_t + D]$—cutting complexity from $O(T_x T_y)$ to $O(D \cdot T_y)$!
+        </p>
+
+        <div class="callout intuition">
+          <div class="callout-title">Training vs. Inference: Teacher Forcing, Exposure Bias &amp; Beam Search</div>
+          <ul>
+            <li><strong><span class="glossary-term" data-def="Teacher Forcing: feeding the true ground-truth target token y_{t-1}^* as input to decoder step t during training so early random mistakes do not derail the entire sequence.">Teacher Forcing</span>:</strong> During training, we feed the ground-truth previous word $y_{t-1}^*$ into step $t$ instead of the model's own prediction $\hat{y}_{t-1}$.</li>
+            <li><strong><span class="glossary-term" data-def="Exposure Bias: the train–test distribution mismatch where a model trained exclusively with Teacher Forcing has never practiced recovering from its own generation errors at inference time.">Exposure Bias</span>:</strong> At test time, there is no teacher! If the decoder makes one bad word choice at step 3, every future step conditions on that error, potentially snowballing off-track.</li>
+            <li><strong>Greedy vs. <span class="glossary-term" data-def="Beam Search: keeps the top-B highest-scoring partial translations alive at each decoding step, maximizing cumulative log-probability with a length penalty.">Beam Search</span>:</strong> Greedy decoding picks $\arg\max P(y_t \mid y_{&lt;t}, x)$ locally and can miss globally better sentences. Beam Search maintains the top-$B$ (e.g., $B=4$) partial hypotheses maximizing $\frac{1}{L^\alpha}\sum_{t=1}^L \log P(y_t \mid y_{&lt;t}, x)$ (with length penalty $\alpha \approx 0.6$).</li>
+          </ul>
+        </div>
+
+        <h3>The Final Bridge: From Classical Attention to Transformers</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mechanism</th>
+                <th>Scoring Formula</th>
+                <th>Recurrent Backbone?</th>
+                <th>Parallel Training?</th>
+                <th>Bridge to Modern DL</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Bahdanau (2015)</strong></td>
+                <td class="mono">$\mathbf{v}_a^\top \tanh(W_a \mathbf{s}_{t-1} + U_a \mathbf{h}_j)$</td>
+                <td>Yes (BiRNN + RNN)</td>
+                <td>No ($O(T)$ serial)</td>
+                <td>Invented differentiable soft alignment &amp; solved the Seq2Seq bottleneck.</td>
+              </tr>
+              <tr>
+                <td><strong>Luong Dot (2015)</strong></td>
+                <td class="mono">$\mathbf{s}_t^\top \mathbf{h}_j$</td>
+                <td>Yes (RNN + RNN)</td>
+                <td>No ($O(T)$ serial)</td>
+                <td>Proved fast dot-product scoring matches additive MLPs on GPUs.</td>
+              </tr>
+              <tr>
+                <td><strong>Transformer (2017)</strong></td>
+                <td class="mono">$\mathrm{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V$</td>
+                <td><strong>None! (Deleted RNNs)</strong></td>
+                <td><strong>Yes ($O(1)$ depth!)</strong></td>
+                <td>Turned Luong dot attention into <a href="../special-papers/01-attention-is-all-you-need.html">Paper 01: Attention Is All You Need →</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 4: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-4">
+        <span class="layer-badge">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
+        <h2>Computing Bahdanau Additive vs. Luong Dot Attention by Hand</h2>
+        <p>
+          Suppose our encoder produced 3 source vectors in $\mathbb{R}^2$:
+          $\mathbf{h}_1 = [1.0, 0.2]^\top$ (<code>"the"</code>), $\mathbf{h}_2 = [0.2, 1.0]^\top$ (<code>"black"</code>),
+          $\mathbf{h}_3 = [0.8, 0.8]^\top$ (<code>"cat"</code>), and our decoder query state is $\mathbf{s}_t = [0.1, 1.0]^\top$
+          (strongly aligned with coordinate 2!). Let us compute both attention mechanisms side-by-side!
+        </p>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">1</span> Bahdanau Additive ($W_a = U_a = I_2,\; \mathbf{v}_a = [0.5, 1.0]^\top$)</div>
+          $$\begin{aligned}
+          e_{t,1} &= [0.5, 1.0]\tanh([1.10, 1.20]^\top) = 0.5(0.8005) + 1.0(0.8337) = \mathbf{1.2339} \\[4pt]
+          e_{t,2} &= [0.5, 1.0]\tanh([0.30, 2.00]^\top) = 0.5(0.2913) + 1.0(0.9640) = \mathbf{1.1097} \\[4pt]
+          e_{t,3} &= [0.5, 1.0]\tanh([0.90, 1.80]^\top) = 0.5(0.7163) + 1.0(0.9468) = \mathbf{1.3050} \\[8pt]
+          \boldsymbol{\alpha}_{\text{Bah}} &= \mathrm{softmax}([1.2339, 1.1097, 1.3050]) = [\mathbf{0.3382},\; \mathbf{0.2987},\; \mathbf{0.3631}] \\[6pt]
+          \mathbf{c}_t^{\text{Bah}} &= 0.3382\mathbf{h}_1 + 0.2987\mathbf{h}_2 + 0.3631\mathbf{h}_3 = [\mathbf{0.6884},\; \mathbf{0.6568}]^\top.
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">2</span> Luong Multiplicative Dot ($e_{t,j} = \mathbf{s}_t^\top \mathbf{h}_j$)</div>
+          $$\begin{aligned}
+          e_{t,1} &= (0.1)(1.0) + (1.0)(0.2) = \mathbf{0.3000} \\[4pt]
+          e_{t,2} &= (0.1)(0.2) + (1.0)(1.0) = \mathbf{1.0200} \;\; (\text{Strongest match!}) \\[4pt]
+          e_{t,3} &= (0.1)(0.8) + (1.0)(0.8) = \mathbf{0.8800} \\[8pt]
+          \boldsymbol{\alpha}_{\text{Luong}} &= \mathrm{softmax}([0.30, 1.02, 0.88]) = [\mathbf{0.2066},\; \mathbf{0.4244},\; \mathbf{0.3690}] \\[6pt]
+          \mathbf{c}_t^{\text{Luong}} &= 0.2066\mathbf{h}_1 + 0.4244\mathbf{h}_2 + 0.3690\mathbf{h}_3 = [\mathbf{0.5867},\; \mathbf{0.7609}]^\top.
+          \end{aligned}$$
+        </div>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If...? Diagnostics on Classical Attention</div>
+          <ul>
+            <li><strong>Drop Softmax normalization ($\sum_j e_{t,j}\mathbf{h}_j$ directly):</strong> Longer sentences sum over more terms, causing $\|\mathbf{c}_t\|$ to grow uncontrollably with $T_x$ and destabilizing downstream layers!</li>
+            <li><strong>Train only with Teacher Forcing on long generation tasks:</strong> Exposure bias causes small decoding errors at test time to compound into repetitive or off-topic output.</li>
+            <li><strong>Keep the RNN underneath Attention:</strong> Even with $O(T_x \cdot T_y)$ attention, the Encoder and Decoder RNNs still execute strictly sequentially ($O(T_x + T_y)$ serial steps)—preventing full GPU parallelization until Vaswani et al. (2017) removed the RNN completely!</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 5: INTERACTIVE SEQ2SEQ ALIGNMENT & ATTENTION EXPLORER
+           ================================================================ -->
+      <section class="chapter-section" id="layer-5">
+        <span class="layer-badge">Layer 5 · Interactive Simulator</span>
+        <h2>Interactive Seq2Seq Alignment &amp; Attention Matrix Explorer</h2>
+        <p>
+          Pick a translation pair (watch the classic English→French word-order swap <code>"black cat"</code> →
+          <code>"chat noir"</code>!), switch between <strong>Fixed Bottleneck</strong>, <strong>Bahdanau Additive</strong>,
+          and <strong>Luong Dot</strong>, adjust Softmax temperature $\tau$, and <strong>click any target output word</strong>
+          on the canvas to inspect its live alignment arrows and context weights $\alpha_{t,j}$!
+        </p>
+
+        <div class="sim-card" id="seq2seq-sim">
+          <div class="sim-toolbar">
+            <div class="sim-control-group">
+              <span class="sim-label">Mode:</span>
+              <button type="button" class="sim-btn" data-mode="bottleneck">Fixed Bottleneck</button>
+              <button type="button" class="sim-btn active" data-mode="bahdanau">Bahdanau Additive</button>
+              <button type="button" class="sim-btn" data-mode="luong">Luong Dot</button>
+            </div>
+            <div class="sim-control-group">
+              <span class="sim-label">Pair:</span>
+              <button type="button" class="sim-btn active" data-pair="0">EN → FR (Swap)</button>
+              <button type="button" class="sim-btn" data-pair="1">EN → DE (Verb End)</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-canvas-wrap">
+              <canvas id="align-canvas" width="560" height="330" aria-label="Interactive Seq2Seq Attention Heatmap and Alignment Explorer"></canvas>
+            </div>
+
+            <div class="sim-panel">
+              <div class="sim-panel-section">
+                <div class="slider-row">
+                  <span>Temp $\tau$: <strong id="tau-label">1.00</strong></span>
+                  <input type="range" id="temp-slider" min="0.25" max="3.00" step="0.05" value="1.00" />
+                </div>
+                <div style="margin-top:0.75rem;">
+                  <div class="sim-label" style="margin-bottom:0.4rem;">Inspect Target Word $y_t$:</div>
+                  <div id="tgt-btn-row" style="display:flex;flex-wrap:wrap;gap:0.35rem;"></div>
+                </div>
+              </div>
+
+              <div class="sim-panel-section">
+                <div class="sim-label" style="margin-bottom:0.5rem;">Live Context Weights $\alpha_{t,j}$ for <strong id="active-tgt-word">"noir"</strong>:</div>
+                <div id="weight-bars"></div>
+              </div>
+
+              <p class="sim-hint">
+                Click <strong>Fixed Bottleneck</strong> to see why every target word is forced to read only the last source token $h_{T_x}$—then switch back to <strong>Bahdanau / Luong</strong> to watch the spotlight jump straight to the aligned source word!
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 6: FROM-SCRATCH PYTORCH CODE & GRADUATE VIVA
+           ================================================================ -->
+      <section class="chapter-section" id="layer-6">
+        <span class="layer-badge">Layer 6 · PyTorch Implementation &amp; Graduate Viva</span>
+        <h2>From-Scratch PyTorch `BahdanauAttention`, `LuongAttention` &amp; Decoder Step</h2>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">classical_attention.py — Pure PyTorch (Bahdanau 2015 &amp; Luong 2015)</span>
+            <button type="button" class="copy-code-btn">Copy</button>
+          </div>
+          <pre><code>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class BahdanauAttention(nn.Module):
+    """Eq. (1)–(3): Additive alignment e_{t,j} = v_a^T tanh(W_a s_{t-1} + U_a h_j)"""
+    def __init__(self, enc_dim: int, dec_dim: int, attn_dim: int):
+        super().__init__()
+        self.w_a = nn.Linear(dec_dim, attn_dim, bias=False)     # Projects s_{t-1}
+        self.u_a = nn.Linear(enc_dim, attn_dim, bias=False)     # Projects h_j
+        self.v_a = nn.Linear(attn_dim, 1, bias=False)           # Scalar energy score
+
+    def forward(self, s_prev: torch.Tensor, enc_out: torch.Tensor):
+        # s_prev: [B, dec_dim], enc_out: [B, T_x, enc_dim]
+        proj_s = self.w_a(s_prev).unsqueeze(1)                  # [B, 1, attn_dim]
+        proj_h = self.u_a(enc_out)                              # [B, T_x, attn_dim]
+        energies = self.v_a(torch.tanh(proj_s + proj_h)).squeeze(-1)  # Eq. (1): [B, T_x]
+        alpha = F.softmax(energies, dim=-1)                     # Eq. (2): [B, T_x]
+        context = torch.bmm(alpha.unsqueeze(1), enc_out).squeeze(1)   # Eq. (3): [B, enc_dim]
+        return context, alpha
+
+
+class LuongAttention(nn.Module):
+    """Luong (2015) General/Dot Multiplicative Attention: score(s_t, h_j) = s_t^T W_a h_j"""
+    def __init__(self, enc_dim: int, dec_dim: int, method: str = "general"):
+        super().__init__()
+        self.method = method
+        self.w_a = nn.Linear(enc_dim, dec_dim, bias=False) if method == "general" else None
+
+    def forward(self, s_t: torch.Tensor, enc_out: torch.Tensor):
+        # s_t: [B, dec_dim], enc_out: [B, T_x, enc_dim]
+        keys = self.w_a(enc_out) if self.w_a is not None else enc_out  # [B, T_x, dec_dim]
+        energies = torch.bmm(keys, s_t.unsqueeze(-1)).squeeze(-1)      # [B, T_x]
+        alpha = F.softmax(energies, dim=-1)                            # [B, T_x]
+        context = torch.bmm(alpha.unsqueeze(1), enc_out).squeeze(1)    # [B, enc_dim]
+        return context, alpha
+
+
+class AttentionDecoderStep(nn.Module):
+    """Single Bahdanau-style decoding step combining context c_t + token embedding."""
+    def __init__(self, vocab_size: int, emb_dim: int, enc_dim: int, dec_dim: int):
+        super().__init__()
+        self.embed = nn.Embedding(vocab_size, emb_dim)
+        self.attn = BahdanauAttention(enc_dim, dec_dim, attn_dim=dec_dim)
+        self.gru = nn.GRUCell(emb_dim + enc_dim, dec_dim)
+        self.out = nn.Linear(dec_dim + enc_dim, vocab_size)
+
+    def forward(self, prev_tok: torch.Tensor, s_prev: torch.Tensor, enc_out: torch.Tensor):
+        emb = self.embed(prev_tok)                              # [B, emb_dim]
+        c_t, alpha = self.attn(s_prev, enc_out)                 # [B, enc_dim], [B, T_x]
+        s_t = self.gru(torch.cat([emb, c_t], dim=-1), s_prev)   # [B, dec_dim]
+        logits = self.out(torch.cat([s_t, c_t], dim=-1))        # [B, vocab_size]
+        return logits, s_t, alpha</code></pre>
+        </div>
+
+        <h3>Graduate Viva Checkpoints</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q1.</span> Why did Sutskever et al.'s (2014) Seq2Seq suffer on sentences longer than 30 words even though it used deep 4-layer LSTMs?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Even with an LSTM's additive cell highway, squeezing an entire arbitrary-length source sentence into a single fixed-dimensional vector $\mathbf{c} = \mathbf{h}_{T_x}^{\text{enc}}$ creates a hard information-theoretic bottleneck: the fixed capacity of $\mathbf{c}$ cannot losslessly store 60 words of lexical and syntactic details.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q2.</span> Why does Bahdanau use a <em>Bidirectional</em> Encoder instead of a standard left-to-right Encoder?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              In a unidirectional left-to-right encoder, $\mathbf{h}_j$ only summarizes words $1 \dots j$ and knows nothing about words $j+1 \dots T_x$. Concatenating $\overrightarrow{\mathbf{h}}_j$ and $\overleftarrow{\mathbf{h}}_j$ ensures every annotation $\mathbf{h}_j$ captures the full surrounding context of word $j$—essential for disambiguating nouns, adjectives, and verbs before alignment.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q3.</span> What are the two concrete differences between Bahdanau Attention (2015) and Luong Dot Attention (2015)?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              First, Bahdanau computes alignment using the <em>previous</em> decoder state $\mathbf{s}_{t-1}$ and feeds $\mathbf{c}_t$ into the RNN update, whereas Luong advances the decoder to $\mathbf{s}_t$ first and uses $\mathbf{s}_t$ to compute $\mathbf{c}_t$. Second, Bahdanau uses an additive MLP ($\mathbf{v}_a^\top \tanh(W_a \mathbf{s} + U_a \mathbf{h}_j)$), whereas Luong Dot uses a single fast dot product $\mathbf{s}_t^\top \mathbf{h}_j$ (no extra weights, much faster on GPUs).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q4.</span> Why is exposure bias a problem during autoregressive decoding, and how does Beam Search help (and not help)?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Exposure bias occurs because Teacher Forcing always feeds ground-truth prefixes during training, so at test time the model is brittle when conditioning on its own mistakes. Beam Search reduces local greedy mistakes by keeping the top-$B$ highest cumulative log-probability paths alive—though it does not eliminate exposure bias itself (which motivated scheduled sampling and sequence-level RL).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q5.</span> Why does Beam Search need a length penalty $\frac{1}{L^\alpha}$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Because every token probability $P(y_t \mid \cdot) \le 1$ has a negative log-probability, summing more negative numbers always makes longer translations have lower raw log-likelihood! Without dividing by $L^\alpha$ (e.g., $\alpha \approx 0.6$), Beam Search systematically prefers unnaturally short, truncated translations.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q6.</span> What single architectural leap turns Luong Dot Attention into Vaswani et al.'s (2017) Transformer?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Deleting the Encoder and Decoder RNNs completely and using Scaled Dot-Product Attention ($\mathrm{softmax}(QK^\top / \sqrt{d_k})V$) not just <em>between</em> encoder and decoder (cross-attention), but also <em>inside</em> the encoder and decoder themselves (self-attention)—unlocking $O(1)$ parallel depth across the entire sequence! Continue straight to <a href="../special-papers/01-attention-is-all-you-need.html">Paper 01: Attention Is All You Need →</a>.
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Track A · Chapter 04 — Seq2Seq &amp; Classical Attention (Track A Complete!) · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Classical Lineage</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const canvas = document.getElementById('align-canvas');
+      const ctx = canvas.getContext('2d');
+      const tempSlider = document.getElementById('temp-slider');
+      const tauLabel = document.getElementById('tau-label');
+      const tgtBtnRow = document.getElementById('tgt-btn-row');
+      const weightBarsEl = document.getElementById('weight-bars');
+      const activeWordEl = document.getElementById('active-tgt-word');
+      const modeBtns = Array.from(document.querySelectorAll('[data-mode]'));
+      const pairBtns = Array.from(document.querySelectorAll('[data-pair]'));
+
+      const pairs = [
+        {
+          src: ['the', 'black', 'cat', 'slept'],
+          tgt: ['le', 'chat', 'noir', 'dormait'],
+          // Raw compatibility scores [T_y][T_x]: notice "chat"->cat(2) and "noir"->black(1)!
+          bah: [
+            [2.4, 0.4, 0.5, 0.1],
+            [0.5, 0.8, 2.6, 0.3],
+            [0.2, 2.7, 0.9, 0.2],
+            [0.1, 0.3, 0.6, 2.8]
+          ],
+          luo: [
+            [2.8, 0.2, 0.3, 0.0],
+            [0.3, 0.6, 3.0, 0.2],
+            [0.1, 3.1, 0.7, 0.1],
+            [0.0, 0.2, 0.4, 3.2]
+          ]
+        },
+        {
+          src: ['I', 'have', 'read', 'the', 'book'],
+          tgt: ['Ich', 'habe', 'das', 'Buch', 'gelesen'],
+          // German verb-final swap: "gelesen" -> "read" (2)!
+          bah: [
+            [2.6, 0.4, 0.2, 0.1, 0.1],
+            [0.5, 2.5, 0.5, 0.2, 0.2],
+            [0.1, 0.2, 0.3, 2.5, 0.8],
+            [0.1, 0.2, 0.4, 0.7, 2.7],
+            [0.2, 0.7, 2.8, 0.2, 0.5]
+          ],
+          luo: [
+            [3.0, 0.2, 0.1, 0.0, 0.0],
+            [0.3, 2.9, 0.4, 0.1, 0.1],
+            [0.0, 0.1, 0.2, 2.9, 0.6],
+            [0.0, 0.1, 0.2, 0.5, 3.1],
+            [0.1, 0.5, 3.2, 0.1, 0.3]
+          ]
+        }
+      ];
+
+      let mode = 'bahdanau';
+      let pairIdx = 0;
+      let activeRow = 2;
+
+      function softmax(arr, tau) {
+        const scaled = arr.map((v) => v / tau);
+        const m = Math.max.apply(null, scaled);
+        const ex = scaled.map((v) => Math.exp(v - m));
+        const s = ex.reduce((a, b) => a + b, 0);
+        return ex.map((v) => v / s);
+      }
+
+      function getMatrix() {
+        const p = pairs[pairIdx];
+        const tau = Number(tempSlider.value);
+        if (mode === 'bottleneck') {
+          return p.tgt.map(() => p.src.map((_, j) => (j === p.src.length - 1 ? 1.0 : 0.0)));
+        }
+        const raw = mode === 'bahdanau' ? p.bah : p.luo;
+        return raw.map((row) => softmax(row, tau));
+      }
+
+      function rebuildTgtButtons() {
+        const p = pairs[pairIdx];
+        if (activeRow >= p.tgt.length) activeRow = p.tgt.length - 1;
+        tgtBtnRow.innerHTML = '';
+        p.tgt.forEach((w, idx) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'sim-btn' + (idx === activeRow ? ' active' : '');
+          b.textContent = w;
+          b.addEventListener('click', () => {
+            activeRow = idx;
+            rebuildTgtButtons();
+            render();
+          });
+          tgtBtnRow.appendChild(b);
+        });
+      }
+
+      function render() {
+        const p = pairs[pairIdx];
+        const tau = Number(tempSlider.value);
+        tauLabel.textContent = tau.toFixed(2);
+        const mat = getMatrix();
+        const rowW = mat[activeRow];
+
+        activeWordEl.textContent = '"' + p.tgt[activeRow] + '"';
+        weightBarsEl.innerHTML = p.src.map((w, j) => {
+          const pct = (rowW[j] * 100).toFixed(1);
+          return '<div class="prob-row">' +
+            '<div class="prob-row-top"><span class="prob-class-name">' + w + '</span><span class="prob-metrics">' + pct + '%</span></div>' +
+            '<div class="prob-bar-track"><div class="prob-bar-fill" style="width:' + pct + '%;background:#d97706;"></div></div>' +
+          '</div>';
+        }).join('');
+
+        // Draw 2D heatmap on canvas
+        const W = canvas.width;
+        const H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        const Tx = p.src.length;
+        const Ty = p.tgt.length;
+        const cell = Math.min(54, Math.floor(260 / Math.max(Tx, Ty)));
+        const ox = 110;
+        const oy = 68;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 12.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const modeTitle = mode === 'bottleneck' ? 'Fixed Bottleneck (Only Last Token h_T!)' : mode === 'bahdanau' ? 'Bahdanau Additive Attention Matrix' : 'Luong Dot Attention Matrix';
+        ctx.fillText(modeTitle, W / 2, 24);
+
+        // Source column headers
+        for (let j = 0; j < Tx; j++) {
+          ctx.fillStyle = '#334155';
+          ctx.font = '700 11px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(p.src[j], ox + j * cell + cell / 2, oy - 12);
+        }
+
+        // Target rows + cells
+        for (let i = 0; i < Ty; i++) {
+          const isSel = i === activeRow;
+          ctx.fillStyle = isSel ? '#d97706' : '#334155';
+          ctx.font = (isSel ? '800' : '700') + ' 11px ui-monospace, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText((isSel ? '▶ ' : '') + p.tgt[i], ox - 12, oy + i * cell + cell / 2 + 4);
+
+          for (let j = 0; j < Tx; j++) {
+            const val = mat[i][j];
+            const x = ox + j * cell;
+            const y = oy + i * cell;
+            const r = Math.round(255 - val * 38);
+            const g = Math.round(251 - val * 132);
+            const b = Math.round(235 - val * 229);
+            ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+            ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+            ctx.strokeStyle = isSel ? '#d97706' : '#e2e8f0';
+            ctx.lineWidth = isSel ? 2.0 : 1.0;
+            ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
+
+            ctx.fillStyle = val > 0.55 ? '#ffffff' : '#0f172a';
+            ctx.font = '700 10.5px ui-monospace, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(val.toFixed(2), x + cell / 2, y + cell / 2 + 4);
+          }
+        }
+
+        // Bottom hint
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 10.5px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Click any row or target button to inspect c_t = ∑ α_{t,j} h_j', W / 2, H - 14);
+      }
+
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleY = canvas.height / rect.height;
+        const cy = (e.clientY - rect.top) * scaleY;
+        const p = pairs[pairIdx];
+        const cell = Math.min(54, Math.floor(260 / Math.max(p.src.length, p.tgt.length)));
+        const idx = Math.floor((cy - 68) / cell);
+        if (idx >= 0 && idx < p.tgt.length) {
+          activeRow = idx;
+          rebuildTgtButtons();
+          render();
+        }
+      });
+
+      modeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          mode = btn.getAttribute('data-mode');
+          modeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        });
+      });
+
+      pairBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pairIdx = Number(btn.getAttribute('data-pair'));
+          pairBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          activeRow = 2;
+          rebuildTgtButtons();
+          render();
+        });
+      });
+
+      tempSlider.addEventListener('input', render);
+      rebuildTgtButtons();
+      render();
+    })();
+  </script>
+</body>
+</html>
