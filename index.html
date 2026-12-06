@@ -68,10 +68,10 @@
           <div class="syllabus-progress-card">
             <div class="syllabus-progress-header">
               <span>Special Units (Foundations + Papers)</span>
-              <span class="syllabus-progress-count" id="special-count">Special Units: 2 / 11 Live</span>
+              <span class="syllabus-progress-count" id="special-count">Special Units: 3 / 12 Live</span>
             </div>
-            <div class="syllabus-progress-track" role="progressbar" aria-valuenow="2" aria-valuemin="0" aria-valuemax="11">
-              <div class="syllabus-progress-fill special-fill" id="special-bar" style="width: 18.18%;"></div>
+            <div class="syllabus-progress-track" role="progressbar" aria-valuenow="3" aria-valuemin="0" aria-valuemax="12">
+              <div class="syllabus-progress-fill special-fill" id="special-bar" style="width: 25.00%;"></div>
             </div>
           </div>
         </div>
@@ -87,14 +87,14 @@
               type="search"
               id="chapter-search"
               class="search-input"
-              placeholder="Search chapters, papers, proofs (e.g., Prototypical, MAML, LSTM, Vaswani, ResNet, DDPM, LoRA, SHAP)..."
+              placeholder="Search chapters, papers, proofs (e.g., Prototypical, MAML, LSTM, Vaswani, GPT-3, ResNet, DDPM, LoRA, SHAP)..."
               autocomplete="off"
             />
           </div>
 
           <div class="filter-chips" role="tablist" aria-label="Filter by unit or category">
-            <button type="button" class="filter-chip active" data-filter="all">All Chapters (26)</button>
-            <button type="button" class="filter-chip" data-filter="live">● Live Only (5)</button>
+            <button type="button" class="filter-chip active" data-filter="all">All Chapters (27)</button>
+            <button type="button" class="filter-chip" data-filter="live">● Live Only (6)</button>
             <button type="button" class="filter-chip" data-filter="frontier">✦ Modern Frontier (5)</button>
             <button type="button" class="filter-chip" data-filter="unit1">Unit I · Meta-Learning</button>
             <button type="button" class="filter-chip" data-filter="unit2">Unit II · Attention &amp; LLMs</button>
@@ -102,7 +102,7 @@
             <button type="button" class="filter-chip" data-filter="unit4">Unit IV · Graph Neural Nets</button>
             <button type="button" class="filter-chip" data-filter="unit5">Unit V · XAI &amp; Mech Interp</button>
             <button type="button" class="filter-chip" data-filter="special-foundations">📘 Foundations (4)</button>
-            <button type="button" class="filter-chip" data-filter="special-papers">📜 Paper Dissections (7)</button>
+            <button type="button" class="filter-chip" data-filter="special-papers">📜 Paper Dissections (8)</button>
           </div>
         </div>
       </div>
@@ -535,13 +535,13 @@
         <span class="special-divider-eyebrow">Companion Curriculum · Beyond the 5 Core Units</span>
         <h2>Special Units: Classical Lineage &amp; Landmark Paper Dissections</h2>
         <p>
-          Build rock-solid sequence-modeling intuition from N-grams to Bahdanau Attention, and read the 7 most influential
+          Build rock-solid sequence-modeling intuition from N-grams to Bahdanau Attention, and read the 8 most influential
           deep learning papers line-by-line with original section/equation numbers, interactive simulators, and 2026 updates.
         </p>
       </div>
       <div class="special-divider-badges">
         <span class="hero-stat-pill">Special Unit A · 4 Chapters</span>
-        <span class="hero-stat-pill">Special Unit B · 7 Papers</span>
+        <span class="hero-stat-pill">Special Unit B · 8 Papers</span>
       </div>
     </div>
 
@@ -662,7 +662,7 @@
           <span class="unit-num">Special Unit B</span>
           <h2>Landmark Research Papers (Line-by-Line Dissections)</h2>
         </div>
-        <span class="unit-count">1 / 7 Live</span>
+        <span class="unit-count">2 / 8 Live</span>
       </div>
 
       <div class="chapter-grid">
@@ -827,6 +827,30 @@
           </div>
           <span class="chapter-cta-planned"><span>special-papers/07-lora-low-rank-adaptation.html</span><span>Queued</span></span>
         </article>
+
+        <a
+          class="chapter-card is-live"
+          href="special-papers/08-gpt3-few-shot-learners.html"
+          data-unit="special-papers"
+          data-status="live"
+          data-frontier="false"
+          data-search="special unit b paper dissection brown 2020 gpt-3 language models are few-shot learners in-context learning scaling laws table 2.1 table 2.2 unconditional normalization data contamination chinchilla"
+        >
+          <div class="chapter-card-top">
+            <span class="chapter-code">PAPER 08 · 2020</span>
+            <span class="status-badge live">Live</span>
+          </div>
+          <h3>Language Models are Few-Shot Learners (GPT-3 — Brown et al., 2020)</h3>
+          <p>
+            Dissection of §1–§5: Figure 2.1 In-Context Meta-Learning, Tables 2.1–2.2 (125M–175B &amp; 300B token mix), §2.4 likelihood normalization, power-law scaling curves, contamination, interactive Scaling Lab, and 2026 Chinchilla/RLHF upgrades.
+          </p>
+          <div class="chapter-tags">
+            <span class="tag core">NeurIPS 2020</span>
+            <span class="tag math">§2.4 &amp; Scaling</span>
+            <span class="tag sim">GPT-3 Lab</span>
+          </div>
+          <span class="chapter-cta-btn">Launch Paper Dissection →</span>
+        </a>
       </div>
     </section>
 
