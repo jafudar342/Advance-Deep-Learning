@@ -87,7 +87,15 @@
     { title: 'Semi-Supervised GCN (Kipf & Welling, 2017)', unit: 'Track B · Paper 05', path: 'special-papers/05-gcn-kipf-welling.html', status: 'planned', tags: 'kipf welling 2017 gcn chebyshev' },
     { title: 'Denoising Diffusion Probabilistic Models (DDPM — Ho et al., 2020)', unit: 'Track B · Paper 06', path: 'special-papers/06-ddpm-diffusion-paper.html', status: 'planned', tags: 'ho 2020 ddpm diffusion elbo' },
     { title: 'LoRA: Low-Rank Adaptation of LLMs (Hu et al., 2021)', unit: 'Track B · Paper 07', path: 'special-papers/07-lora-low-rank-adaptation.html', status: 'planned', tags: 'hu 2021 lora low-rank peft' },
-    { title: 'Language Models are Few-Shot Learners (GPT-3 — Brown et al., 2020)', unit: 'Track B · Paper 08', path: 'special-papers/08-gpt3-few-shot-learners.html', status: 'live', tags: 'brown 2020 gpt-3 few-shot in-context scaling laws chinchilla contamination' }
+    { title: 'Language Models are Few-Shot Learners (GPT-3 — Brown et al., 2020)', unit: 'Track B · Paper 08', path: 'special-papers/08-gpt3-few-shot-learners.html', status: 'live', tags: 'brown 2020 gpt-3 few-shot in-context scaling laws chinchilla contamination' },
+    { title: 'An Image is Worth 16×16 Words (ViT — Dosovitskiy et al., 2021)', unit: 'Track B · Paper 09', path: 'special-papers/09-vit-an-image-is-worth-16x16-words.html', status: 'planned', tags: 'dosovitskiy 2021 vit vision transformer patch embedding inductive bias iclr' },
+    { title: 'Training Compute-Optimal LLMs (Chinchilla — Hoffmann et al., 2022)', unit: 'Track B · Paper 10', path: 'special-papers/10-chinchilla-compute-optimal-llms.html', status: 'planned', tags: 'hoffmann 2022 chinchilla compute-optimal scaling laws isoflop 20 tokens per parameter' },
+    { title: 'FlashAttention: Fast and Memory-Efficient Exact Attention (Dao et al., 2022)', unit: 'Track B · Paper 11', path: 'special-papers/11-flashattention-io-aware.html', status: 'planned', tags: 'dao 2022 flashattention io-aware sram hbm tiling online softmax neurips' },
+    { title: 'Toy Models of Superposition (Elhage et al., 2022)', unit: 'Track B · Paper 12', path: 'special-papers/12-toy-models-of-superposition.html', status: 'planned', tags: 'elhage 2022 anthropic superposition polysemanticity mechanistic interpretability sparsity' },
+    { title: 'Flow Matching for Generative Modeling (Lipman et al., 2023)', unit: 'Track B · Paper 13', path: 'special-papers/13-flow-matching-generative-modeling.html', status: 'planned', tags: 'lipman 2023 flow matching continuous normalizing flows cnf optimal transport rectified flow iclr' },
+    { title: 'Direct Preference Optimization (DPO — Rafailov et al., 2023)', unit: 'Track B · Paper 14', path: 'special-papers/14-dpo-direct-preference-optimization.html', status: 'planned', tags: 'rafailov 2023 dpo direct preference optimization rlhf bradley-terry kl alignment neurips' },
+    { title: 'Mamba: Linear-Time Sequence Modeling with Selective State Spaces (Gu & Dao, 2023)', unit: 'Track B · Paper 15', path: 'special-papers/15-mamba-selective-state-spaces.html', status: 'planned', tags: 'gu dao 2023 mamba ssm state space model selective scan linear time hardware aware' },
+    { title: 'DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via RL (DeepSeek-AI, 2025)', unit: 'Track B · Paper 16', path: 'special-papers/16-deepseek-r1-reasoning-rl.html', status: 'planned', tags: 'deepseek r1 2025 nature grpo reinforcement learning reasoning chain of thought aha moment' }
   ];
 
   function initGlobalSearch() {
@@ -102,7 +110,7 @@
       '<div class="search-modal">' +
         '<div class="search-modal-header">' +
           '<span aria-hidden="true">🔍</span>' +
-          '<input type="search" class="search-modal-input" placeholder="Search 27 chapters & papers (e.g., MAML, GPT-3, Vaswani, Word2Vec, RoPE)..." autocomplete="off" />' +
+          '<input type="search" class="search-modal-input" placeholder="Search 35 chapters & papers (e.g., MAML, GPT-3, ViT, FlashAttention, DPO, Mamba, DeepSeek-R1)..." autocomplete="off" />' +
           '<button type="button" class="search-modal-close">ESC</button>' +
         '</div>' +
         '<div class="search-modal-results"></div>' +
