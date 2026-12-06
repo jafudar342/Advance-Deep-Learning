@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Special A · Ch 1: Neural Language Models &amp; Word Embeddings — Advanced Deep Learning (CAI602C)</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-special-foundations">
+  <!-- Sticky Frosted-Glass Navbar (Zero GitHub Repo Links) -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-back-link" href="../index.html">← Back to Course Hub</a>
+        <span class="nav-emblem">ADL</span>
+        <span class="nav-breadcrumb"><strong>Special Unit A · Ch 01</strong> — Neural Language Models &amp; Word Embeddings</span>
+      </div>
+
+      <div class="study-timer" data-study-timer role="timer" aria-live="off">
+        <span class="timer-dot" aria-hidden="true"></span>
+        <span class="timer-label">Study</span>
+        <span class="timer-display" data-timer-display>00:00</span>
+        <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+        <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+      </div>
+    </div>
+    <div class="reading-progress-track">
+      <div class="reading-progress-bar" data-reading-progress></div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Chapter Contents</div>
+      <ul class="toc-list">
+        <li><a href="#layer-1">1. Why N-Grams &amp; One-Hot Fail</a></li>
+        <li><a href="#layer-2">2. Semantic Geometry First</a></li>
+        <li><a href="#layer-3">3. Bengio, Word2Vec &amp; GloVe</a></li>
+        <li><a href="#layer-4">4. Worked Skip-Gram NS Step</a></li>
+        <li><a href="#layer-5">5. Interactive Embedding Lab</a></li>
+        <li><a href="#layer-6">6. PyTorch Code &amp; Viva</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Special Unit A · Chapter 01</span>
+          <span class="meta-pill secondary">Classical DL &amp; Sequence Lineage</span>
+          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+        </div>
+        <h1>Neural Language Models &amp; Word Embeddings: From N-Grams to Word2Vec &amp; GloVe</h1>
+        <p class="chapter-abstract">
+          How do you turn discrete dictionary words into geometry that neural networks can understand? Starting from
+          ordinary autocomplete and the Chain Rule of Probability, we trace why counting N-grams hits a brick wall,
+          how Bengio (2003) invented learned word vectors, and how Word2Vec Negative Sampling and GloVe turned text
+          into arithmetic meaning ($\vec{\text{king}} - \vec{\text{man}} + \vec{\text{woman}} \approx \vec{\text{queen}}$).
+        </p>
+      </header>
+
+      <!-- Math & Jargon Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in This Chapter (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Key Concepts &amp; Jargon (Plain English)</h4>
+            <ul class="warmup-list">
+              <li><strong>Language Model (LM):</strong> A probability machine that scores how natural a sentence is by predicting each next word given all previous words.</li>
+              <li><strong>Chain Rule of Probability:</strong> Breaking the probability of a whole sentence into a chain of step-by-step next-word predictions multiplied together.</li>
+              <li><strong>N-gram &amp; Markov Assumption:</strong> A classical shortcut that guesses the next word by counting how often the last $n-1$ words appeared together in a corpus, ignoring all earlier context.</li>
+              <li><strong>Sparsity (Zero-Probability Problem):</strong> Most perfectly valid 5-word sentences have never appeared verbatim in a dataset, so raw counts assign them $0\%$ probability.</li>
+              <li><strong>One-Hot Vector &amp; Orthogonality:</strong> Representing word #42 as a giant list of zeros with a single `1` in slot 42. Any two different one-hot words have dot product $0$ ("orthogonal" = zero shared similarity).</li>
+              <li><strong>Word Embedding / Lookup Table:</strong> A compact, learned list of $d$ real numbers (e.g., $d=300$) per word where similar words share nearby coordinates.</li>
+              <li><strong>Softmax Bottleneck:</strong> Computing a probability over $|V| = 100{,}000$ vocabulary words requires summing $100{,}000$ exponentials at every single training step.</li>
+              <li><strong>Skip-Gram vs. CBOW:</strong> Skip-Gram predicts surrounding context words from a center word; CBOW predicts the center word from the average of its neighbors.</li>
+              <li><strong>Negative Sampling:</strong> Replacing a massive $|V|$-way Softmax with $k+1$ tiny binary yes/no sigmoid classifiers (1 real neighbor + $k$ random noise words).</li>
+              <li><strong>GloVe &amp; Co-occurrence Matrix:</strong> Counting how often every pair of words $(i, j)$ appears near each other globally across the entire corpus and fitting embeddings to match $\log X_{ij}$.</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Math Symbols Decoded</h4>
+            <ul class="warmup-list">
+              <li><strong>$P(w_1, \dots, w_T)$ :</strong> Joint probability of seeing the exact sequence of $T$ words $w_1, w_2, \dots, w_T$ in order.</li>
+              <li><strong>$\prod_{t=1}^T$ :</strong> Big-Pi — multiply all terms from $t = 1$ to $t = T$ (the multiplication cousin of $\sum$).</li>
+              <li><strong>$w_{&lt;t}$ :</strong> Shorthand for all earlier words $(w_1, w_2, \dots, w_{t-1})$ before position $t$.</li>
+              <li><strong>$|V|$ :</strong> Vocabulary size — total number of unique words/tokens in the dictionary (e.g., $50{,}000$).</li>
+              <li><strong>$C \in \mathbb{R}^{|V| \times d}$ :</strong> Embedding lookup matrix: $|V|$ rows (one per word), each row a $d$-dimensional vector.</li>
+              <li><strong>$\mathbf{v}_c,\; \mathbf{u}_o$ :</strong> Word2Vec center-word vector ($\mathbf{v}_c$) and outside/context-word vector ($\mathbf{u}_o$).</li>
+              <li><strong>$\sigma(z) = \frac{1}{1 + e^{-z}}$ :</strong> Sigmoid function — squashes any real number $z \in (-\infty, \infty)$ into a probability in $(0, 1)$.</li>
+              <li><strong>$\mathbb{E}_{w \sim P_n}[\cdot]$ :</strong> Average value over random noise words $w$ drawn from noise distribution $P_n$.</li>
+              <li><strong>$X_{ij},\; P_{ik}$ :</strong> Global count of how often word $j$ appears near word $i$, and conditional probability $X_{ik} / \sum_m X_{im}$.</li>
+              <li><strong>$\top$ :</strong> Transpose — flips a column vector into a row vector so $\mathbf{u}^\top \mathbf{v} = \sum_r u_r v_r$ is the dot product.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <!-- ================================================================
+           LAYER 1: FIRST-PRINCIPLES MOTIVATION
+           ================================================================ -->
+      <section class="chapter-section" id="layer-1">
+        <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
+        <h2>What Is a Language Model, and Why Classical N-Grams Collapse</h2>
+
+        <p>
+          Every time your phone keyboard suggests the next word as you type <em>"The cat sat on the ___"</em>, it is running a
+          <span class="glossary-term" data-def="A probabilistic model that assigns a likelihood score to any sequence of words by predicting the probability distribution of each next word given the words before it.">Language Model</span>.
+          Formally, a language model answers one question: <strong>what is the probability $P(w_1, w_2, \dots, w_T)$ of seeing
+          this exact sequence of $T$ words?</strong>
+        </p>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Ground-Zero Refresher: The Chain Rule of Probability</div>
+          <p>
+            How do you compute the chance that two events $A$ and $B$ both happen? By definition of conditional probability,
+            $P(A, B) = P(A) \cdot P(B \mid A)$ ("probability $A$ happens, times probability $B$ happens <em>given</em> $A$ already happened").
+            Repeat that rule word-by-word across an entire sentence of length $T$, and you get the exact
+            <span class="glossary-term" data-def="An exact probability identity (no approximation!) that factors the joint probability of a sequence into a product of next-word conditional probabilities.">Chain Rule of Probability</span>:
+          </p>
+        </div>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Autoregressive Language Modeling (Exact Chain Rule)</span>
+            <span class="eq-num-badge">Eq. (1)</span>
+          </div>
+          <div class="eq-card-body">
+            $$P(w_1, w_2, \dots, w_T) = P(w_1)\cdot P(w_2 \mid w_1)\cdots P(w_T \mid w_1, \dots, w_{T-1}) = \prod_{t=1}^{T} P(w_t \mid w_{&lt;t})$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> The probability of an entire sentence equals the probability of the 1st word, times the probability of the 2nd word given the 1st, times the probability of the 3rd word given the first two, and so on all the way to word $T$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Every Symbol Decoded</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>How to Read It Out Loud</th><th>Meaning</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$P(w_1,\dots,w_T)$</td><td>"joint probability of words $w_1$ through $w_T$"</td><td>A number in $[0,1]$ measuring how plausible the whole sentence is</td></tr>
+                <tr><td class="sym-col">$\prod_{t=1}^T$</td><td>"product from $t=1$ to $T$"</td><td>Multiply all $T$ probabilities together</td></tr>
+                <tr><td class="sym-col">$w_{&lt;t}$</td><td>"all words strictly before step $t$"</td><td>Shorthand for the prefix $(w_1, w_2, \dots, w_{t-1})$</td></tr>
+                <tr><td class="sym-col">$P(w_t \mid w_{&lt;t})$</td><td>"probability of word $w_t$ given prefix $w_{&lt;t}$"</td><td>Next-word probability distribution over all $|V|$ dictionary words</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3>How Classical N-Gram Models Tried to Estimate $P(w_t \mid w_{&lt;t})$ — And Why They Failed</h3>
+        <p>
+          Before neural networks, NLP systems simplified $P(w_t \mid w_{&lt;t})$ using the
+          <span class="glossary-term" data-def="Assuming the next word depends ONLY on the most recent (n - 1) words, completely ignoring everything earlier in the sentence.">Markov ($n$-gram) assumption</span>:
+          pretend the next word only depends on the last $n-1$ words, and estimate its probability by literally counting phrase frequencies in a text corpus:
+          $$P_{\text{ngram}}(w_t \mid w_{t-n+1}, \dots, w_{t-1}) = \frac{\text{Count}(w_{t-n+1}, \dots, w_{t-1}, w_t)}{\text{Count}(w_{t-n+1}, \dots, w_{t-1})}.$$
+        </p>
+
+        <div class="callout warning">
+          <div class="callout-title">Three Fatal Failure Modes of Classical N-Grams &amp; One-Hot Encoding</div>
+          <p>Why did counting N-grams hit an insurmountable wall, even on billions of words of text?</p>
+        </div>
+
+        <ol>
+          <li>
+            <strong>Curse of Dimensionality ($|V|^n$ Explosion):</strong>
+            With a realistic vocabulary of $|V| = 100{,}000$ words, a 5-gram table has $100{,}000^5 = 10^{25}$ possible
+            5-word combinations—more than the number of grains of sand on Earth! You can never store or observe them all.
+          </li>
+          <li>
+            <strong><span class="glossary-term" data-def="When a completely grammatical phrase never occurred verbatim in the training text, its raw count is 0, causing the entire sentence's product probability to collapse to 0.">Sparsity (Zero-Probability Collapse)</span>:</strong>
+            Suppose your training corpus contains <em>"The <strong>cat</strong> was walking in the bedroom"</em> $50$ times,
+            but never once contains <em>"The <strong>dog</strong> was walking in the bedroom"</em>. Because the exact 7-gram
+            count is $0$, an N-gram model assigns $P = 0$ to the dog sentence—it has <strong>zero ability to transfer knowledge</strong>
+            between similar words!
+          </li>
+          <li>
+            <strong><span class="glossary-term" data-def="A vector of length |V| with a single 1 at the word's dictionary index and 0 everywhere else. Any two distinct words have dot product 0 (perpendicular / orthogonal).">One-Hot Orthogonality</span>:</strong>
+            If we represent words as one-hot vectors $\mathbf{e}_{\text{cat}} = [1,0,0,\dots]^\top$ and
+            $\mathbf{e}_{\text{dog}} = [0,1,0,\dots]^\top$, their dot product is $\mathbf{e}_{\text{cat}}^\top \mathbf{e}_{\text{dog}} = 0$—the
+            exact same $0$ similarity as $\mathbf{e}_{\text{cat}}^\top \mathbf{e}_{\text{refrigerator}} = 0$. One-hot IDs carry
+            <em>zero geometric notion of meaning</em>.
+          </li>
+        </ol>
+      </section>
+
+      <!-- ================================================================
+           LAYER 2: INTUITIVE GEOMETRY FIRST
+           ================================================================ -->
+      <section class="chapter-section" id="layer-2">
+        <span class="layer-badge teal">Layer 2 · Intuitive Geometry First</span>
+        <h2>From Perpendicular One-Hot IDs to Semantic Geometry</h2>
+
+        <div class="callout intuition">
+          <div class="callout-title">The Distributional Hypothesis (Firth, 1957): "You Shall Know a Word by the Company It Keeps"</div>
+          <p>
+            Instead of treating every word as an isolated ID number, map each word $w$ to a dense coordinate vector
+            $\mathbf{v}_w \in \mathbb{R}^d$ (called a
+            <span class="glossary-term" data-def="A learned dense vector of d real numbers (typically d = 100 to 4096) representing a word's meaning as a point in continuous space.">word embedding</span>).
+            If <code>cat</code> and <code>dog</code> appear in almost the same surrounding sentences (<em>"fed the ___"</em>,
+            <em>"pet the ___"</em>), training pushes their vectors close together—so anything the network learns about
+            <code>cat</code> automatically transfers to <code>dog</code>!
+          </p>
+        </div>
+
+        <!-- SVG 1: One-Hot Orthogonality vs Continuous Semantic Space -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 960 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One-hot orthogonal vectors vs dense semantic embedding space">
+            <defs>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8" />
+              </marker>
+              <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0891b2" />
+              </marker>
+              <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48" />
+              </marker>
+            </defs>
+
+            <!-- Panel A: One-Hot Orthogonality (x: 14..458) -->
+            <rect x="14" y="14" width="444" height="250" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
+            <text x="32" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#334155">A. One-Hot Vectors (Perpendicular / Zero Similarity)</text>
+
+            <!-- 3D-style orthogonal axes from origin (175, 195) -->
+            <line x1="175" y1="195" x2="175" y2="74" stroke="#1d4ed8" stroke-width="2.4" marker-end="url(#arr-blue)" />
+            <line x1="175" y1="195" x2="310" y2="195" stroke="#0891b2" stroke-width="2.4" marker-end="url(#arr-cyan)" />
+            <line x1="175" y1="195" x2="96" y2="236" stroke="#e11d48" stroke-width="2.4" marker-end="url(#arr-rose)" />
+
+            <text x="186" y="84" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1d4ed8">cat = [1, 0, 0]</text>
+            <text x="318" y="199" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0891b2">dog = [0, 1, 0]</text>
+            <text x="30" y="250" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#e11d48">car = [0, 0, 1]</text>
+
+            <!-- Right-angle symbol -->
+            <rect x="175" y="181" width="14" height="14" fill="none" stroke="#94a3b8" stroke-width="1.4" />
+            <rect x="242" y="108" width="194" height="52" rx="8" fill="#fff1f2" stroke="#fecdd3" />
+            <text x="339" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#be123c">cat · dog = 0.00</text>
+            <text x="339" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#be123c">cat · car = 0.00</text>
+
+            <!-- Panel B: Continuous Embedding Space + Analogy Parallelogram (x: 482..946, 24px gap) -->
+            <rect x="482" y="14" width="464" height="250" rx="12" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.6" />
+            <text x="500" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#1d4ed8">B. Dense Embedding Space (Semantic Clusters &amp; Analogies)</text>
+
+            <!-- Animals cluster -->
+            <ellipse cx="578" cy="196" rx="68" ry="38" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.3" stroke-dasharray="4 3" />
+            <circle cx="556" cy="188" r="6.5" fill="#1d4ed8" />
+            <text x="530" y="182" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">cat</text>
+            <circle cx="598" cy="202" r="6.5" fill="#1d4ed8" />
+            <text x="608" y="206" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">dog</text>
+            <text x="578" y="248" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#1d4ed8">cos(cat, dog) ≈ 0.89</text>
+
+            <!-- Royalty / Gender Parallelogram -->
+            <line x1="704" y1="162" x2="848" y2="162" stroke="#0891b2" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-cyan)" />
+            <line x1="726" y1="86" x2="870" y2="86" stroke="#0891b2" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-cyan)" />
+            <line x1="704" y1="162" x2="725" y2="92" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 3" />
+            <line x1="854" y1="162" x2="875" y2="92" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 3" />
+
+            <circle cx="704" cy="162" r="7" fill="#0f172a" />
+            <text x="692" y="182" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0f172a">man</text>
+            <circle cx="854" cy="162" r="7" fill="#0f172a" />
+            <text x="840" y="182" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0f172a">woman</text>
+            <circle cx="726" cy="86" r="7.5" fill="#1d4ed8" />
+            <text x="712" y="72" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#1d4ed8">king</text>
+            <circle cx="876" cy="86" r="7.5" fill="#e11d48" />
+            <text x="860" y="72" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#e11d48">queen</text>
+
+            <text x="798" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#0e7490">+ gender vector</text>
+            <rect x="688" y="216" width="234" height="30" rx="15" fill="#ecfeff" stroke="#67e8f9" />
+            <text x="805" y="235" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#0e7490">king − man + woman ≈ queen</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1.1 — Orthogonality vs. Semantic Geometry:</strong> (A) One-hot vectors place every word on its own
+            perpendicular axis, so <code>cat</code> and <code>dog</code> share zero similarity. (B) Dense embeddings cluster
+            related concepts and encode relational concepts (like gender or tense) as consistent vector offsets.
+          </figcaption>
+        </figure>
+
+        <!-- SVG 2: Bengio (2003) Neural LM vs Word2Vec Skip-Gram NS -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 960 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bengio 2003 Neural Language Model vs Word2Vec Skip-Gram Negative Sampling">
+            <!-- Panel A: Bengio 2003 (x: 14..468) -->
+            <rect x="14" y="14" width="454" height="250" rx="12" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.6" />
+            <text x="32" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#1d4ed8">A. Bengio (2003) Neural Probabilistic LM</text>
+
+            <!-- Context inputs -->
+            <rect x="34" y="206" width="76" height="32" rx="6" fill="#eff6ff" stroke="#93c5fd" />
+            <text x="72" y="226" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">w_(t-2)</text>
+            <rect x="128" y="206" width="76" height="32" rx="6" fill="#eff6ff" stroke="#93c5fd" />
+            <text x="166" y="226" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">w_(t-1)</text>
+
+            <!-- Lookup Table C -->
+            <rect x="34" y="144" width="170" height="36" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6" />
+            <text x="119" y="166" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#1e3a8a">Lookup C [|V| × d]</text>
+            <line x1="72" y1="206" x2="72" y2="184" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-blue)" />
+            <line x1="166" y1="206" x2="166" y2="184" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-blue)" />
+
+            <!-- Concat + Hidden tanh -->
+            <rect x="234" y="144" width="210" height="36" rx="8" fill="#ecfeff" stroke="#0891b2" stroke-width="1.6" />
+            <text x="339" y="166" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0e7490">Hidden: tanh(Hx + d) [h]</text>
+            <line x1="204" y1="162" x2="230" y2="162" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-blue)" />
+
+            <!-- Bottleneck Softmax -->
+            <rect x="234" y="68" width="210" height="44" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.8" />
+            <text x="339" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#be123c">Softmax over |V| words</text>
+            <text x="339" y="104" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#9f1239">Bottleneck: O(|V| · h) per token!</text>
+            <line x1="339" y1="144" x2="339" y2="116" stroke="#e11d48" stroke-width="2" marker-end="url(#arr-rose)" />
+
+            <!-- Panel B: Word2Vec Skip-Gram + Negative Sampling (x: 492..946, 24px gap) -->
+            <rect x="492" y="14" width="454" height="250" rx="12" fill="#ffffff" stroke="#a5f3fc" stroke-width="1.6" />
+            <text x="510" y="40" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0e7490">B. Word2Vec Skip-Gram + Negative Sampling (O(k·d))</text>
+
+            <!-- Center Word -->
+            <rect x="516" y="128" width="114" height="44" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2" />
+            <text x="573" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#1d4ed8">Center v_c</text>
+            <text x="573" y="164" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#475569">"king" [d]</text>
+
+            <!-- Positive Context -->
+            <rect x="720" y="66" width="204" height="40" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />
+            <text x="822" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#047857">+ Context u_o ("queen")</text>
+            <text x="822" y="99" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#065f46">PULL closer: max σ(u_oᵀ v_c)</text>
+
+            <!-- Negative Samples -->
+            <rect x="720" y="132" width="204" height="40" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.6" />
+            <text x="822" y="150" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#be123c">− Noise u_n1 ("apple")</text>
+            <text x="822" y="165" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#9f1239">PUSH apart: max σ(−u_n1ᵀ v_c)</text>
+
+            <rect x="720" y="196" width="204" height="40" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.6" />
+            <text x="822" y="214" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#be123c">− Noise u_n2 ("car")</text>
+            <text x="822" y="229" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#9f1239">PUSH apart: max σ(−u_n2ᵀ v_c)</text>
+
+            <!-- Connectors -->
+            <line x1="630" y1="140" x2="716" y2="88" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-cyan)" />
+            <line x1="630" y1="150" x2="716" y2="152" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-rose)" />
+            <line x1="630" y1="160" x2="716" y2="214" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-rose)" />
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1.2 — Solving the $|V|$-Way Softmax Bottleneck:</strong> (A) Bengio (2003) pioneered learned lookup
+            embeddings $C$, but its output layer still had to score all $|V|$ words per token. (B) Word2Vec drops the hidden
+            layer and replaces the $|V|$-way Softmax with $k+1$ tiny binary dot-product classifiers (1 real neighbor + $k$ random negatives).
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ================================================================
+           LAYER 3: ZERO-SKIP MATHEMATICAL DERIVATIONS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-3">
+        <span class="layer-badge violet">Layer 3 · Zero-Skip Mathematical Derivations</span>
+        <h2>Bengio (2003), Word2Vec Negative Sampling &amp; GloVe</h2>
+
+        <!-- 3.1 Bengio 2003 -->
+        <h3>3.1 Bengio et al. (2003): The Neural Probabilistic Language Model</h3>
+        <p>
+          Yoshua Bengio and colleagues solved the N-gram sparsity crisis in 2003 with a deceptively clean idea: assign every
+          word $i \in \{1,\dots,|V|\}$ a learnable row $\mathbf{C}(i) \in \mathbb{R}^d$ in a shared
+          <span class="glossary-term" data-def="A trainable weight matrix C of shape [|V|, d] where row i stores the d-dimensional coordinate vector of word i—identical to nn.Embedding(|V|, d) in PyTorch.">lookup table</span>
+          $C \in \mathbb{R}^{|V| \times d}$. To predict word $w_t$ from the previous $n-1$ words, concatenate their $n-1$
+          word vectors into one vector $\mathbf{x} \in \mathbb{R}^{(n-1)d}$ and pass it through a standard neural layer:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Bengio (2003) Neural Probabilistic Language Model</span>
+            <span class="eq-num-badge">Eq. (2)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathbf{x} &= \big[\, C(w_{t-n+1});\; \dots;\; C(w_{t-1}) \,\big] \;\in\; \mathbb{R}^{(n-1)d} && \text{(Lookup \& Concatenate)} \\[6pt]
+            \mathbf{h} &= \tanh(H \mathbf{x} + \mathbf{d}) \;\in\; \mathbb{R}^{h} && \text{(Hidden Nonlinear Layer)} \\[6pt]
+            \mathbf{y} &= \mathbf{b} + W \mathbf{x} + U \mathbf{h} \;\in\; \mathbb{R}^{|V|} && \text{(Output Logits)} \\[6pt]
+            P(w_t = i \mid w_{&lt;t}) &= \frac{e^{y_i}}{\sum_{j=1}^{|V|} e^{y_j}} && \text{(Full Vocabulary Softmax)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Look up the learned vectors for the last $n-1$ words, glue them side-by-side, mix them through a hidden `tanh` layer to produce one logit score for every word in the dictionary, and normalize those $|V|$ scores into next-word probabilities with Softmax.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Tensor Shape Trace</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$C$</td><td>Shared word embedding table</td><td class="shape-col">[|V|, d]</td></tr>
+                <tr><td class="sym-col">$\mathbf{x}$</td><td>Concatenated context window embeddings</td><td class="shape-col">[(n-1)·d]</td></tr>
+                <tr><td class="sym-col">$H,\; \mathbf{h}$</td><td>Hidden projection weight &amp; hidden state</td><td class="shape-col">H: [h, (n-1)d], h: [h]</td></tr>
+                <tr><td class="sym-col">$U,\; \mathbf{y}$</td><td>Output vocabulary matrix &amp; raw logits</td><td class="shape-col">U: [|V|, h], y: [|V|]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          <strong>Why the $|V|$-way Softmax became the bottleneck:</strong> Look at $U \mathbf{h}$ and $\sum_{j=1}^{|V|} e^{y_j}$.
+          When $|V| = 100{,}000$ and $h = 512$, computing the output layer alone takes $51.2$ million multiplications
+          <em>for every single word token</em>—making training on multi-billion-word corpora painfully slow.
+        </p>
+
+        <!-- 3.2 Word2Vec -->
+        <h3>3.2 Word2Vec: Skip-Gram, CBOW &amp; Negative Sampling (Mikolov et al., 2013)</h3>
+        <p>
+          Mikolov et al. asked: <em>"If our main goal is learning high-quality word embeddings quickly on billions of words,
+          do we even need a heavy `tanh` hidden layer or a full $|V|$-way Softmax?"</em>
+          They proposed two ultra-fast log-linear models:
+          <strong>CBOW</strong> (predict center word from the average of surrounding words) and
+          <strong>Skip-Gram</strong> (given a center word $c$, predict every surrounding context word $o$ inside window $\pm m$).
+          Each word $w$ gets two tiny vectors: a <strong>center vector $\mathbf{v}_w \in \mathbb{R}^d$</strong> and an
+          <strong>outside/context vector $\mathbf{u}_w \in \mathbb{R}^d$</strong>.
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Full Skip-Gram Softmax Probability (Still Expensive: $O(|V| \cdot d)$)</span>
+            <span class="eq-num-badge">Eq. (3)</span>
+          </div>
+          <div class="eq-card-body">
+            $$P(o \mid c) = \frac{\exp(\mathbf{u}_o^\top \mathbf{v}_c)}{\sum_{w=1}^{|V|} \exp(\mathbf{u}_w^\top \mathbf{v}_c)}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Measure how well center word $c$ and context word $o$ align via their dot product $\mathbf{u}_o^\top \mathbf{v}_c$, then normalize against <em>every single word</em> $w$ in the entire vocabulary.
+          </div>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Wait — How Does Negative Sampling Crush $O(|V|)$ Down to $O(k)$?</div>
+          <p>
+            Instead of asking the model a $100{,}000$-choice multiple-choice question (<em>"Which of all $100{,}000$ dictionary words is the true neighbor?"</em>),
+            <span class="glossary-term" data-def="A training trick that turns an expensive |V|-class Softmax into (k + 1) cheap binary yes/no logistic regressions: 1 real neighbor pair + k randomly sampled fake ('negative') words.">Negative Sampling</span>
+            asks $k+1$ tiny <strong>True/False questions</strong> (with $k \approx 5\text{–}20$):
+            <em>"Is <code>queen</code> a real neighbor of <code>king</code>? (YES!)"</em> plus $k$ random noise words:
+            <em>"Is <code>apple</code> a real neighbor of <code>king</code>? (NO!)"</em> and <em>"Is <code>car</code> a real neighbor of <code>king</code>? (NO!)"</em>.
+            Now each step only touches $k + 1$ vectors instead of $100{,}000$—a <strong>$10{,}000\times$ speedup</strong>!
+          </p>
+        </div>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Skip-Gram with Negative Sampling (SGNS) Loss Function</span>
+            <span class="eq-num-badge">Eq. (4)</span>
+          </div>
+          <div class="eq-card-body">
+            $$J_{\text{NS}}(\mathbf{v}_c, \mathbf{u}_o, \{\mathbf{u}_{n_i}\}) = -\log \sigma(\mathbf{u}_o^\top \mathbf{v}_c) - \sum_{i=1}^{k} \log \sigma(-\mathbf{u}_{n_i}^\top \mathbf{v}_c)$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Maximize the sigmoid probability that the real pair $(c, o)$ is classified as "real" ($\sigma(\mathbf{u}_o^\top \mathbf{v}_c) \to 1$), while simultaneously maximizing the probability that each of the $k$ random noise pairs $(c, n_i)$ is classified as "fake" ($\sigma(-\mathbf{u}_{n_i}^\top \mathbf{v}_c) \to 1$).
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Every Symbol Decoded</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Spoken Meaning</th><th>Role / Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\sigma(z)$</td><td>Sigmoid $\frac{1}{1 + e^{-z}}$</td><td>Maps any dot product $z$ into probability $(0,1)$; note $1 - \sigma(z) = \sigma(-z)$</td></tr>
+                <tr><td class="sym-col">$\mathbf{v}_c,\; \mathbf{u}_o$</td><td>Center vector &amp; positive context vector</td><td class="shape-col">[d] each (batch: [B, d])</td></tr>
+                <tr><td class="sym-col">$\mathbf{u}_{n_i}$</td><td>$i$-th negative noise word drawn from $P_n(w) \propto \text{count}(w)^{3/4}$</td><td class="shape-col">Stacked [B, k, d]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Scalar-First + Zero-Leap Gradient Derivation -->
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">Scalar-First Warmup &amp; Zero-Leap Derivation: SGNS Gradients</div>
+          <p>
+            First recall the 1D calculus identity for the
+            <span class="glossary-term" data-def="The smooth binary cross-entropy penalty -log σ(z), whose derivative simplifies miraculously to σ(z) - 1 (always between -1 and 0!).">log-sigmoid loss</span>:
+            $$\frac{d}{dz}\big(-\log \sigma(z)\big) = -\frac{\sigma'(z)}{\sigma(z)} = -\frac{\sigma(z)(1 - \sigma(z))}{\sigma(z)} = \sigma(z) - 1.$$
+            And replacing $z \to -z$ via the chain rule gives $\frac{d}{dz}\big(-\log \sigma(-z)\big) = -\big(\sigma(-z) - 1\big) = 1 - \sigma(-z) = \sigma(z)$.
+          </p>
+          <p>Now apply this exact identity to Eq. (4) with respect to $\mathbf{v}_c$, $\mathbf{u}_o$, and $\mathbf{u}_{n_i}$ without skipping a single step:</p>
+          $$\begin{aligned}
+          \frac{\partial J_{\text{NS}}}{\partial \mathbf{v}_c}
+          &= \frac{\partial}{\partial \mathbf{v}_c}\big(-\log\sigma(\mathbf{u}_o^\top \mathbf{v}_c)\big)
+           + \sum_{i=1}^{k} \frac{\partial}{\partial \mathbf{v}_c}\big(-\log\sigma(-\mathbf{u}_{n_i}^\top \mathbf{v}_c)\big)
+           && \text{(Sum Rule)} \\[8pt]
+          &= \big(\sigma(\mathbf{u}_o^\top \mathbf{v}_c) - 1\big)\,\mathbf{u}_o
+           + \sum_{i=1}^{k} \sigma(\mathbf{u}_{n_i}^\top \mathbf{v}_c)\,\mathbf{u}_{n_i}
+           && \text{(Log-Sigmoid Derivative \& Chain Rule)} \\[10pt]
+          \frac{\partial J_{\text{NS}}}{\partial \mathbf{u}_o}
+          &= \big(\sigma(\mathbf{u}_o^\top \mathbf{v}_c) - 1\big)\,\mathbf{v}_c
+           && \text{(Pull Real Context Closer)} \\[6pt]
+          \frac{\partial J_{\text{NS}}}{\partial \mathbf{u}_{n_i}}
+          &= \sigma(\mathbf{u}_{n_i}^\top \mathbf{v}_c)\,\mathbf{v}_c
+           && \text{(Push Noise Word Away)}
+          \end{aligned}$$
+          <p>
+            <strong>Geometric Pull-Push Force:</strong> Since $\sigma(\mathbf{u}_o^\top \mathbf{v}_c) - 1 &lt; 0$, subtracting
+            $\eta \frac{\partial J}{\partial \mathbf{v}_c}$ <strong>adds</strong> a positive multiple of $\mathbf{u}_o$ to $\mathbf{v}_c$
+            (pulling the real neighbor closer!) and <strong>subtracts</strong> a positive multiple of each $\mathbf{u}_{n_i}$
+            (pushing random noise words away!).
+          </p>
+        </div>
+
+        <details class="proof">
+          <summary>Theorem 1.1 &amp; Proof: Skip-Gram Negative Sampling Implicitly Factorizes the Shifted PMI Matrix (Levy &amp; Goldberg, 2014)</summary>
+          <div class="proof-body">
+            <p>
+              <strong>Claim:</strong> At the global optimum of SGNS with $k$ negative samples, the optimal dot product between
+              any word pair $(c, o)$ equals the
+              <span class="glossary-term" data-def="Pointwise Mutual Information log(P(c, o) / (P(c)P(o))): positive when two words appear together much more often than random chance, zero when independent.">Pointwise Mutual Information (PMI)</span>
+              shifted by $-\log k$:
+              $$\mathbf{u}_o^\top \mathbf{v}_c = \text{PMI}(c, o) - \log k = \log \frac{P(c, o)}{P(c)\,P(o)} - \log k.$$
+            </p>
+            <p><strong>Proof Sketch:</strong></p>
+            <p>
+              Summing Eq. (4) over the entire corpus, each pair $(c, o)$ occurs $\#(c, o)$ times as a positive example and
+              $k \cdot \#(c) \cdot P_n(o)$ times in expectation as a negative example. Setting the derivative with respect to
+              $s = \mathbf{u}_o^\top \mathbf{v}_c$ to zero:
+            </p>
+            $$\begin{aligned}
+            \#(c, o)\,\big(\sigma(s) - 1\big) + k\,\#(c)\,P_n(o)\,\sigma(s) &= 0 && \text{(Stationarity Condition)} \\[6pt]
+            \frac{\sigma(s)}{1 - \sigma(s)} &= \frac{\#(c, o)}{k\,\#(c)\,P_n(o)} && \text{(Solve for Odds Ratio)} \\[6pt]
+            e^s = \frac{P(c, o)}{k\,P(c)\,P_n(o)} &\implies s = \log\frac{P(c, o)}{P(c)\,P_n(o)} - \log k. && \text{(Use } \tfrac{\sigma(s)}{1-\sigma(s)} = e^s\text{)}
+            \end{aligned}$$
+            <p>
+              <strong>Why Analogies Work Geometrically:</strong> Because $\mathbf{u}_o^\top \mathbf{v}_c \approx \log P(o \mid c) - \log P(o) - \log k$,
+              subtracting two word vectors $(\mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}})$ turns log-probabilities into a
+              <em>ratio of context probabilities</em>—canceling out shared royalty/human contexts and isolating the pure male-vs-female
+              statistical shift!
+            </p>
+            <div class="proof-qed">&#x220E;</div>
+          </div>
+        </details>
+
+        <!-- 3.3 GloVe -->
+        <h3>3.3 GloVe: Global Vectors for Word Representation (Pennington et al., EMNLP 2014)</h3>
+        <p>
+          Word2Vec slides a local context window one sentence at a time, never directly looking at global corpus statistics.
+          <strong>GloVe</strong> starts from the global
+          <span class="glossary-term" data-def="A giant |V| × |V| table X where entry X_ij counts how many times word j appeared within a context window of word i across the entire dataset.">co-occurrence count matrix</span>
+          $X_{ij}$ and observes that <em>ratios</em> of co-occurrence probabilities cleanly separate semantic meaning from noise:
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Co-occurrence Probability Ratio</th>
+                <th>$k = \text{solid}$</th>
+                <th>$k = \text{gas}$</th>
+                <th>$k = \text{water}$</th>
+                <th>$k = \text{fashion}$</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>$P(k \mid \text{ice}) / P(k \mid \text{steam})$</strong></td>
+                <td class="mono"><strong>8.9</strong> (≫ 1, ice-specific)</td>
+                <td class="mono"><strong>0.085</strong> (≪ 1, steam-specific)</td>
+                <td class="mono">1.36 (≈ 1, shared)</td>
+                <td class="mono">0.96 (≈ 1, unrelated)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          To make vector differences $\mathbf{w}_i - \mathbf{w}_j$ encode probability ratios $P_{ik}/P_{jk}$, GloVe requires
+          dot products $\mathbf{w}_i^\top \tilde{\mathbf{w}}_j$ to fit $\log X_{ij}$ directly via weighted least squares:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>GloVe Weighted Least-Squares Objective</span>
+            <span class="eq-num-badge">Eq. (5)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            J_{\text{GloVe}} &= \sum_{i,j=1}^{|V|} f(X_{ij})\Big(\mathbf{w}_i^\top \tilde{\mathbf{w}}_j + b_i + \tilde{b}_j - \log X_{ij}\Big)^2, \\[8pt]
+            f(x) &= \begin{cases} (x / x_{\max})^{3/4} & \text{if } x &lt; x_{\max} \\ 1 & \text{otherwise} \end{cases}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Train word vectors so their dot product (plus biases) matches the log co-occurrence count $\log X_{ij}$, while weighting function $f(X_{ij})$ prevents ultra-common stop words ("the", "of") from dominating the loss and zeroes out unseen pairs ($f(0) = 0$).
+          </div>
+        </div>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If... (Embedding Training Diagnostics)</div>
+          <ul>
+            <li>
+              <strong>What breaks in Word2Vec if you sample negative words uniformly instead of $P_n(w) \propto \text{count}(w)^{3/4}$?</strong>
+              Common words like <code>the</code> and <code>is</code> appear millions of times as positives, so uniform negative sampling almost never pushes them away—every word vector drifts toward <code>the</code>! Raising unigram counts to the $3/4$ power boosts rare words enough to balance both ends.
+            </li>
+            <li>
+              <strong>What breaks in GloVe if you remove the weighting cap $f(X_{ij})$?</strong>
+              Pairs like <code>(the, of)</code> occur millions of times, whereas informative pairs like <code>(ice, solid)</code> occur far less often. Without $f(x)$ capping at $x_{\max} = 100$ and setting $f(0) = 0$, stop-word pairs hijack 90% of the gradient.
+            </li>
+            <li>
+              <strong>What is the one limitation BOTH Word2Vec and GloVe share?</strong>
+              <strong>Static (context-free) embeddings!</strong> The word <code>bank</code> gets the exact same vector in <em>"river bank"</em> and <em>"bank account"</em>—the exact limitation that contextual sequence models (RNNs, LSTMs, and Transformers) were built to overcome!
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 4: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-4">
+        <span class="layer-badge amber">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
+        <h2>Hand-Computed Skip-Gram Negative Sampling Step ($|V|=4,\; d=2$)</h2>
+
+        <p>
+          Let us trace one complete forward and backward step of Skip-Gram with Negative Sampling (Eq. 4) on a 4-word
+          vocabulary with embedding dimension $d = 2$, $k = 2$ negative samples, and learning rate $\eta = 0.5$.
+        </p>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">1</span> Initial Word Vectors ($d = 2$)</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Role</th><th>Word</th><th>Initial Vector</th><th>Dot Product with $\mathbf{v}_c$</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Center ($c$)</strong></td><td><code>king</code></td><td class="mono">v_c = [ 0.6,  0.4 ]ᵀ</td><td class="mono">—</td></tr>
+                <tr><td><strong>Positive ($o$)</strong></td><td><code>queen</code></td><td class="mono">u_o = [ 0.5,  0.5 ]ᵀ</td><td class="mono">0.6(0.5)+0.4(0.5) = <strong>0.50</strong></td></tr>
+                <tr><td><strong>Negative 1 ($n_1$)</strong></td><td><code>apple</code></td><td class="mono">u_n1 = [ 0.8, -0.2 ]ᵀ</td><td class="mono">0.6(0.8)+0.4(-0.2) = <strong>0.40</strong></td></tr>
+                <tr><td><strong>Negative 2 ($n_2$)</strong></td><td><code>car</code></td><td class="mono">u_n2 = [-0.4,  0.6 ]ᵀ</td><td class="mono">0.6(-0.4)+0.4(0.6) = <strong>0.00</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">2</span> Sigmoid Probabilities &amp; Exact NS Loss (Eq. 4)</div>
+          $$\begin{aligned}
+          \sigma(0.50) &= \frac{1}{1 + e^{-0.50}} = \mathbf{0.6225} \\[4pt]
+          \sigma(-0.40) &= \frac{1}{1 + e^{0.40}} = \mathbf{0.4013} \\[4pt]
+          \sigma(-0.00) &= \frac{1}{1 + e^{0}} = \mathbf{0.5000} \\[8pt]
+          J_{\text{NS}} &= -\ln(0.6225) - \ln(0.4013) - \ln(0.5000) \\
+                        &= 0.4741 + 0.9130 + 0.6931 = \mathbf{2.0802}.
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">3</span> Exact Gradients &amp; SGD Update ($\eta = 0.5$)</div>
+          <p>
+            Compute the scalar error coefficients:
+            $(\sigma(0.50) - 1) = \mathbf{-0.3775}$ (pull),
+            $\sigma(0.40) = \mathbf{+0.5987}$ (push), and
+            $\sigma(0.00) = \mathbf{+0.5000}$ (push).
+          </p>
+          <ul>
+            <li>
+              <strong>Center gradient $\frac{\partial J}{\partial \mathbf{v}_c}$:</strong>
+              $-0.3775[0.5, 0.5]^\top + 0.5987[0.8, -0.2]^\top + 0.5000[-0.4, 0.6]^\top = \mathbf{[+0.0902,\; -0.0085]^\top}$
+              $\implies \mathbf{v}_c^{\text{new}} = \mathbf{[0.5549,\; 0.4043]^\top}$.
+            </li>
+            <li>
+              <strong>Positive context (`queen`):</strong>
+              $\frac{\partial J}{\partial \mathbf{u}_o} = -0.3775[0.6, 0.4]^\top = [-0.2265,\; -0.1510]^\top$
+              $\implies \mathbf{u}_o^{\text{new}} = \mathbf{[0.6133,\; 0.5755]^\top}$.
+            </li>
+            <li>
+              <strong>Negative 1 (`apple`):</strong>
+              $\frac{\partial J}{\partial \mathbf{u}_{n_1}} = +0.5987[0.6, 0.4]^\top = [+0.3592,\; +0.2395]^\top$
+              $\implies \mathbf{u}_{n_1}^{\text{new}} = \mathbf{[0.6204,\; -0.3197]^\top}$.
+            </li>
+            <li>
+              <strong>Negative 2 (`car`):</strong>
+              $\frac{\partial J}{\partial \mathbf{u}_{n_2}} = +0.5000[0.6, 0.4]^\top = [+0.3000,\; +0.2000]^\top$
+              $\implies \mathbf{u}_{n_2}^{\text{new}} = \mathbf{[-0.5500,\; 0.5000]^\top}$.
+            </li>
+          </ul>
+          <p>
+            <strong>Verification Check:</strong> After just 1 SGD step, the real pair's dot product $\mathbf{u}_{\text{queen}}^\top \mathbf{v}_{\text{king}}$
+            climbed from <strong>$0.5000 \to 0.5730$</strong>, while the false pair $\mathbf{u}_{\text{apple}}^\top \mathbf{v}_{\text{king}}$
+            dropped sharply from <strong>$0.4000 \to 0.2150$</strong>!
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 5: INTERACTIVE 2D WORD EMBEDDING & NEGATIVE SAMPLING LAB
+           ================================================================ -->
+      <section class="chapter-section" id="layer-5">
+        <span class="layer-badge emerald">Layer 5 · Interactive Simulator</span>
+        <h2>Interactive 2D Word Embedding &amp; Negative Sampling Playground</h2>
+
+        <p>
+          Drag any word vector directly on the 2D semantic map, choose a <strong>Center Word</strong> and
+          <strong>Positive Context Word</strong>, and press <strong>Step Skip-Gram NS (+1)</strong> to watch real-time
+          pull-push gradient updates move the vectors! Toggle <strong>Show Analogy Parallelogram</strong> to visualize
+          $\vec{\text{king}} - \vec{\text{man}} + \vec{\text{woman}} \approx \vec{\text{queen}}$ and compare dense
+          <span class="glossary-term" data-def="The cosine of the angle between two vectors: (u·v)/(||u|| ||v||), ranging from +1 (identical direction) to 0 (perpendicular) to -1 (opposite).">Cosine Similarity</span>
+          against One-Hot orthogonality (`0.000`).
+        </p>
+
+        <div class="sim-card" id="emb-sim">
+          <div class="sim-toolbar">
+            <div class="sim-control-group">
+              <span class="sim-label">Center:</span>
+              <select id="sel-center" class="sim-btn" aria-label="Select Center Word"></select>
+              <span class="sim-label">Positive:</span>
+              <select id="sel-pos" class="sim-btn" aria-label="Select Positive Context Word"></select>
+            </div>
+
+            <div class="sim-control-group">
+              <button type="button" class="sim-btn active" id="btn-sgns-step">▶ Step Skip-Gram NS (+1)</button>
+              <button type="button" class="sim-btn" id="btn-analogy">Toggle Analogy (king−man+woman)</button>
+              <button type="button" class="sim-btn" id="btn-emb-reset">Reset Space</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-canvas-wrap">
+              <canvas id="emb-canvas" width="560" height="420" aria-label="Interactive 2D Word Embedding Playground Canvas"></canvas>
+              <div class="sim-hint">
+                <span><strong>Drag any word dot</strong> to reshape the semantic map</span>
+                <span>Green = Pull (+Context) · Rose = Push (−Negatives)</span>
+              </div>
+            </div>
+
+            <div class="sim-panel">
+              <div class="sim-panel-section">
+                <h4>Pairwise Cosine Similarity vs. One-Hot</h4>
+                <div class="sim-readout-grid">
+                  <div class="sim-mini-stat">
+                    <span class="k">Dense cos(c, o)</span>
+                    <span class="v" id="emb-cos" style="color:#059669">0.000</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">One-Hot Dot</span>
+                    <span class="v" style="color:#e11d48">0.000 (always!)</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">SGNS Loss J</span>
+                    <span class="v" id="emb-loss">0.000</span>
+                  </div>
+                  <div class="sim-mini-stat">
+                    <span class="k">SGD Steps</span>
+                    <span class="v" id="emb-steps">0</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sim-panel-section">
+                <h4>Analogy Arithmetic Readout</h4>
+                <div style="font-family:var(--font-mono);font-size:0.8rem;background:#f8fafc;border:1px solid var(--border-light);border-radius:8px;padding:0.65rem 0.75rem;line-height:1.6;">
+                  <div>v(king) − v(man) + v(woman) = <strong id="analogy-vec">(0.0, 0.0)</strong></div>
+                  <div>Nearest Word: <strong id="analogy-match" style="color:#1d4ed8">queen</strong> (<span id="analogy-sim">0.99</span>)</div>
+                </div>
+              </div>
+
+              <div class="sim-panel-section">
+                <h4>Top Neighbors of Center Word</h4>
+                <div id="neighbor-bars"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 6: MINIMAL PYTORCH CODE + GRADUATE VIVA CHECKPOINTS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-6">
+        <span class="layer-badge coral">Layer 6 · Minimal PyTorch &amp; Graduate Viva</span>
+        <h2>From-Scratch PyTorch: <code>SkipGramNS</code> &amp; Viva Checkpoints</h2>
+
+        <p>
+          Below is a clean, vectorized PyTorch implementation of <strong>Skip-Gram with Negative Sampling (Eq. 4)</strong>,
+          showing exact equation numbers and tensor shapes on every line.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">skipgram_ns.py — Pure PyTorch (Vectorized Skip-Gram Negative Sampling)</span>
+            <button type="button" class="copy-code-btn">Copy</button>
+          </div>
+          <pre><code>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class SkipGramNS(nn.Module):
+    """Eq. (4) — Word2Vec Skip-Gram with Negative Sampling."""
+    def __init__(self, vocab_size: int, emb_dim: int = 128):
+        super().__init__()
+        # Center word lookup table V, shape: [|V|, d]
+        self.in_embed = nn.Embedding(vocab_size, emb_dim)
+        # Context / outside word lookup table U, shape: [|V|, d]
+        self.out_embed = nn.Embedding(vocab_size, emb_dim)
+        nn.init.uniform_(self.in_embed.weight, -0.5 / emb_dim, 0.5 / emb_dim)
+        nn.init.zeros_(self.out_embed.weight)
+
+    def forward(
+        self,
+        center_ids: torch.Tensor,   # Shape: [B]
+        pos_ids: torch.Tensor,      # Shape: [B]
+        neg_ids: torch.Tensor,      # Shape: [B, k]
+    ) -&gt; torch.Tensor:
+        v_c = self.in_embed(center_ids)     # Center vectors v_c, shape: [B, d]
+        u_o = self.out_embed(pos_ids)       # Positive context u_o, shape: [B, d]
+        u_neg = self.out_embed(neg_ids)     # Negative samples u_ni, shape: [B, k, d]
+
+        # Eq. (4) — Positive dot products u_o^T v_c, shape: [B]
+        pos_score = (v_c * u_o).sum(dim=-1)
+        pos_loss = -F.logsigmoid(pos_score)  # -log sigma(u_o^T v_c), shape: [B]
+
+        # Eq. (4) — Negative dot products u_ni^T v_c via batched matmul
+        # [B, k, d] @ [B, d, 1] -&gt; [B, k]
+        neg_score = torch.bmm(u_neg, v_c.unsqueeze(-1)).squeeze(-1)
+        neg_loss = -F.logsigmoid(-neg_score).sum(dim=-1)  # Sum over k negatives, [B]
+
+        return (pos_loss + neg_loss).mean()  # Scalar batch SGNS loss
+
+
+if __name__ == "__main__":
+    model = SkipGramNS(vocab_size=10_000, emb_dim=64)
+    c = torch.tensor([12, 45, 7, 99])           # [B=4]
+    o = torch.tensor([13, 46, 8, 100])          # [B=4]
+    negs = torch.randint(0, 10_000, (4, 5))     # [B=4, k=5]
+    loss = model(c, o, negs)
+    loss.backward()
+    print(f"SGNS Loss: {loss.item():.4f} | Grad norm: {model.in_embed.weight.grad.norm():.4f}")</code></pre>
+        </div>
+
+        <h3>Graduate Viva Checkpoints</h3>
+        <p>Test your conceptual and mathematical mastery of neural language models and embeddings before revealing each answer.</p>
+
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q1</span>Why can Bengio (2003)'s Neural LM assign high probability to <em>"The dog was walking in the bedroom"</em> even if that exact phrase never appeared in training?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Because the network operates on continuous word embeddings $C(\text{dog})$ rather than discrete string keys.
+                Since <code>cat</code> and <code>dog</code> appear in similar contexts elsewhere in the corpus, training places
+                $C(\text{dog}) \approx C(\text{cat})$. Because the neural network is a smooth continuous function of its input
+                vectors, replacing <code>cat</code> with <code>dog</code> barely changes the hidden state $\mathbf{h}$ or output
+                probabilities—achieving automatic statistical generalization across unseen word combinations!
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q2</span>Why does Word2Vec maintain TWO separate embedding tables ($\mathbf{v}_w$ for center words and $\mathbf{u}_w$ for context words) instead of sharing one?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                If you tied $\mathbf{u}_w = \mathbf{v}_w$, then a word's dot product with <em>itself</em> would be
+                $\mathbf{v}_w^\top \mathbf{v}_w = \|\mathbf{v}_w\|_2^2 \ge 0$ (maximally high!), falsely predicting that every
+                word is its own most likely neighbor (e.g., <em>"dog dog"</em>). Keeping separate $\mathbf{v}_c$ and $\mathbf{u}_o$
+                matrices cleanly separates the center role from the context role during optimization; after training, practitioners
+                either keep $\mathbf{v}_w$ alone or average $\frac{1}{2}(\mathbf{v}_w + \mathbf{u}_w)$.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q3</span>Compare the per-step computational cost of Bengio's full Softmax vs. Skip-Gram with Negative Sampling for $|V| = 100{,}000$, $d = 300$, and $k = 5$.</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Full Softmax computes $|V|$ dot products of length $d$: $100{,}000 \times 300 = 30{,}000{,}000$ operations per
+                training pair. Negative Sampling with $k = 5$ computes only $(k + 1) \times d = 6 \times 300 = 1{,}800$ operations—a
+                <strong>$16{,}667\times$ reduction</strong> in compute per update!
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q4</span>Why does Mikolov's negative sampling distribution raise unigram word frequencies to the $3/4$ power ($P_n(w) \propto \text{count}(w)^{0.75}$)?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Exponent $1.0$ samples pure empirical frequencies (over-sampling frequent stop words like "the" while almost never
+                sampling rare words); exponent $0.0$ is uniform (under-sampling frequent words). The fractional power $0.75$
+                smoothly interpolates between the two—boosting the sampling probability of rare words relative to frequent ones
+                so rare words receive meaningful negative push updates.
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q5</span>How does Theorem 1.1 (Levy &amp; Goldberg) unify Word2Vec Skip-Gram with GloVe?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Both algorithms implicitly or explicitly factorize a log co-occurrence matrix! Skip-Gram with Negative Sampling
+                converges to $\mathbf{u}_o^\top \mathbf{v}_c = \log P(c,o) - \log P(c) - \log P(o) - \log k$ (shifted PMI), while
+                GloVe explicitly fits $\mathbf{w}_i^\top \tilde{\mathbf{w}}_j + b_i + \tilde{b}_j = \log X_{ij}$ (where the learned
+                biases $b_i, \tilde{b}_j$ absorb the $\log P(i)$ and $\log P(j)$ marginal terms!).
+              </p>
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary>
+              <span><span class="viva-q-num">Q6</span>Why can't Word2Vec or GloVe distinguish polysemous words like <em>"Apple released a phone"</em> vs. <em>"I ate an apple"</em>, and what architectural leap fixes it?</span>
+              <span class="viva-toggle-label"></span>
+            </summary>
+            <div class="viva-answer">
+              <p>
+                Word2Vec and GloVe produce <strong>static lookup tables</strong>: each word type has exactly one fixed vector
+                regardless of sentence context, averaging together all its senses (tech company + fruit). Fixing polysemy requires
+                <strong>contextual representations</strong> where a word's vector is dynamically computed from its surrounding
+                sentence—which motivates RNNs/LSTMs (Chapters 2–3 of Special Unit A) and Self-Attention Transformers (Unit II &amp; Special Unit B)!
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Special Unit A · Chapter 01 — Neural Language Models &amp; Word Embeddings · CAI602C</span>
+    <a href="../index.html">← Return to Course Hub</a>
+  </footer>
+
+  <!-- Shared Textbook Runtime -->
+  <script src="../assets/app.js"></script>
+
+  <!-- Layer 5 Interactive 2D Word Embedding & Negative Sampling Playground -->
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('emb-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const X_MIN = -2.2, X_MAX = 2.2;
+      const Y_MIN = -1.7, Y_MAX = 1.7;
+
+      const INIT_WORDS = [
+        { word: 'king',   x: -0.25, y:  0.95, color: '#1d4ed8' },
+        { word: 'queen',  x:  0.95, y:  0.90, color: '#e11d48' },
+        { word: 'man',    x: -0.45, y:  0.10, color: '#0f172a' },
+        { word: 'woman',  x:  0.75, y:  0.05, color: '#0891b2' },
+        { word: 'prince', x:  0.05, y:  0.55, color: '#6366f1' },
+        { word: 'apple',  x: -1.35, y: -0.85, color: '#059669' },
+        { word: 'banana', x: -0.90, y: -1.10, color: '#10b981' },
+        { word: 'car',    x:  1.25, y: -0.95, color: '#f97316' },
+      ];
+
+      let state = {
+        words: [],
+        centerIdx: 0, // king
+        posIdx: 1,    // queen
+        showAnalogy: true,
+        steps: 0,
+        draggingIdx: -1,
+      };
+
+      const selCenter = document.getElementById('sel-center');
+      const selPos = document.getElementById('sel-pos');
+
+      function populateSelects() {
+        selCenter.innerHTML = '';
+        selPos.innerHTML = '';
+        INIT_WORDS.forEach((w, idx) => {
+          const o1 = document.createElement('option');
+          o1.value = String(idx);
+          o1.textContent = w.word;
+          selCenter.appendChild(o1);
+
+          const o2 = document.createElement('option');
+          o2.value = String(idx);
+          o2.textContent = w.word;
+          selPos.appendChild(o2);
+        });
+        selCenter.value = String(state.centerIdx);
+        selPos.value = String(state.posIdx);
+      }
+
+      function resetSpace() {
+        state.words = INIT_WORDS.map((w) => ({ ...w }));
+        state.steps = 0;
+        render();
+      }
+
+      function sig(z) {
+        return 1 / (1 + Math.exp(-z));
+      }
+
+      function dot(a, b) {
+        return a.x * b.x + a.y * b.y;
+      }
+
+      function cosSim(a, b) {
+        const na = Math.hypot(a.x, a.y);
+        const nb = Math.hypot(b.x, b.y);
+        if (na < 1e-6 || nb < 1e-6) return 0;
+        return dot(a, b) / (na * nb);
+      }
+
+      function getNegativeIndices() {
+        const negs = [];
+        for (let i = state.words.length - 1; i >= 0 && negs.length < 2; i--) {
+          if (i !== state.centerIdx && i !== state.posIdx) negs.push(i);
+        }
+        return negs;
+      }
+
+      function computeLoss() {
+        const c = state.words[state.centerIdx];
+        const o = state.words[state.posIdx];
+        const negs = getNegativeIndices();
+        let loss = -Math.log(Math.max(1e-9, sig(dot(c, o))));
+        for (const ni of negs) {
+          loss -= Math.log(Math.max(1e-9, sig(-dot(c, state.words[ni]))));
+        }
+        return loss;
+      }
+
+      function stepSGNS() {
+        if (state.centerIdx === state.posIdx) return;
+        const eta = 0.25;
+        const c = state.words[state.centerIdx];
+        const o = state.words[state.posIdx];
+        const negs = getNegativeIndices();
+
+        const wPos = sig(dot(c, o)) - 1;
+        let gxC = wPos * o.x;
+        let gyC = wPos * o.y;
+
+        const gxO = wPos * c.x;
+        const gyO = wPos * c.y;
+
+        const negGrads = negs.map((ni) => {
+          const un = state.words[ni];
+          const wN = sig(dot(c, un));
+          gxC += wN * un.x;
+          gyC += wN * un.y;
+          return { idx: ni, gx: wN * c.x, gy: wN * c.y };
+        });
+
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        c.x = clamp(c.x - eta * gxC, X_MIN + 0.15, X_MAX - 0.15);
+        c.y = clamp(c.y - eta * gyC, Y_MIN + 0.15, Y_MAX - 0.15);
+        o.x = clamp(o.x - eta * gxO, X_MIN + 0.15, X_MAX - 0.15);
+        o.y = clamp(o.y - eta * gyO, Y_MIN + 0.15, Y_MAX - 0.15);
+
+        negGrads.forEach((ng) => {
+          const un = state.words[ng.idx];
+          un.x = clamp(un.x - eta * ng.gx, X_MIN + 0.15, X_MAX - 0.15);
+          un.y = clamp(un.y - eta * ng.gy, Y_MIN + 0.15, Y_MAX - 0.15);
+        });
+
+        state.steps += 1;
+        render();
+      }
+
+      function worldToCanvas(wx, wy, w, h) {
+        return {
+          x: ((wx - X_MIN) / (X_MAX - X_MIN)) * w,
+          y: ((Y_MAX - wy) / (Y_MAX - Y_MIN)) * h,
+        };
+      }
+
+      function canvasToWorld(cx, cy, w, h) {
+        return {
+          x: Math.max(X_MIN + 0.12, Math.min(X_MAX - 0.12, X_MIN + (cx / w) * (X_MAX - X_MIN))),
+          y: Math.max(Y_MIN + 0.12, Math.min(Y_MAX - 0.12, Y_MAX - (cy / h) * (Y_MAX - Y_MIN))),
+        };
+      }
+
+      function render() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(300, Math.round(rect.width));
+        const h = Math.max(260, Math.round(rect.height));
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        // Coordinate grid & origin axes
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+        ctx.lineWidth = 1;
+        for (let gx = -2; gx <= 2; gx += 0.5) {
+          const p = worldToCanvas(gx, 0, w, h);
+          ctx.beginPath(); ctx.moveTo(p.x, 0); ctx.lineTo(p.x, h); ctx.stroke();
+        }
+        for (let gy = -1.5; gy <= 1.5; gy += 0.5) {
+          const p = worldToCanvas(0, gy, w, h);
+          ctx.beginPath(); ctx.moveTo(0, p.y); ctx.lineTo(w, p.y); ctx.stroke();
+        }
+
+        const origin = worldToCanvas(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, h);
+        ctx.moveTo(0, origin.y); ctx.lineTo(w, origin.y);
+        ctx.stroke();
+
+        // Draw rays from origin to each word
+        state.words.forEach((item) => {
+          const p = worldToCanvas(item.x, item.y, w, h);
+          ctx.save();
+          ctx.strokeStyle = item.color;
+          ctx.globalAlpha = 0.22;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(origin.x, origin.y);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Draw positive pull & negative push connectors
+        const c = state.words[state.centerIdx];
+        const o = state.words[state.posIdx];
+        const negs = getNegativeIndices();
+        const pc = worldToCanvas(c.x, c.y, w, h);
+        const po = worldToCanvas(o.x, o.y, w, h);
+
+        ctx.save();
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(pc.x, pc.y); ctx.lineTo(po.x, po.y); ctx.stroke();
+
+        ctx.strokeStyle = '#e11d48';
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.7;
+        negs.forEach((ni) => {
+          const pn = worldToCanvas(state.words[ni].x, state.words[ni].y, w, h);
+          ctx.beginPath(); ctx.moveTo(pc.x, pc.y); ctx.lineTo(pn.x, pn.y); ctx.stroke();
+        });
+        ctx.restore();
+
+        // Analogy parallelogram: king - man + woman
+        const king = state.words[0], queen = state.words[1], man = state.words[2], woman = state.words[3];
+        const target = { x: king.x - man.x + woman.x, y: king.y - man.y + woman.y };
+
+        if (state.showAnalogy) {
+          const pKing = worldToCanvas(king.x, king.y, w, h);
+          const pMan = worldToCanvas(man.x, man.y, w, h);
+          const pWoman = worldToCanvas(woman.x, woman.y, w, h);
+          const pTarget = worldToCanvas(target.x, target.y, w, h);
+
+          ctx.save();
+          ctx.strokeStyle = '#0891b2';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pMan.x, pMan.y); ctx.lineTo(pWoman.x, pWoman.y);
+          ctx.moveTo(pKing.x, pKing.y); ctx.lineTo(pTarget.x, pTarget.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Target diamond
+          ctx.translate(pTarget.x, pTarget.y);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#06b6d4';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.fillRect(-6.5, -6.5, 13, 13);
+          ctx.strokeRect(-6.5, -6.5, 13, 13);
+          ctx.restore();
+        }
+
+        // Draw word dots & labels
+        state.words.forEach((item, idx) => {
+          const p = worldToCanvas(item.x, item.y, w, h);
+          const isCenter = idx === state.centerIdx;
+          const isPos = idx === state.posIdx;
+
+          if (isCenter || isPos) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+            ctx.strokeStyle = isCenter ? '#1d4ed8' : '#059669';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+          ctx.fillStyle = item.color;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '700 11.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(item.word, p.x + 12, p.y - 6);
+        });
+
+        ctx.restore();
+
+        // Update DOM stats
+        document.getElementById('emb-cos').textContent = cosSim(c, o).toFixed(3);
+        document.getElementById('emb-loss').textContent = computeLoss().toFixed(3);
+        document.getElementById('emb-steps').textContent = String(state.steps);
+
+        // Analogy match (excluding king, man, woman)
+        let bestW = queen;
+        let bestS = -2;
+        state.words.forEach((wItem, idx) => {
+          if (idx === 0 || idx === 2 || idx === 3) return;
+          const s = cosSim(target, wItem);
+          if (s > bestS) {
+            bestS = s;
+            bestW = wItem;
+          }
+        });
+        document.getElementById('analogy-vec').textContent = `(${target.x.toFixed(2)}, ${target.y.toFixed(2)})`;
+        document.getElementById('analogy-match').textContent = bestW.word;
+        document.getElementById('analogy-sim').textContent = `cos = ${bestS.toFixed(3)}`;
+
+        // Top 3 neighbors of Center Word
+        const ranked = state.words
+          .map((wItem, idx) => ({ wItem, idx, sim: cosSim(c, wItem) }))
+          .filter((x) => x.idx !== state.centerIdx)
+          .sort((a, b) => b.sim - a.sim)
+          .slice(0, 3);
+
+        const barsEl = document.getElementById('neighbor-bars');
+        barsEl.innerHTML = ranked
+          .map((r) => {
+            const pct = Math.max(0, Math.min(100, ((r.sim + 1) / 2) * 100));
+            return `<div class="prob-row">
+              <div class="prob-row-top">
+                <span class="prob-class-name"><span class="prob-dot" style="background:${r.wItem.color}"></span>${r.wItem.word}</span>
+                <span class="prob-metrics">cos = ${r.sim.toFixed(3)}</span>
+              </div>
+              <div class="prob-bar-track"><div class="prob-bar-fill" style="width:${pct.toFixed(1)}%;background:${r.wItem.color}"></div></div>
+            </div>`;
+          })
+          .join('');
+      }
+
+      // Drag interactions
+      canvas.addEventListener('pointerdown', (evt) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = evt.clientX - rect.left;
+        const y = evt.clientY - rect.top;
+        for (let i = 0; i < state.words.length; i++) {
+          const p = worldToCanvas(state.words[i].x, state.words[i].y, rect.width, rect.height);
+          if (Math.hypot(x - p.x, y - p.y) <= 16) {
+            state.draggingIdx = i;
+            canvas.setPointerCapture(evt.pointerId);
+            return;
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', (evt) => {
+        if (state.draggingIdx < 0) return;
+        const rect = canvas.getBoundingClientRect();
+        const world = canvasToWorld(evt.clientX - rect.left, evt.clientY - rect.top, rect.width, rect.height);
+        state.words[state.draggingIdx].x = world.x;
+        state.words[state.draggingIdx].y = world.y;
+        render();
+      });
+
+      const endDrag = () => { state.draggingIdx = -1; };
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      selCenter.addEventListener('change', () => {
+        state.centerIdx = parseInt(selCenter.value, 10);
+        render();
+      });
+      selPos.addEventListener('change', () => {
+        state.posIdx = parseInt(selPos.value, 10);
+        render();
+      });
+      document.getElementById('btn-sgns-step').addEventListener('click', stepSGNS);
+      document.getElementById('btn-analogy').addEventListener('click', (e) => {
+        state.showAnalogy = !state.showAnalogy;
+        e.currentTarget.classList.toggle('active', state.showAnalogy);
+        render();
+      });
+      document.getElementById('btn-emb-reset').addEventListener('click', resetSpace);
+
+      window.addEventListener('resize', render);
+      populateSelects();
+      document.getElementById('btn-analogy').classList.add('active');
+      resetSpace();
+    })();
+  </script>
+</body>
+</html>

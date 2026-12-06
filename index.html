@@ -68,10 +68,10 @@
           <div class="syllabus-progress-card">
             <div class="syllabus-progress-header">
               <span>Special Units (Foundations + Papers)</span>
-              <span class="syllabus-progress-count" id="special-count">Special Units: 0 / 11 Live</span>
+              <span class="syllabus-progress-count" id="special-count">Special Units: 1 / 11 Live</span>
             </div>
-            <div class="syllabus-progress-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="11">
-              <div class="syllabus-progress-fill special-fill" id="special-bar" style="width: 0%;"></div>
+            <div class="syllabus-progress-track" role="progressbar" aria-valuenow="1" aria-valuemin="0" aria-valuemax="11">
+              <div class="syllabus-progress-fill special-fill" id="special-bar" style="width: 9.09%;"></div>
             </div>
           </div>
         </div>
@@ -94,7 +94,7 @@
 
           <div class="filter-chips" role="tablist" aria-label="Filter by unit or category">
             <button type="button" class="filter-chip active" data-filter="all">All Chapters (26)</button>
-            <button type="button" class="filter-chip" data-filter="live">● Live Only (3)</button>
+            <button type="button" class="filter-chip" data-filter="live">● Live Only (4)</button>
             <button type="button" class="filter-chip" data-filter="frontier">✦ Modern Frontier (5)</button>
             <button type="button" class="filter-chip" data-filter="unit1">Unit I · Meta-Learning</button>
             <button type="button" class="filter-chip" data-filter="unit2">Unit II · Attention &amp; LLMs</button>
@@ -554,32 +554,33 @@
           <span class="unit-num">Special Unit A</span>
           <h2>Classical DL &amp; Sequence Lineage</h2>
         </div>
-        <span class="unit-count">0 / 4 Live</span>
+        <span class="unit-count">1 / 4 Live</span>
       </div>
 
       <div class="chapter-grid">
-        <article
-          class="chapter-card is-planned"
+        <a
+          class="chapter-card is-live"
+          href="special-foundations/01-neural-language-models-and-embeddings.html"
           data-unit="special-foundations"
-          data-status="planned"
+          data-status="live"
           data-frontier="false"
-          data-search="special unit a foundations classical dl neural language models embeddings n-grams bengio 2003 word2vec skip-gram cbow glove"
+          data-search="special unit a foundations classical dl neural language models embeddings n-grams bengio 2003 word2vec skip-gram cbow glove negative sampling pmi"
         >
           <div class="chapter-card-top">
             <span class="chapter-code">SPECIAL A · CH 01</span>
-            <span class="status-badge planned">Planned</span>
+            <span class="status-badge live">Live</span>
           </div>
           <h3>Neural Language Models &amp; Word Embeddings</h3>
           <p>
-            From sparse N-gram count tables and the curse of dimensionality to Bengio (2003) distributed representations, Word2Vec (Skip-Gram &amp; Negative Sampling), and GloVe co-occurrence matrix factorization.
+            From sparse N-gram count tables and the curse of dimensionality to Bengio (2003) distributed representations, Word2Vec (Skip-Gram &amp; Negative Sampling), GloVe co-occurrence factorization, and a live 2D Embedding Playground.
           </p>
           <div class="chapter-tags">
             <span class="tag core">Foundations</span>
             <span class="tag math">NCE &amp; PMI Math</span>
             <span class="tag sim">Embedding Sim</span>
           </div>
-          <span class="chapter-cta-planned"><span>special-foundations/01-neural-language-models-and-embeddings.html</span><span>Queued</span></span>
-        </article>
+          <span class="chapter-cta-btn">Launch Interactive Chapter →</span>
+        </a>
 
         <article
           class="chapter-card is-planned"
