@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paper 01: Attention Is All You Need (Vaswani et al., 2017) — Advanced Deep Learning</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script defer src="../assets/app.js"></script>
+  <style>
+    .sim-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .sim-tab-btn {
+      padding: 0.52rem 1rem;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: #ffffff;
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, #9f1239, #d97706);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(159, 18, 57, 0.25);
+    }
+    .sim-panel { display: none; }
+    .sim-panel.active { display: block; }
+    .sim-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+    }
+    .sim-metric-box {
+      background: #fff8f8;
+      border: 1px solid #fecdd3;
+      border-radius: 10px;
+      padding: 0.7rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+    .sim-metric-box .k {
+      display: block;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9f1239;
+      font-weight: 800;
+      margin-bottom: 0.2rem;
+    }
+    .sim-metric-box .v {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .table-scroll {
+      overflow-x: auto;
+      margin: 1rem 0 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #ffffff;
+    }
+    .paper-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      min-width: 560px;
+    }
+    .paper-table th {
+      background: linear-gradient(135deg, #fff1f2, #fffbeb);
+      color: #881337;
+      font-weight: 800;
+      text-align: left;
+      padding: 0.65rem 0.8rem;
+      border-bottom: 2px solid #fecdd3;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+    .paper-table td {
+      padding: 0.58rem 0.8rem;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+      line-height: 1.55;
+    }
+    .paper-table tr.row-highlight {
+      background: #fffbeb;
+      font-weight: 700;
+    }
+    .paper-table tr.row-best {
+      background: #fff1f2;
+      font-weight: 700;
+    }
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: #ffffff;
+      border: 1.5px solid #fda4af;
+      border-radius: 999px;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #881337;
+      cursor: pointer;
+    }
+    .toggle-pill input {
+      accent-color: #9f1239;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="theme-special-papers">
+  <!-- Sticky Frosted-Glass Navbar (Zero GitHub Repo Links) -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a href="../index.html" class="brand" aria-label="Back to Course Hub">
+        <span class="brand-badge">ADL</span>
+        <span class="brand-text">
+          <span class="brand-title">Advanced Deep Learning</span>
+          <span class="brand-sub">CAI602C · Special Unit B · Paper 01</span>
+        </span>
+      </a>
+
+      <div class="nav-controls">
+        <a href="../index.html" class="nav-back-btn">← Back to Course Hub</a>
+        <div class="study-timer" role="region" aria-label="Study Timer">
+          <span class="timer-dot" id="timer-dot" aria-hidden="true"></span>
+          <span class="timer-display" id="timer-display">00:00:00</span>
+          <button type="button" class="timer-btn" id="timer-toggle">Pause</button>
+          <button type="button" class="timer-btn" id="timer-reset">Reset</button>
+        </div>
+      </div>
+    </div>
+    <div class="reading-progress-track" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress"></div>
+    </div>
+  </header>
+
+  <main class="chapter-shell">
+    <!-- Left Sticky Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Navigation">
+      <div class="toc-title">Paper Dissection Map</div>
+      <ol class="toc-list">
+        <li><a href="#warmup">0. Paper Card &amp; Warm-Up</a></li>
+        <li><a href="#sec1-2">1. Paper §1–§2: The RNN Bottleneck</a></li>
+        <li><a href="#sec3-arch">2. Paper §3.1: Figure 1 &amp; Stack</a></li>
+        <li><a href="#sec3-attn">3. Paper §3.2: Eq. (1) &amp; Multi-Head</a></li>
+        <li><a href="#sec3-ffn-pe">4. Paper §3.3–§3.5: FFN, Ties &amp; PE</a></li>
+        <li><a href="#sec4-table1">5. Paper §4: Table 1 Complexity</a></li>
+        <li><a href="#sec5-6-train">6. Paper §5–§6: Noam LR &amp; Table 3</a></li>
+        <li><a href="#worked">7. Byte-by-Byte Worked Pass</a></li>
+        <li><a href="#simulator">8. Interactive Transformer Lab</a></li>
+        <li><a href="#pytorch-2026">9. PyTorch &amp; 2026 Frontier</a></li>
+        <li><a href="#viva">10. Graduate Viva Checkpoints</a></li>
+      </ol>
+    </aside>
+
+    <!-- Main Chapter Article -->
+    <article class="chapter-content">
+      <!-- Vibrant Deep Crimson & Gold Hero -->
+      <section class="chapter-hero">
+        <div class="hero-eyebrow">Special Unit B · Landmark Paper Dissection 01</div>
+        <h1>Attention Is All You Need</h1>
+        <p class="hero-subtitle">
+          A zero-assumption, equation-by-equation dissection of Vaswani et al. (2017)—the 11-page paper that deleted
+          recurrence, unlocked parallel GPU training, and birthed every modern Large Language Model.
+        </p>
+        <div class="hero-meta-row">
+          <span class="meta-pill">Paper §1–§6 · Tables 1–3</span>
+          <span class="meta-pill">Zero-Leap Proofs</span>
+          <span class="meta-pill">Dual-Tab Canvas Lab</span>
+          <span class="meta-pill">2026 Architecture Bridge</span>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           0. PAPER IDENTITY CARD & ZERO-ASSUMPTION WARM-UP CARD
+           ================================================================ -->
+      <section id="warmup">
+        <div class="paper-meta-card">
+          <div class="paper-meta-header">
+            <h2 class="paper-meta-title">Attention Is All You Need</h2>
+            <span class="paper-section-tag">arXiv:1706.03762 · NeurIPS 2017</span>
+          </div>
+          <div class="paper-meta-grid">
+            <div class="paper-meta-item">
+              <span class="k">Authors</span>
+              <span class="v">Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin</span>
+            </div>
+            <div class="paper-meta-item">
+              <span class="k">Affiliation &amp; Venue</span>
+              <span class="v">Google Brain &amp; Google Research · 31st Conference on Neural Information Processing Systems (NIPS/NeurIPS 2017)</span>
+            </div>
+            <div class="paper-meta-item">
+              <span class="k">Core Contribution</span>
+              <span class="v">Introduced the <strong>Transformer</strong>: a sequence transduction model relying <em>solely</em> on Multi-Head Self-Attention and Feed-Forward sub-layers—zero RNNs, zero convolutions—achieving 28.4 BLEU (WMT14 EN–DE) and 41.8 BLEU (EN–FR) in 3.5 days on 8 P100 GPUs.</span>
+            </div>
+          </div>
+        </div>
+
+        <details class="warmup-card" open>
+          <summary>
+            <span>Math &amp; Jargon Warm-Up: Every Term &amp; Symbol in Vaswani et al. (2017)</span>
+            <span class="warmup-badge">Start Here · Zero Assumptions</span>
+          </summary>
+          <div class="warmup-body">
+            <p>
+              Before reading a single equation from the paper, let us decode every technical phrase and mathematical
+              symbol used by Vaswani et al. (2017) into plain everyday English. Hover or tap any
+              <span class="glossary-term" data-def="Interactive glossary tooltips appear throughout this dissection—hover on desktop or tap on mobile for an instant plain-English definition.">underlined term</span>
+              anywhere in the chapter for an instant refresher.
+            </p>
+            <div class="warmup-grid">
+              <div class="warmup-col">
+                <h4>Key Paper Jargon</h4>
+                <ul>
+                  <li><strong>Seq2Seq (Sequence Transduction):</strong> Turning one input sequence (e.g., an English sentence) into an output sequence (e.g., a German translation).</li>
+                  <li><strong>Autoregressive:</strong> Generating output one token at a time from left to right, feeding each newly generated token back in as input to predict the next token.</li>
+                  <li><strong>Sub-layer:</strong> One modular building block inside an Encoder or Decoder layer—either Multi-Head Attention or the Position-wise Feed-Forward Network (FFN).</li>
+                  <li><strong>Residual Connection ($\mathbf{x} + \text{Sublayer}(\mathbf{x})$):</strong> A highway wire that adds a sub-layer's unmodified input straight to its output so gradients never vanish in deep stacks.</li>
+                  <li><strong>LayerNorm:</strong> Rescaling each individual token's vector so its entries have mean $0$ and variance $1$, stabilizing training regardless of batch size.</li>
+                  <li><strong>Causal Mask:</strong> Adding $-\infty$ to attention scores for future tokens so token $t$ can only look at tokens $\le t$ (preventing cheating during training).</li>
+                  <li><strong>Label Smoothing ($\epsilon_{ls}$):</strong> Softening hard one-hot targets ($1.0$ on the true word) to $1-\epsilon_{ls}$ so the model stays calibrated instead of overconfident.</li>
+                  <li><strong>BLEU Score:</strong> A 0–100 metric measuring how closely machine-translated $n$-grams match human reference translations (higher is better).</li>
+                  <li><strong>Noam Warmup LR:</strong> Linearly ramping the learning rate up for 4,000 steps before decaying it as $1/\sqrt{\text{step}}$ so early random gradients do not blow up Adam.</li>
+                </ul>
+              </div>
+              <div class="warmup-col">
+                <h4>Every Paper Symbol &amp; Shape</h4>
+                <ul>
+                  <li>$N = 6$: Number of stacked identical Encoder layers (and 6 Decoder layers) in Transformer-base.</li>
+                  <li>$d_{\text{model}} = 512$: Width (vector length) of every token representation flowing through the model.</li>
+                  <li>$h = 8$: Number of parallel attention heads running side-by-side in Multi-Head Attention.</li>
+                  <li>$d_k = d_v = 64$: Vector width of each head's Query/Key ($d_k$) and Value ($d_v$), chosen so $h \cdot d_k = 8 \times 64 = 512 = d_{\text{model}}$.</li>
+                  <li>$d_{ff} = 2048$: Hidden inner width of the Position-wise Feed-Forward Network ($4 \times d_{\text{model}}$).</li>
+                  <li>$n$ (or $T$): Sequence length (number of tokens in a sentence).</li>
+                  <li>$Q, K, V$: Query, Key, and Value matrices packed as rows of token vectors, shapes $[n, d_k]$ and $[n, d_v]$.</li>
+                  <li>$W_i^Q, W_i^K, W_i^V, W^O$: Learned projection matrices for head $i$ and final output mixing.</li>
+                  <li>$\mathrm{PE}_{(\text{pos}, i)}$: Sinusoidal Positional Encoding value at token position $\text{pos}$ and vector coordinate $i$.</li>
+                  <li>$P_{\text{drop}} = 0.1$: Residual dropout probability (randomly zeroing 10% of activations during training).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- ================================================================
+           1. PAPER §1–§2: INTRODUCTION & BACKGROUND (THE RNN BOTTLENECK)
+           ================================================================ -->
+      <section id="sec1-2">
+        <h2>1. Why Delete Recurrence? <span class="paper-section-tag">Paper §1–§2</span></h2>
+
+        <p>
+          Imagine reading a 500-word article where someone covers up every word except the one you are currently pointing
+          at, forcing you to read strictly left-to-right, word 1, then word 2, then word 3—and refusing to let 8 helpers
+          read different paragraphs at the same time. That is the exact trap classical
+          <span class="glossary-term" data-def="Recurrent Neural Network: a sequence model that updates one hidden state vector h_t at a time by reading token x_t and the previous hidden state h_{t-1}.">Recurrent Neural Networks (RNNs)</span>
+          and <span class="glossary-term" data-def="Long Short-Term Memory: a gated RNN with an additive cell state highway that reduces vanishing gradients, but still processes tokens strictly sequentially.">LSTMs</span>
+          were stuck in before June 2017.
+        </p>
+
+        <div class="callout motivation">
+          <div class="callout-title">First-Principles Failure Mode (Paper §1 &amp; §2)</div>
+          <p>
+            In an RNN or LSTM, computing hidden state $\mathbf{h}_t$ requires finishing $\mathbf{h}_{t-1}$ first:
+            $$\mathbf{h}_t = f(\mathbf{h}_{t-1}, \mathbf{x}_t).$$
+            Even if you own a supercomputer with 8 NVIDIA P100 GPUs capable of doing thousands of matrix multiplications
+            simultaneously, the recurrence creates <strong>two fatal bottlenecks</strong>:
+          </p>
+          <ol>
+            <li><strong>Sequential Computation Barrier ($O(n)$ serial steps):</strong> You cannot compute token 100 until tokens 1 through 99 finish. Training stalls as sentence length $n$ grows, and GPU cores sit idle waiting for the previous time step.</li>
+            <li><strong>Long-Range Dependency Decay ($O(n)$ path length):</strong> For word 1 ("<em>The animal</em>") to send information to word 15 ("<em>it</em>"), the signal must survive 14 sequential nonlinear transformations—shrinking or distorting gradients along the way.</li>
+          </ol>
+        </div>
+
+        <div class="intuition-bridge">
+          <strong>Intuition Bridge — Replacing the Relay Race with a Town Hall:</strong>
+          An RNN is a <em>relay race</em>: runner 1 hands a compressed baton ($\mathbf{h}_1$) to runner 2, who hands it to runner 3, all the way to runner $n$. If runner 1 and runner 50 need to compare notes, the message gets garbled through 49 handoffs.
+          The Transformer deletes the relay race and puts all $n$ words in a single <strong>town hall</strong> where every word can talk directly to every other word in <strong>$O(1)$ hops</strong>—all simultaneously in one giant matrix multiplication!
+        </div>
+      </section>
+
+      <!-- ================================================================
+           2. PAPER §3.1: ARCHITECTURE & FIGURE 1 DISSECTION
+           ================================================================ -->
+      <section id="sec3-arch">
+        <h2>2. Architecture Dissection: Rebuilding Figure 1 <span class="paper-section-tag">Paper §3.1</span></h2>
+
+        <p>
+          Like earlier <span class="glossary-term" data-def="Sequence-to-Sequence: an architecture with two halves—an Encoder that reads the entire source sentence into rich contextual vectors, and a Decoder that generates the target sentence one token at a time.">Seq2Seq</span>
+          translation systems, Vaswani et al. keep an <strong>Encoder–Decoder</strong> layout. The left tower (Encoder) reads
+          the full source sentence in parallel and turns it into contextual vectors; the right tower (Decoder) generates the
+          translated sentence <span class="glossary-term" data-def="Autoregressive generation predicts token t conditioned only on the source sentence and previously generated tokens 1..(t-1).">autoregressively</span>,
+          one token at a time, using both its own past outputs and the Encoder's memory.
+        </p>
+
+        <p>
+          Inside every layer ($N = 6$ identical stacked layers in both towers), every
+          <span class="glossary-term" data-def="A sub-layer is one core operation inside a Transformer block: either Multi-Head Attention or a Position-wise Feed-Forward Network.">sub-layer</span>
+          is wrapped in a <span class="glossary-term" data-def="Post-LayerNorm Residual Wrapper: adds the input x directly to the dropout-regularized sub-layer output, then normalizes across the d_model=512 feature coordinates.">Post-LN Residual Connection</span>:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Sub-Layer Residual + LayerNorm Wrapper</span>
+            <span class="eq-num-badge">Paper §3.1</span>
+          </div>
+          <div class="eq-card-body">
+            $$\mathbf{z} = \mathrm{LayerNorm}\!\Big(\mathbf{x} + \mathrm{Dropout}\big(\mathrm{Sublayer}(\mathbf{x})\big)\Big)$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Take a token's vector $\mathbf{x}$, pass it through a sub-layer (Attention or FFN) with 10% dropout, add the original $\mathbf{x}$ back via a skip wire, and rescale the resulting 512-number vector to mean $0$ and variance $1$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Plain-English Meaning</th><th>Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$\mathbf{x}$</td><td>Input token representations entering the sub-layer</td><td class="shape-col">[B, T, 512]</td></tr>
+                <tr><td class="sym-col">$\mathrm{Sublayer}(\mathbf{x})$</td><td>Either Multi-Head Attention or Position-wise FFN (must output same width $d_{\text{model}}$ so addition $\mathbf{x} + \cdot$ works!)</td><td class="shape-col">[B, T, 512]</td></tr>
+                <tr><td class="sym-col">$\mathrm{LayerNorm}(\cdot)$</td><td>Normalizes each token vector independently across its $d_{\text{model}} = 512$ features</td><td class="shape-col">[B, T, 512]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Crisp Zero-Overlap Annotated SVG of Paper Figure 1 -->
+        <figure class="diagram-card">
+          <svg viewBox="0 0 860 510" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Annotated Figure 1 of the Vaswani et al. 2017 Transformer Encoder-Decoder architecture with exact tensor shapes">
+            <defs>
+              <linearGradient id="encGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fff1f2" />
+                <stop offset="100%" stop-color="#ffe4e6" />
+              </linearGradient>
+              <linearGradient id="decGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fffbeb" />
+                <stop offset="100%" stop-color="#fef3c7" />
+              </linearGradient>
+              <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+              </marker>
+              <marker id="arrCrimson" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#9f1239" />
+              </marker>
+            </defs>
+
+            <!-- Background -->
+            <rect x="0" y="0" width="860" height="510" rx="14" fill="#ffffff" />
+
+            <!-- Title -->
+            <text x="430" y="28" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#881337">
+              Paper Figure 1 Dissection — Transformer Encoder–Decoder Stack (Base: N = 6, d_model = 512)
+            </text>
+
+            <!-- ENCODER BOX -->
+            <rect x="34" y="128" width="320" height="248" rx="14" fill="url(#encGrad)" stroke="#fb7185" stroke-width="2" stroke-dasharray="6 4" />
+            <rect x="46" y="114" width="174" height="26" rx="13" fill="#9f1239" />
+            <text x="133" y="131" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="800" fill="#ffffff">ENCODER STACK (N = 6×)</text>
+
+            <!-- Encoder Sublayer 2: FFN -->
+            <rect x="64" y="154" width="260" height="36" rx="8" fill="#ffffff" stroke="#e11d48" stroke-width="1.6" />
+            <text x="194" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Add &amp; Norm (Post-LN)</text>
+            <text x="194" y="184" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#64748b">[B, T_src, 512]</text>
+
+            <rect x="64" y="204" width="260" height="38" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="194" y="220" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#92400e">Position-wise FFN (ReLU)</text>
+            <text x="194" y="234" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#b45309">512 → 2048 → 512</text>
+
+            <!-- Encoder Sublayer 1: MHA -->
+            <rect x="64" y="260" width="260" height="36" rx="8" fill="#ffffff" stroke="#e11d48" stroke-width="1.6" />
+            <text x="194" y="276" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Add &amp; Norm (Post-LN)</text>
+            <text x="194" y="290" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#64748b">[B, T_src, 512]</text>
+
+            <rect x="64" y="310" width="260" height="44" rx="8" fill="#ffe4e6" stroke="#9f1239" stroke-width="1.8" />
+            <text x="194" y="329" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#881337">Multi-Head Self-Attention</text>
+            <text x="194" y="344" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#9f1239">h=8, d_k=d_v=64 (Bidirectional)</text>
+
+            <!-- Encoder Bottom Input -->
+            <rect x="64" y="396" width="260" height="34" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+            <text x="194" y="417" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#334155">Input Emb × √512 + Sinusoidal PE</text>
+
+            <rect x="104" y="452" width="180" height="30" rx="15" fill="#e2e8f0" />
+            <text x="194" y="471" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#0f172a">Source Tokens [B, T_src]</text>
+
+            <!-- Encoder Arrows -->
+            <line x1="194" y1="452" x2="194" y2="432" stroke="#475569" stroke-width="1.8" marker-end="url(#arrDark)" />
+            <line x1="194" y1="396" x2="194" y2="356" stroke="#475569" stroke-width="1.8" marker-end="url(#arrDark)" />
+            <line x1="194" y1="310" x2="194" y2="298" stroke="#475569" stroke-width="1.8" marker-end="url(#arrDark)" />
+            <line x1="194" y1="260" x2="194" y2="244" stroke="#475569" stroke-width="1.8" marker-end="url(#arrDark)" />
+            <line x1="194" y1="204" x2="194" y2="192" stroke="#475569" stroke-width="1.8" marker-end="url(#arrDark)" />
+
+            <!-- DECODER BOX -->
+            <rect x="466" y="100" width="360" height="276" rx="14" fill="url(#decGrad)" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 4" />
+            <rect x="478" y="86" width="174" height="26" rx="13" fill="#b45309" />
+            <text x="565" y="103" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="800" fill="#ffffff">DECODER STACK (N = 6×)</text>
+
+            <!-- Decoder Output Head -->
+            <rect x="516" y="46" width="260" height="32" rx="8" fill="#9f1239" />
+            <text x="646" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">Linear (Weight-Tied) + Softmax → |V|</text>
+
+            <!-- Decoder Sublayer 3: FFN -->
+            <rect x="506" y="120" width="280" height="32" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.5" />
+            <text x="646" y="140" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#0f172a">Add &amp; Norm → [B, T_tgt, 512]</text>
+
+            <rect x="506" y="162" width="280" height="34" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="646" y="183" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#92400e">Position-wise FFN (512 → 2048 → 512)</text>
+
+            <!-- Decoder Sublayer 2: Cross-Attention -->
+            <rect x="506" y="208" width="280" height="32" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.5" />
+            <text x="646" y="228" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#0f172a">Add &amp; Norm (Post-LN)</text>
+
+            <rect x="506" y="250" width="280" height="40" rx="8" fill="#ffe4e6" stroke="#9f1239" stroke-width="1.8" />
+            <text x="646" y="267" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#881337">Encoder–Decoder Cross-Attention</text>
+            <text x="646" y="281" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#9f1239">Q from Decoder · K, V from Encoder</text>
+
+            <!-- Decoder Sublayer 1: Masked Self-Attention -->
+            <rect x="506" y="302" width="280" height="28" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.5" />
+            <text x="646" y="320" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#0f172a">Add &amp; Norm (Post-LN)</text>
+
+            <rect x="506" y="338" width="280" height="32" rx="8" fill="#fce7f3" stroke="#be185d" stroke-width="1.6" />
+            <text x="646" y="358" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#9d174d">Masked Multi-Head Self-Attn (−∞ future)</text>
+
+            <!-- Decoder Bottom Input -->
+            <rect x="506" y="396" width="280" height="34" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+            <text x="646" y="417" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#334155">Output Emb × √512 + Sinusoidal PE</text>
+
+            <rect x="526" y="452" width="240" height="30" rx="15" fill="#e2e8f0" />
+            <text x="646" y="471" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#0f172a">Target Tokens (Shifted Right)</text>
+
+            <!-- Decoder Arrows -->
+            <line x1="646" y1="452" x2="646" y2="432" stroke="#475569" stroke-width="1.8" marker-end="url(#arrDark)" />
+            <line x1="646" y1="396" x2="646" y2="372" stroke="#475569" stroke-width="1.8" marker-end="url(#arrDark)" />
+            <line x1="646" y1="338" x2="646" y2="332" stroke="#475569" stroke-width="1.6" marker-end="url(#arrDark)" />
+            <line x1="646" y1="302" x2="646" y2="292" stroke="#475569" stroke-width="1.6" marker-end="url(#arrDark)" />
+            <line x1="646" y1="250" x2="646" y2="242" stroke="#475569" stroke-width="1.6" marker-end="url(#arrDark)" />
+            <line x1="646" y1="208" x2="646" y2="198" stroke="#475569" stroke-width="1.6" marker-end="url(#arrDark)" />
+            <line x1="646" y1="162" x2="646" y2="154" stroke="#475569" stroke-width="1.6" marker-end="url(#arrDark)" />
+            <line x1="646" y1="120" x2="646" y2="80" stroke="#9f1239" stroke-width="2" marker-end="url(#arrCrimson)" />
+
+            <!-- Cross-Attention Bridge from Encoder Top to Decoder Cross-Attn -->
+            <path d="M 194 154 L 194 94 L 410 94 L 410 270 L 504 270" fill="none" stroke="#9f1239" stroke-width="2.4" marker-end="url(#arrCrimson)" />
+            <rect x="358" y="168" width="104" height="44" rx="8" fill="#ffffff" stroke="#9f1239" stroke-width="1.5" />
+            <text x="410" y="186" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#9f1239">K, V Memory</text>
+            <text x="410" y="202" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#475569">[B, T_src, 512]</text>
+          </svg>
+          <figcaption>
+            <strong>Annotated Paper Figure 1:</strong> Every sub-layer preserves the exact residual stream width
+            <code>d_model = 512</code>. Notice how the Encoder's final memory feeds <code>K</code> and <code>V</code>
+            into every Decoder layer's Cross-Attention block while the Decoder supplies <code>Q</code>.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ================================================================
+           3. PAPER §3.2: SCALED DOT-PRODUCT & MULTI-HEAD ATTENTION
+           ================================================================ -->
+      <section id="sec3-attn">
+        <h2>3. Scaled Dot-Product &amp; Multi-Head Attention <span class="paper-section-tag">Paper §3.2 · Eq. (1)</span></h2>
+
+        <p>
+          Think of a giant library. You walk in holding a <strong>Query</strong> ($\mathbf{q}$, what you are looking for).
+          Every book on the shelf has a <strong>Key</strong> ($\mathbf{k}$, its spine label) and a <strong>Value</strong>
+          ($\mathbf{v}$, the actual knowledge inside the book). You compare your Query against every Key with a
+          <span class="glossary-term" data-def="Dot Product (q · k = sum_i q_i k_i): measures how aligned two vectors are. High positive value means strong match; zero means unrelated.">dot product</span>,
+          turn those match scores into percentages that add up to 100% via
+          <span class="glossary-term" data-def="Softmax converts a vector of arbitrary real scores z_i into positive probabilities exp(z_i) / sum_j exp(z_j) that sum to 1.">Softmax</span>,
+          and take a weighted average of the Values.
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Scaled Dot-Product Attention</span>
+            <span class="eq-num-badge">Paper Eq. (1)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Score every Query against every Key via dot products, shrink the scores by $\sqrt{d_k}$ so Softmax does not saturate, normalize each row into attention probabilities summing to 1, and blend the Value vectors using those probabilities.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder (Single Head)</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Plain-English Meaning</th><th>Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$Q$</td><td>Matrix of Query vectors (one row per querying token)</td><td class="shape-col">[n_q, d_k]</td></tr>
+                <tr><td class="sym-col">$K^\top$</td><td>Transposed Key matrix so $Q K^\top$ computes all pairwise dot products</td><td class="shape-col">[d_k, n_k]</td></tr>
+                <tr><td class="sym-col">$Q K^\top / \sqrt{d_k}$</td><td>Scaled compatibility score matrix (logits before Softmax)</td><td class="shape-col">[n_q, n_k]</td></tr>
+                <tr><td class="sym-col">$V$</td><td>Matrix of Value vectors to be blended</td><td class="shape-col">[n_k, d_v]</td></tr>
+                <tr><td class="sym-col">$\mathrm{Attention}(Q,K,V)$</td><td>Context-enriched output vectors for every query position</td><td class="shape-col">[n_q, d_v]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="intuition-bridge">
+          <strong>Scalar-First Intuition — Why Does Footnote 4 Divide by $\sqrt{d_k}$?</strong>
+          Suppose you toss a fair coin $+1$ or $-1$ (mean $0$, variance $1$) once: the result is $\pm 1$. Now sum
+          <strong>64</strong> independent coin flips: the typical spread (standard deviation) grows by $\sqrt{64} = 8$!
+          If Softmax receives scores like $[+18, -12, +2]$ instead of $[+2.25, -1.5, +0.25]$, then
+          $e^{18} \approx 6.5 \times 10^7$ crushes every other entry to $0.000000$. Once a Softmax probability hits $1$ or $0$,
+          its slope $p(1-p)$ collapses to <strong>zero</strong>—freezing learning!
+        </div>
+
+        <details class="proof">
+          <summary>Rigorous Zero-Leap Proof: Why $\mathrm{Var}(\mathbf{q}\cdot\mathbf{k}) = d_k$ (Paper §3.2.1, Footnote 4)</summary>
+          <div class="proof-body">
+            <p>
+              Assume the entries $q_i, k_i$ ($i = 1, \dots, d_k$) are independent random variables with mean $\mathbb{E}[q_i] = \mathbb{E}[k_i] = 0$ and variance $\mathrm{Var}(q_i) = \mathrm{Var}(k_i) = 1$. Let $s = \mathbf{q}\cdot\mathbf{k} = \sum_{i=1}^{d_k} q_i k_i$.
+            </p>
+            $$\begin{aligned}
+            \mathbb{E}[q_i k_i] &= \mathbb{E}[q_i]\,\mathbb{E}[k_i] = 0 \cdot 0 = 0 && \text{(Independence)} \\[6pt]
+            \mathrm{Var}(q_i k_i) &= \mathbb{E}[(q_i k_i)^2] - (\mathbb{E}[q_i k_i])^2 && \text{(Variance Definition)} \\[6pt]
+            &= \mathbb{E}[q_i^2]\,\mathbb{E}[k_i^2] - 0 = 1 \cdot 1 = 1 && \text{(Independence \& Unit Variance)} \\[6pt]
+            \mathrm{Var}(s) &= \mathrm{Var}\!\left(\sum_{i=1}^{d_k} q_i k_i\right) = \sum_{i=1}^{d_k} \mathrm{Var}(q_i k_i) = d_k && \text{(Sum of Independent Variances)} \\[8pt]
+            \mathrm{Var}\!\left(\frac{s}{\sqrt{d_k}}\right) &= \left(\frac{1}{\sqrt{d_k}}\right)^2 \mathrm{Var}(s) = \frac{d_k}{d_k} = \mathbf{1}. && \text{(Variance Scaling: } \mathrm{Var}(cX) = c^2\mathrm{Var}(X)\text{)}
+            \end{aligned}$$
+            <p>
+              Dividing by $\sqrt{d_k}$ restores unit variance ($\mathrm{Var} = 1$) regardless of whether $d_k = 64$ or $d_k = 512$, keeping Softmax gradients alive!
+            </p>
+          </div>
+        </details>
+
+        <h3>Multi-Head Attention <span class="paper-section-tag">Paper §3.2.2</span></h3>
+        <p>
+          Why run $h = 8$ small attention heads ($d_k = d_v = 64$) instead of one big 512-dimensional head? Because a single
+          Softmax probability row forces a token to average everything into one blend. With 8 separate projection subspaces,
+          Head 1 can track <em>pronoun-to-noun coreference</em>, Head 2 can track <em>verb-to-object grammar</em>, and Head 3
+          can look at the immediately preceding word—all in parallel!
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Multi-Head Attention</span>
+            <span class="eq-num-badge">Paper §3.2.2</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathrm{MultiHead}(Q, K, V) &= \mathrm{Concat}(\mathrm{head}_1, \dots, \mathrm{head}_h)\, W^O && \text{(Concatenate \& Mix)} \\[6pt]
+            \mathrm{head}_i &= \mathrm{Attention}\!\left(Q W_i^Q,\; K W_i^K,\; V W_i^V\right) && \text{(Parallel Head } i \in \{1,\dots,h\}\text{)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Project $Q, K, V$ into $h=8$ smaller 64-D subspaces, run Scaled Dot-Product Attention independently in each subspace, glue the 8 outputs back into a 512-D vector, and mix them with $W^O$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Exact Base-Model Dimensions ($d_{\text{model}} = 512, h = 8, d_k = d_v = 64$)</div>
+            <table>
+              <thead>
+                <tr><th>Matrix</th><th>Role</th><th>Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$W_i^Q, W_i^K$</td><td>Query &amp; Key projections for head $i$</td><td class="shape-col">[512, 64]</td></tr>
+                <tr><td class="sym-col">$W_i^V$</td><td>Value projection for head $i$</td><td class="shape-col">[512, 64]</td></tr>
+                <tr><td class="sym-col">$\mathrm{Concat}(\text{head}_1, \dots, \text{head}_8)$</td><td>Glues 8 heads of width 64 back to $8 \times 64 = 512$</td><td class="shape-col">[n, 512]</td></tr>
+                <tr><td class="sym-col">$W^O$</td><td>Output linear projection mixing all 8 heads</td><td class="shape-col">[512, 512]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          <strong>Three Attention Modes (Paper §3.2.3):</strong>
+          (1) <em>Encoder Self-Attention</em>: $Q, K, V$ all come from the previous encoder layer (every token sees every token);
+          (2) <em>Masked Decoder Self-Attention</em>: $Q, K, V$ come from the previous decoder layer, but illegal future entries ($j > i$) are set to $-\infty$ before Softmax (so $e^{-\infty} = 0$) to preserve autoregression;
+          (3) <em>Encoder–Decoder Cross-Attention</em>: $Q$ comes from the decoder, while $K, V$ come from the encoder's top output.
+        </p>
+      </section>
+
+      <!-- ================================================================
+           4. PAPER §3.3–§3.5: FFN, WEIGHT-TIED EMBEDDINGS & SINUSOIDAL PE
+           ================================================================ -->
+      <section id="sec3-ffn-pe">
+        <h2>4. Position-wise FFN, Weight Tying &amp; Sinusoidal PE <span class="paper-section-tag">Paper §3.3–§3.5</span></h2>
+
+        <p>
+          Attention mixes information <em>across tokens</em>, but it is purely a weighted average of Values—it does very little
+          nonlinear thinking per token. Right after every attention sub-layer, Paper §3.3 applies an identical two-layer
+          <span class="glossary-term" data-def="Position-wise Feed-Forward Network: a 2-layer MLP applied identically and independently to every single token vector (equivalent to two 1×1 convolutions).">Position-wise FFN</span>
+          to each token independently, expanding from $d_{\text{model}} = 512$ up to $d_{ff} = 2048$ and projecting back down to $512$:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Position-wise Feed-Forward Network</span>
+            <span class="eq-num-badge">Paper Eq. (2)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\mathrm{FFN}(\mathbf{x}) = \max(0,\; \mathbf{x} W_1 + \mathbf{b}_1)\, W_2 + \mathbf{b}_2$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Expand each 512-D token vector into a spacious 2048-D workspace, zero out negative activations with ReLU ($\max(0,\cdot)$), and compress back to 512-D.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Meaning</th><th>Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$W_1, \mathbf{b}_1$</td><td>Expansion layer weights and bias</td><td class="shape-col">[512, 2048], [2048]</td></tr>
+                <tr><td class="sym-col">$W_2, \mathbf{b}_2$</td><td>Projection-back layer weights and bias</td><td class="shape-col">[2048, 512], [512]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3>Weight-Tied Embeddings Scaled by $\sqrt{d_{\text{model}}}$ <span class="paper-section-tag">Paper §3.4</span></h3>
+        <p>
+          Vaswani et al. share the <strong>exact same weight matrix</strong> $E \in \mathbb{R}^{|V| \times 512}$ across three places:
+          the source token embedding table, the target token embedding table, and the final pre-Softmax linear classifier (following Press &amp; Wolf, 2017).
+          Crucially, before adding Positional Encodings, they multiply the looked-up embeddings by $\sqrt{d_{\text{model}}} = \sqrt{512} \approx 22.63$.
+          Why? Because weight-tied embeddings initialized with variance $\sim 1/d_{\text{model}}$ have tiny coordinates ($\sim 0.04$), whereas sinusoidal PE entries live in $[-1, +1]$. Without multiplying by $\sqrt{d_{\text{model}}}$, the positional sine waves would completely drown out the word meanings!
+        </p>
+
+        <h3>Sinusoidal Positional Encoding: The Multi-Hand Clock <span class="paper-section-tag">Paper §3.5</span></h3>
+        <p>
+          Because Self-Attention treats tokens like an unordered bag (if you shuffle the rows of $Q, K, V$, the outputs simply
+          shuffle identically—it is <span class="glossary-term" data-def="Permutation Equivariant: shuffling the input sequence order produces the exact same output vectors in the shuffled order, meaning the layer has zero built-in sense of word order.">permutation equivariant</span>),
+          the Transformer has <em>no idea</em> whether "Dog bites man" or "Man bites dog" was typed unless we inject position numbers!
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Sinusoidal Positional Encoding</span>
+            <span class="eq-num-badge">Paper §3.5</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathrm{PE}_{(\text{pos},\, 2i)} &= \sin\!\left(\frac{\text{pos}}{10000^{2i / d_{\text{model}}}}\right) && \text{(Even Dimensions)} \\[8pt]
+            \mathrm{PE}_{(\text{pos},\, 2i+1)} &= \cos\!\left(\frac{\text{pos}}{10000^{2i / d_{\text{model}}}}\right) && \text{(Odd Dimensions)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Stamp every token position $\text{pos}$ with a unique 512-number fingerprint made of sine and cosine waves spinning at 256 different speeds—fast waves for fine local order, slow waves for long-range position.
+          </div>
+        </div>
+
+        <div class="intuition-bridge">
+          <strong>Multi-Hand Clock Intuition:</strong>
+          Think of a 256-hand clock. Dimension pair $i=0$ is the <em>millisecond hand</em> (wavelength $2\pi \approx 6.28$ tokens—flips rapidly between adjacent words). Dimension pair $i=255$ is the <em>century hand</em> (wavelength $10000 \cdot 2\pi \approx 62{,}832$ tokens—barely moves over an entire book). Together, every position gets a unique, smooth, bounded coordinate in $[-1, +1]^{512}$.
+        </div>
+
+        <details class="proof">
+          <summary>Zero-Leap Proof: Why $\mathrm{PE}_{\text{pos}+k}$ Is a Linear Rotation of $\mathrm{PE}_{\text{pos}}$ (Paper §3.5)</summary>
+          <div class="proof-body">
+            <p>
+              Let $\omega_i = 10000^{-2i/d_{\text{model}}}$ be the angular frequency of pair $i$. Applying the elementary angle-addition identities $\sin(A+B) = \sin A\cos B + \cos A\sin B$ and $\cos(A+B) = \cos A\cos B - \sin A\sin B$:
+            </p>
+            $$\begin{aligned}
+            \begin{bmatrix} \mathrm{PE}_{(\text{pos}+k,\, 2i)} \\ \mathrm{PE}_{(\text{pos}+k,\, 2i+1)} \end{bmatrix}
+            &= \begin{bmatrix} \sin(\omega_i \text{pos} + \omega_i k) \\ \cos(\omega_i \text{pos} + \omega_i k) \end{bmatrix} && \text{(Definition)} \\[8pt]
+            &= \begin{bmatrix} \cos(\omega_i k) & \sin(\omega_i k) \\ -\sin(\omega_i k) & \cos(\omega_i k) \end{bmatrix}
+               \begin{bmatrix} \sin(\omega_i \text{pos}) \\ \cos(\omega_i \text{pos}) \end{bmatrix}
+            = M_k^{(i)} \begin{bmatrix} \mathrm{PE}_{(\text{pos},\, 2i)} \\ \mathrm{PE}_{(\text{pos},\, 2i+1)} \end{bmatrix}. && \text{(2D Rotation Matrix } M_k^{(i)}\text{)}
+            \end{aligned}$$
+            <p>
+              Notice that $M_k^{(i)}$ depends <strong>only on the relative offset $k$</strong>, not on $\text{pos}$! Therefore, a fixed linear projection inside attention can easily learn to attend to "3 words to the left" ($k = -3$) anywhere in the sentence.
+            </p>
+          </div>
+        </details>
+
+        <!-- SVG: Sinusoidal PE Multi-Frequency Clock Visualization -->
+        <figure class="diagram-card">
+          <svg viewBox="0 0 820 215" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sinusoidal Positional Encoding multi-frequency waves across token positions">
+            <rect x="0" y="0" width="820" height="215" rx="12" fill="#ffffff" />
+            <text x="410" y="24" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#881337">
+              Sinusoidal Positional Encoding — Fast Local Waves vs. Slow Global Waves (pos = 0 … 60)
+            </text>
+            <!-- Axes -->
+            <line x1="60" y1="115" x2="770" y2="115" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="4 4" />
+            <line x1="60" y1="45" x2="60" y2="185" stroke="#64748b" stroke-width="1.6" />
+            <line x1="60" y1="185" x2="770" y2="185" stroke="#64748b" stroke-width="1.6" />
+            <text x="46" y="55" text-anchor="end" font-family="ui-monospace, monospace" font-size="10" fill="#475569">+1</text>
+            <text x="46" y="119" text-anchor="end" font-family="ui-monospace, monospace" font-size="10" fill="#475569">0</text>
+            <text x="46" y="182" text-anchor="end" font-family="ui-monospace, monospace" font-size="10" fill="#475569">-1</text>
+            <text x="415" y="205" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#475569">Token Position (pos)</text>
+
+            <!-- Fast wave (i=0, crimson) -->
+            <path d="M 60 115 Q 78 48, 97 115 T 134 115 T 171 115 T 208 115 T 245 115 T 282 115 T 319 115 T 356 115 T 393 115 T 430 115 T 467 115 T 504 115 T 541 115 T 578 115 T 615 115 T 652 115 T 689 115 T 726 115 T 763 115"
+                  fill="none" stroke="#e11d48" stroke-width="2.2" opacity="0.85" />
+            <!-- Medium wave (i=32, amber) -->
+            <path d="M 60 115 Q 145 48, 230 115 T 400 115 T 570 115 T 740 115"
+                  fill="none" stroke="#d97706" stroke-width="2.5" />
+            <!-- Slow wave (i=128, slate-indigo) -->
+            <path d="M 60 115 Q 415 52, 770 100"
+                  fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-dasharray="6 3" />
+
+            <!-- Legend pills -->
+            <rect x="82" y="34" width="168" height="22" rx="11" fill="#fff1f2" stroke="#fda4af" />
+            <text x="166" y="49" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#9f1239">i = 0 (Fast: λ = 2π)</text>
+
+            <rect x="266" y="34" width="186" height="22" rx="11" fill="#fffbeb" stroke="#fcd34d" />
+            <text x="359" y="49" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#b45309">i = 32 (Mid Frequency)</text>
+
+            <rect x="468" y="34" width="212" height="22" rx="11" fill="#eef2ff" stroke="#a5b4fc" />
+            <text x="574" y="49" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#4338ca">i = 128 (Slow Global Drift)</text>
+          </svg>
+          <figcaption>
+            <strong>Geometric Intuition:</strong> Low dimensions oscillate rapidly to distinguish token 4 from token 5,
+            while high dimensions drift slowly to tell the first paragraph from the last paragraph.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ================================================================
+           5. PAPER §4: TABLE 1 COMPLEXITY DISSECTION
+           ================================================================ -->
+      <section id="sec4-table1">
+        <h2>5. Why Self-Attention Wins: Table 1 Dissected <span class="paper-section-tag">Paper §4 · Table 1</span></h2>
+
+        <p>
+          In Section 4, Vaswani et al. evaluate every sequence layer against three engineering yardsticks:
+          (1) total compute per layer, (2) minimum sequential operations (can GPUs parallelize it?), and
+          (3) maximum path length between any two tokens (how easily can token 1 influence token $n$?).
+        </p>
+
+        <div class="table-scroll">
+          <table class="paper-table">
+            <thead>
+              <tr>
+                <th>Layer Type (Paper Table 1)</th>
+                <th>Complexity per Layer</th>
+                <th>Sequential Ops</th>
+                <th>Max Path Length</th>
+                <th>Where Each Term Comes From</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="row-best">
+                <td>Self-Attention</td>
+                <td>$O(n^2 \cdot d)$</td>
+                <td>$O(1)$</td>
+                <td>$O(1)$</td>
+                <td>$Q K^\top$ multiplies $[n,d]\times[d,n] \Rightarrow n^2 d$ ops; all $n$ tokens computed at once ($O(1)$ serial, direct 1-hop link).</td>
+              </tr>
+              <tr>
+                <td>Recurrent (RNN / LSTM)</td>
+                <td>$O(n \cdot d^2)$</td>
+                <td>$O(n)$</td>
+                <td>$O(n)$</td>
+                <td>$n$ sequential steps, each doing a $d\times d$ matrix-vector multiply $W_h \mathbf{h}_{t-1} \Rightarrow n d^2$ ops; $n$ hops end-to-end.</td>
+              </tr>
+              <tr>
+                <td>Convolutional (kernel $k$)</td>
+                <td>$O(k \cdot n \cdot d^2)$</td>
+                <td>$O(1)$</td>
+                <td>$O(\log_k n)$</td>
+                <td>Slides a $k$-wide filter across $n$ positions ($k n d^2$ ops); dilated CNNs need $\log_k(n)$ stacked layers to span $n$.</td>
+              </tr>
+              <tr>
+                <td>Self-Attention (restricted, window $r$)</td>
+                <td>$O(r \cdot n \cdot d)$</td>
+                <td>$O(1)$</td>
+                <td>$O(n / r)$</td>
+                <td>Each token only attends to $r$ neighbors ($r n d$ ops); spanning the whole sequence takes $n/r$ hops.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warning">
+          <div class="callout-title">Concrete Crossover Numbers: When Does $O(n^2 d)$ Beat $O(n d^2)$?</div>
+          <p>
+            Divide Self-Attention's cost by RNN's cost: $\frac{n^2 d}{n d^2} = \frac{n}{d}$.
+          </p>
+          <ul>
+            <li><strong>2017 Translation ($n = 32$ tokens, $d = 512$):</strong> $n^2 d = 32^2 \times 512 \approx \mathbf{5.2 \times 10^5}$ vs. RNN $n d^2 = 32 \times 512^2 \approx \mathbf{8.4 \times 10^6}$. Self-Attention is <strong>16× cheaper</strong> <em>and</em> fully parallel!</li>
+            <li><strong>2026 Long-Context LLMs ($n = 128{,}000$ tokens, $d = 4{,}096$):</strong> Now $n \gg d$, so $n/d \approx 31.25$! The $n^2$ attention matrix flips into the dominant bottleneck—motivating FlashAttention, sliding-window attention (Paper's restricted $r$ row!), and Mamba/SSMs.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           6. PAPER §5–§6: TRAINING RECIPE, NOAM LR & TABLE 3 ABLATIONS
+           ================================================================ -->
+      <section id="sec5-6-train">
+        <h2>6. Training Recipe, Noam LR &amp; Table 3 Ablations <span class="paper-section-tag">Paper §5–§6 · Eq. (3) &amp; Table 3</span></h2>
+
+        <p>
+          A brilliant architecture can still diverge on step 50 if trained poorly. Vaswani et al. trained
+          <strong>Transformer-base</strong> (65M parameters) for 100,000 steps (12 hours on 8 NVIDIA P100 GPUs) and
+          <strong>Transformer-big</strong> (213M parameters, $d_{\text{model}}=1024, d_{ff}=4096, h=16, P_{\text{drop}}=0.3$)
+          for 300,000 steps (3.5 days) on WMT 2014 English–German (4.5M sentence pairs, 37K shared BPE vocabulary, ~25K source + 25K target tokens per batch).
+        </p>
+
+        <p>
+          They used the <span class="glossary-term" data-def="Adam (Adaptive Moment Estimation): an optimizer that tracks running averages of both gradients (momentum, β1) and squared gradients (adaptive step scale, β2).">Adam optimizer</span>
+          with $\beta_1 = 0.9$, $\beta_2 = 0.98$ (shorter variance memory than the default $0.999$ so Adam reacts faster to gradient spikes),
+          $\epsilon = 10^{-9}$, and the famous <span class="glossary-term" data-def="Noam Warmup Schedule (named after co-author Noam Shazeer): ramps LR linearly from 0 up to peak at step=warmup_steps, then decays proportionally to 1/sqrt(step).">Noam Learning Rate Schedule</span>:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Noam Learning Rate Schedule</span>
+            <span class="eq-num-badge">Paper Eq. (3)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\mathrm{lrate} = d_{\text{model}}^{-0.5} \cdot \min\!\Big(\text{step\_num}^{-0.5},\;\; \text{step\_num} \cdot \text{warmup\_steps}^{-1.5}\Big)$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Start at learning rate $0$, climb linearly for the first 4,000 warmup steps while Adam's variance estimates stabilize, then decay gently as $1/\sqrt{\text{step}}$ for the rest of training.
+          </div>
+        </div>
+
+        <div class="callout example">
+          <div class="callout-title">Worked Numerical Check of Paper Eq. (3) ($d_{\text{model}} = 512,\; \text{warmup\_steps} = 4000$)</div>
+          <p>
+            First compute the two constants: $512^{-0.5} = 0.044194$ and $4000^{-1.5} = 3.95285 \times 10^{-6}$.
+          </p>
+          <ul>
+            <li><strong>Step 1,000 (Warmup phase):</strong> $\min(0.03162,\; 0.003953) = 0.003953 \implies \mathrm{lrate} = 0.044194 \times 0.003953 = \mathbf{1.747 \times 10^{-4}}$.</li>
+            <li><strong>Step 4,000 (Exact Peak!):</strong> Both terms equal $4000^{-0.5} = 0.015811 \implies \mathrm{lrate}_{\text{peak}} = 0.044194 \times 0.015811 = \mathbf{6.988 \times 10^{-4}}$.</li>
+            <li><strong>Step 16,000 (4× after peak):</strong> $\min(0.007906,\; 0.06325) = 0.007906 \implies \mathrm{lrate} = \mathbf{3.494 \times 10^{-4}}$ (exactly half the peak!).</li>
+            <li><strong>Step 100,000 (End of base training):</strong> $\mathrm{lrate} = 0.044194 \times 100000^{-0.5} = \mathbf{1.398 \times 10^{-4}}$.</li>
+          </ul>
+        </div>
+
+        <div class="callout warning">
+          <div class="callout-title">What Breaks If...? Diagnostics on Paper §5.3–§5.4</div>
+          <ul>
+            <li><strong>Remove Warmup (start at peak LR on step 1):</strong> Because Vaswani et al. used <em>Post-LN</em>, gradients near the output are huge at initialization while Adam's second-moment estimate is noisy—without warmup, Post-LN Transformers routinely diverge to <code>NaN</code>!</li>
+            <li><strong>Remove Label Smoothing ($\epsilon_{ls} = 0.0$):</strong> Look at Table 3 row (D) below: perplexity improves (drops from $4.92 \to 4.67$), yet translation quality <strong>drops</strong> ($25.8 \to 25.3$ BLEU)! Why? Without smoothing, the model chases infinitely large logits to push probabilities from $0.99$ to $0.9999$, overfitting beam search.</li>
+          </ul>
+        </div>
+
+        <h3>Table 3 Ablation Dissection (newstest2013 EN–DE Dev Set) <span class="paper-section-tag">Paper §6.2 · Table 3</span></h3>
+        <div class="table-scroll">
+          <table class="paper-table">
+            <thead>
+              <tr>
+                <th>Row</th>
+                <th>Changed Hyperparameter(s) vs. Base</th>
+                <th>Dev PPL ↓</th>
+                <th>Dev BLEU ↑</th>
+                <th>Params</th>
+                <th>Key Scientific Takeaway</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="row-highlight">
+                <td>base</td>
+                <td>$N=6, d_{\text{model}}=512, d_{ff}=2048, h=8, d_k=64, P_{\text{drop}}=0.1, \epsilon_{ls}=0.1$</td>
+                <td>4.92</td>
+                <td>25.8</td>
+                <td>65M</td>
+                <td>Sweet spot balancing multi-subspace diversity and per-head capacity.</td>
+              </tr>
+              <tr>
+                <td>(A) $h=1$</td>
+                <td>$h=1, d_k=512, d_v=512$ (same compute)</td>
+                <td>5.29</td>
+                <td>24.9</td>
+                <td>65M</td>
+                <td><strong>−0.9 BLEU:</strong> Single head averages competing syntax/semantics into one blur.</td>
+              </tr>
+              <tr>
+                <td>(A) $h=16$</td>
+                <td>$h=16, d_k=32, d_v=32$</td>
+                <td>4.91</td>
+                <td>25.8</td>
+                <td>65M</td>
+                <td>Matches base ($h=8$ and $h=16$ are the plateau).</td>
+              </tr>
+              <tr>
+                <td>(A) $h=32$</td>
+                <td>$h=32, d_k=16, d_v=16$</td>
+                <td>5.01</td>
+                <td>25.4</td>
+                <td>65M</td>
+                <td><strong>−0.4 BLEU:</strong> Too many tiny 16-D heads starve each dot product of expressivity!</td>
+              </tr>
+              <tr>
+                <td>(B) $d_k=16$</td>
+                <td>Shrink key size only ($h=8, d_k=16$)</td>
+                <td>5.16</td>
+                <td>25.1</td>
+                <td>58M</td>
+                <td>Proves compatibility scoring ($Q K^\top$) needs sufficient key dimensionality.</td>
+              </tr>
+              <tr>
+                <td>(D) $P_{\text{drop}}=0$</td>
+                <td>Remove Residual Dropout</td>
+                <td>5.77</td>
+                <td>24.6</td>
+                <td>65M</td>
+                <td><strong>−1.2 BLEU:</strong> Severe overfitting without dropout.</td>
+              </tr>
+              <tr>
+                <td>(D) $\epsilon_{ls}=0$</td>
+                <td>Remove Label Smoothing</td>
+                <td>4.67</td>
+                <td>25.3</td>
+                <td>65M</td>
+                <td>Better PPL (4.67), <strong>worse BLEU (25.3)</strong>—classic calibration lesson!</td>
+              </tr>
+              <tr>
+                <td>(E) Learned PE</td>
+                <td>Learned positional embeddings instead of sinusoids</td>
+                <td>4.92</td>
+                <td>25.7</td>
+                <td>65M</td>
+                <td>Virtually identical (25.7 vs. 25.8); sinusoids won for zero extra params &amp; extrapolation hope.</td>
+              </tr>
+              <tr class="row-best">
+                <td>big</td>
+                <td>$d_{\text{model}}=1024, d_{ff}=4096, h=16, P_{\text{drop}}=0.3$, 300K steps</td>
+                <td>4.33</td>
+                <td>26.4 (28.4 test)</td>
+                <td>213M</td>
+                <td>Beat all prior single models &amp; ensembles on WMT14 EN–DE (28.4) and EN–FR (41.8).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           7. BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
+           ================================================================ -->
+      <section id="worked">
+        <h2>7. Byte-by-Byte Worked Numerical Pass ($T = 3, d_k = 4, d_v = 2$)</h2>
+        <p>
+          Let us execute Paper Eq. (1) completely by hand for a tiny 3-token sentence (<code>"The"</code>, <code>"cat"</code>,
+          <code>"sat"</code>) with $d_k = 4$ (so $\sqrt{d_k} = 2$) and $d_v = 2$, comparing <strong>Encoder Self-Attention</strong>
+          against <strong>Decoder Causal-Masked Self-Attention</strong>.
+        </p>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">1</span> Input Matrices $Q, K \in \mathbb{R}^{3 \times 4}$ and $V \in \mathbb{R}^{3 \times 2}$</div>
+          $$\begin{aligned}
+          Q &= \begin{bmatrix} 1 & 0 & 1 & 0 \\ 0 & 1 & 0 & 1 \\ 1 & 1 & 0 & 0 \end{bmatrix}, \quad
+          K = \begin{bmatrix} 1 & 0 & 1 & 0 \\ 0 & 1 & 1 & 0 \\ 1 & 1 & 0 & 1 \end{bmatrix}, \quad
+          V = \begin{bmatrix} 2 & 0 \\ 0 & 2 \\ 1 & 1 \end{bmatrix}
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">2</span> Raw Dot Products $Q K^\top$ and Scaling by $\sqrt{d_k} = 2$</div>
+          $$\begin{aligned}
+          Q K^\top &= \begin{bmatrix} 2 & 1 & 1 \\ 0 & 1 & 2 \\ 1 & 1 & 2 \end{bmatrix} && \text{(Shape: } [3, 3]\text{)} \\[8pt]
+          S = \frac{Q K^\top}{\sqrt{4}} &= \begin{bmatrix} 1.0 & 0.5 & 0.5 \\ 0.0 & 0.5 & 1.0 \\ 0.5 & 0.5 & 1.0 \end{bmatrix} && \text{(Divide every entry by } 2\text{)}
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">3</span> Encoder (Unmasked) vs. Decoder (Causal Mask $-\infty$) Softmax</div>
+          <p>Applying row-wise Softmax $\frac{e^{S_{ij}}}{\sum_m e^{S_{im}}}$:</p>
+          $$\begin{aligned}
+          A_{\text{enc}} &= \mathrm{softmax}(S) =
+          \begin{bmatrix}
+          0.4519 & 0.2741 & 0.2741 \\
+          0.1863 & 0.3072 & 0.5065 \\
+          0.2741 & 0.2741 & 0.4519
+          \end{bmatrix} && \text{(Bidirectional)} \\[10pt]
+          A_{\text{dec}} &= \mathrm{softmax}(S + M_{\text{causal}}) =
+          \begin{bmatrix}
+          \mathbf{1.0000} & \mathbf{0.0000} & \mathbf{0.0000} \\
+          0.3775 & 0.6225 & \mathbf{0.0000} \\
+          0.2741 & 0.2741 & 0.4519
+          \end{bmatrix} && \text{(Upper Triangle } = -\infty \to 0\text{)}
+          \end{aligned}$$
+          <p>
+            Look at Row 1 in $A_{\text{dec}}$: token 1 (<code>"The"</code>) can only see itself, so its attention weight is forced to
+            $[1, 0, 0]$. Row 2 (<code>"cat"</code>) can see <code>"The"</code> ($0.3775$) and itself ($0.6225$), but is strictly blind to <code>"sat"</code> ($0.0000$).
+          </p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">4</span> Final Value Blending ($O = A V \in \mathbb{R}^{3 \times 2}$)</div>
+          $$\begin{aligned}
+          O_{\text{enc}} = A_{\text{enc}} V &=
+          \begin{bmatrix}
+          1.1778 & 0.8222 \\
+          0.8791 & 1.1209 \\
+          1.0000 & 1.0000
+          \end{bmatrix} && \text{(Every token blends all 3 values)} \\[10pt]
+          O_{\text{dec}} = A_{\text{dec}} V &=
+          \begin{bmatrix}
+          2.0000 & 0.0000 \\
+          0.7551 & 1.2449 \\
+          1.0000 & 1.0000
+          \end{bmatrix} && \text{(Token 1 sees only } \mathbf{v}_1 = [2,0]\text{!)}
+          \end{aligned}$$
+        </div>
+      </section>
+
+      <!-- ================================================================
+           8. INTERACTIVE DUAL-TAB TRANSFORMER PAPER LAB
+           ================================================================ -->
+      <section id="simulator">
+        <h2>8. Interactive Transformer Paper Lab (Vanilla JS / Canvas)</h2>
+        <p>
+          Switch between the two tabs below to experiment directly with the paper's two most critical equations:
+          <strong>Eq. (1)</strong> (watch what happens to Softmax saturation and entropy when you turn off $\div\sqrt{d_k}$ at
+          high $d_k$) and <strong>Eq. (3)</strong> (explore the Noam warmup &amp; decay curve).
+        </p>
+
+        <div class="simulator-card">
+          <div class="sim-header">
+            <div>
+              <div class="sim-title">Vaswani et al. (2017) Interactive Paper Lab</div>
+              <div class="sim-sub">Live Eq. (1) Attention Heatmap &amp; Eq. (3) Noam LR Schedule Plotter</div>
+            </div>
+          </div>
+
+          <div class="sim-tabs" role="tablist">
+            <button type="button" class="sim-tab-btn active" data-sim-tab="attn">Tab A: Eq. (1) Attention &amp; √d_k Scaling</button>
+            <button type="button" class="sim-tab-btn" data-sim-tab="noam">Tab B: Eq. (3) Noam Warmup LR Plotter</button>
+          </div>
+
+          <!-- TAB A: Scaled Dot-Product Attention -->
+          <div class="sim-panel active" id="sim-panel-attn">
+            <div class="sim-controls">
+              <label class="sim-control">
+                <span>Key Dimension $d_k$: <strong id="dk-val">64</strong></span>
+                <input type="range" id="dk-slider" min="4" max="512" step="4" value="64" />
+              </label>
+              <label class="toggle-pill">
+                <input type="checkbox" id="scale-toggle" checked />
+                <span>Divide by $\sqrt{d_k}$ (Eq. 1)</span>
+              </label>
+              <label class="toggle-pill">
+                <input type="checkbox" id="causal-toggle" />
+                <span>Apply Causal Mask ($-\infty$)</span>
+              </label>
+              <button type="button" class="sim-btn" id="resample-btn">Resample Q, K</button>
+            </div>
+
+            <div class="canvas-wrap">
+              <canvas id="attn-canvas" width="760" height="310" aria-label="Interactive Scaled Dot-Product Attention Matrix Heatmap"></canvas>
+            </div>
+
+            <div class="sim-grid-2">
+              <div class="sim-metric-box">
+                <span class="k">Logit Std Dev (σ)</span>
+                <span class="v" id="stat-std">1.00</span>
+              </div>
+              <div class="sim-metric-box">
+                <span class="k">Mean Attention Entropy</span>
+                <span class="v" id="stat-ent">1.42 nats</span>
+              </div>
+              <div class="sim-metric-box">
+                <span class="k">Max Softmax Peak (Saturation)</span>
+                <span class="v" id="stat-peak">0.46</span>
+              </div>
+              <div class="sim-metric-box">
+                <span class="k">Gradient Health</span>
+                <span class="v" id="stat-health">Healthy ✓</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB B: Noam LR Schedule Plotter -->
+          <div class="sim-panel" id="sim-panel-noam">
+            <div class="sim-controls">
+              <label class="sim-control">
+                <span>$d_{\text{model}}$: <strong id="dmodel-val">512</strong></span>
+                <input type="range" id="dmodel-slider" min="128" max="2048" step="128" value="512" />
+              </label>
+              <label class="sim-control">
+                <span><code>warmup_steps</code>: <strong id="warmup-val">4000</strong></span>
+                <input type="range" id="warmup-slider" min="500" max="16000" step="500" value="4000" />
+              </label>
+              <label class="sim-control">
+                <span>Inspect Step: <strong id="step-val">4000</strong></span>
+                <input type="range" id="step-slider" min="100" max="100000" step="100" value="4000" />
+              </label>
+            </div>
+
+            <div class="canvas-wrap">
+              <canvas id="noam-canvas" width="760" height="310" aria-label="Interactive Noam Learning Rate Schedule Plot"></canvas>
+            </div>
+
+            <div class="sim-grid-2">
+              <div class="sim-metric-box">
+                <span class="k">Peak LR (at warmup_steps)</span>
+                <span class="v" id="noam-peak">6.99e-4</span>
+              </div>
+              <div class="sim-metric-box">
+                <span class="k">LR at Inspected Step</span>
+                <span class="v" id="noam-curr">6.99e-4</span>
+              </div>
+              <div class="sim-metric-box">
+                <span class="k">Current Phase</span>
+                <span class="v" id="noam-phase">Exact Peak</span>
+              </div>
+              <div class="sim-metric-box">
+                <span class="k">LR at Step 100,000</span>
+                <span class="v" id="noam-end">1.40e-4</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           9. PYTORCH REPRODUCTION & "WHAT CHANGED BY 2026?" BRIDGE
+           ================================================================ -->
+      <section id="pytorch-2026">
+        <h2>9. Minimal PyTorch Reproduction &amp; "What Changed by 2026?"</h2>
+        <p>
+          Below is a clean, self-contained PyTorch implementation of Vaswani et al.'s Multi-Head Attention, Encoder Layer
+          (exact Post-LN wiring), and Noam LR schedule—with every line cross-referenced to its Paper Equation and tensor shape.
+        </p>
+
+        <div class="code-card">
+          <div class="code-header">
+            <span class="code-lang">PyTorch · Vaswani et al. (2017) Transformer Block &amp; Noam LR</span>
+            <button type="button" class="copy-code-btn" data-copy-target="code-transformer">Copy Code</button>
+          </div>
+          <pre><code id="code-transformer">import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+def scaled_dot_product_attention(q, k, v, mask=None):
+    """Paper §3.2.1 Eq. (1): Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V
+    q, k: [B, h, T_q/T_k, d_k], v: [B, h, T_k, d_v]
+    """
+    d_k = q.size(-1)
+    scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(d_k)  # [B, h, T_q, T_k]
+    if mask is not None:
+        scores = scores.masked_fill(mask == 0, float("-inf"))       # Paper §3.2.3 causal mask
+    attn_weights = F.softmax(scores, dim=-1)                        # [B, h, T_q, T_k]
+    return torch.matmul(attn_weights, v), attn_weights              # [B, h, T_q, d_v]
+
+
+class MultiHeadAttention(nn.Module):
+    """Paper §3.2.2: h=8 parallel heads, d_k = d_v = d_model // h = 64."""
+    def __init__(self, d_model=512, num_heads=8, dropout=0.1):
+        super().__init__()
+        assert d_model % num_heads == 0
+        self.h = num_heads
+        self.d_k = d_model // num_heads
+        self.w_q = nn.Linear(d_model, d_model, bias=False)          # Stacks all W_i^Q
+        self.w_k = nn.Linear(d_model, d_model, bias=False)          # Stacks all W_i^K
+        self.w_v = nn.Linear(d_model, d_model, bias=False)          # Stacks all W_i^V
+        self.w_o = nn.Linear(d_model, d_model, bias=False)          # W^O: [512, 512]
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, q, k, v, mask=None):
+        B, T_q, D = q.shape
+        T_k = k.size(1)
+        # Project & split into h heads: [B, T, D] -> [B, h, T, d_k]
+        Q = self.w_q(q).view(B, T_q, self.h, self.d_k).transpose(1, 2)
+        K = self.w_k(k).view(B, T_k, self.h, self.d_k).transpose(1, 2)
+        V = self.w_v(v).view(B, T_k, self.h, self.d_k).transpose(1, 2)
+
+        out, _ = scaled_dot_product_attention(Q, K, V, mask=mask)   # [B, h, T_q, d_k]
+        # Concat(head_1, ..., head_h): [B, h, T_q, d_k] -> [B, T_q, D]
+        concat = out.transpose(1, 2).contiguous().view(B, T_q, D)
+        return self.drop(self.w_o(concat))                          # [B, T_q, 512]
+
+
+class VaswaniEncoderLayer(nn.Module):
+    """Paper §3.1 + §3.3 Eq. (2): Post-LN Residual Wrapper."""
+    def __init__(self, d_model=512, num_heads=8, d_ff=2048, p_drop=0.1):
+        super().__init__()
+        self.self_attn = MultiHeadAttention(d_model, num_heads, p_drop)
+        self.norm1 = nn.LayerNorm(d_model)
+        self.ffn = nn.Sequential(                                   # Paper Eq. (2)
+            nn.Linear(d_model, d_ff),                               # [512 -> 2048]
+            nn.ReLU(),
+            nn.Linear(d_ff, d_model),                               # [2048 -> 512]
+            nn.Dropout(p_drop),
+        )
+        self.norm2 = nn.LayerNorm(d_model)
+
+    def forward(self, x, mask=None):
+        x = self.norm1(x + self.self_attn(x, x, x, mask))           # Post-LN Sub-layer 1
+        x = self.norm2(x + self.ffn(x))                             # Post-LN Sub-layer 2
+        return x                                                    # [B, T, 512]
+
+
+def noam_lr(step_num, d_model=512, warmup_steps=4000):
+    """Paper §5.3 Eq. (3): Linear warmup + inverse-sqrt decay."""
+    step = max(step_num, 1)
+    return (d_model ** -0.5) * min(step ** -0.5, step * (warmup_steps ** -1.5))</code></pre>
+        </div>
+
+        <div class="callout frontier">
+          <div class="callout-title">Modern Frontier Bridge — What Changed Between 2017 and 2026?</div>
+          <p>
+            Almost every frontier LLM today (Llama 3/4, Gemini, DeepSeek-V3/R1, Qwen, Claude) is still unmistakably Vaswani et al.'s
+            Transformer—yet <strong>six targeted engineering upgrades</strong> replaced the 2017 defaults:
+          </p>
+          <div class="table-scroll">
+            <table class="paper-table">
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Vaswani et al. (2017)</th>
+                  <th>Modern 2024–2026 LLMs</th>
+                  <th>Why It Changed</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Normalization</strong></td>
+                  <td>Post-LN (<code>LayerNorm(x + f(x))</code>)</td>
+                  <td><span class="glossary-term" data-def="Pre-LN places normalization before the sub-layer (x + f(Norm(x))), leaving a completely clean identity residual highway for gradients; RMSNorm drops mean subtraction for ~10–15% faster kernels.">Pre-LN + RMSNorm</span></td>
+                  <td>Post-LN destabilizes deep stacks (&gt;12 layers) without fragile warmup; Pre-LN gives a clean gradient highway.</td>
+                </tr>
+                <tr>
+                  <td><strong>Positional Encoding</strong></td>
+                  <td>Additive Sinusoidal PE</td>
+                  <td><span class="glossary-term" data-def="Rotary Position Embedding (RoPE): rotates Q and K vectors by position-dependent angles so their dot product depends purely on relative distance (m - n).">RoPE</span> (Rotary Embeddings)</td>
+                  <td>Injects exact relative distance directly into $Q K^\top$ and extrapolates cleanly to 128K–1M+ contexts.</td>
+                </tr>
+                <tr>
+                  <td><strong>FFN Activation</strong></td>
+                  <td>ReLU ($4\times$ width)</td>
+                  <td><span class="glossary-term" data-def="SwiGLU: a gated linear unit using Swish/SiLU gating (SiLU(xW_g) * xW_u) W_d, consistently improving LLM perplexity per FLOP.">SwiGLU</span> (or Sparse MoE)</td>
+                  <td>Multiplicative gating yields lower perplexity per FLOP; MoE scales parameter count without scaling FLOPs.</td>
+                </tr>
+                <tr>
+                  <td><strong>Attention Heads</strong></td>
+                  <td>Standard MHA ($h$ KV heads)</td>
+                  <td><span class="glossary-term" data-def="Grouped-Query Attention (GQA) shares K/V heads across groups of Query heads; Multi-Head Latent Attention (MLA) compresses KV into a low-rank latent vector to slash KV-cache memory.">GQA / MLA</span> + FlashAttention</td>
+                  <td>Cuts inference KV-cache memory by 4×–16×; FlashAttention avoids materializing the $O(n^2)$ matrix in GPU HBM.</td>
+                </tr>
+                <tr>
+                  <td><strong>Macro Layout</strong></td>
+                  <td>Encoder–Decoder (Translation)</td>
+                  <td>Decoder-Only Causal LM</td>
+                  <td>Unifies every task (translation, coding, reasoning) as next-token prediction with 100% parameter sharing.</td>
+                </tr>
+                <tr>
+                  <td><strong>LR Schedule</strong></td>
+                  <td>Noam ($1/\sqrt{\text{step}}$)</td>
+                  <td>Cosine Decay or WSD (Warmup–Stable–Decay)</td>
+                  <td>Decaying smoothly to a low final LR extracts significantly better final loss than a slow $1/\sqrt{t}$ tail.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           10. GRADUATE VIVA CHECKPOINTS
+           ================================================================ -->
+      <section id="viva">
+        <h2>10. Graduate Viva Checkpoints</h2>
+        <p>Test your command of Vaswani et al. (2017) before moving on to the next landmark paper.</p>
+
+        <details class="viva-card">
+          <summary>Q1. Why does Paper §3.2.1 Footnote 4 divide $Q K^\top$ by $\sqrt{d_k}$ instead of $d_k$?</summary>
+          <div class="viva-answer">
+            If $q_i, k_i$ are i.i.d. with mean $0$ and variance $1$, then $\mathrm{Var}(\mathbf{q}\cdot\mathbf{k}) = d_k$, meaning the <em>standard deviation</em> grows as $\sqrt{d_k}$. Dividing by $\sqrt{d_k}$ scales the variance by $(1/\sqrt{d_k})^2 = 1/d_k$, restoring exact unit variance ($\mathrm{Var} = 1$). Dividing by $d_k$ would over-shrink variance to $1/d_k \to 0$, forcing Softmax toward a uniform $1/n$ average with weak signal.
+          </div>
+        </details>
+
+        <details class="viva-card">
+          <summary>Q2. Does Multi-Head Attention ($h=8, d_k=64$) cost 8× more FLOPs than single-head attention ($h=1, d_k=512$)?</summary>
+          <div class="viva-answer">
+            No! Because each head shrinks its dimension by $1/h$ ($d_k = d_{\text{model}}/h = 64$), the total FLOPs across all 8 heads is $8 \times O(n^2 \cdot 64) = O(n^2 \cdot 512)$—the exact same asymptotic cost as a single 512-D head, while gaining 8 independent representation subspaces.
+          </div>
+        </details>
+
+        <details class="viva-card">
+          <summary>Q3. In Paper Table 3 row (A), why did BOTH $h=1$ (24.9 BLEU) and $h=32$ (25.4 BLEU) underperform $h=8$ (25.8 BLEU)?</summary>
+          <div class="viva-answer">
+            At $h=1$, a single Softmax weight vector averages conflicting syntactic and semantic relations together. At $h=32$, each head only gets $d_k = 512/32 = 16$ dimensions, which is too cramped for dot products to express rich token compatibility (confirmed by Table 3 row (B), where shrinking $d_k$ alone hurt BLEU).
+          </div>
+        </details>
+
+        <details class="viva-card">
+          <summary>Q4. Why do Vaswani et al. multiply token embeddings by $\sqrt{d_{\text{model}}}$ in Paper §3.4?</summary>
+          <div class="viva-answer">
+            Because the embedding matrix is weight-tied with the pre-Softmax output projection and initialized with small variance ($\sim 1/d_{\text{model}}$), raw embedding entries have magnitude $\sim 1/\sqrt{d_{\text{model}}}$. Adding sinusoidal Positional Encodings (which have magnitude $\sim 1$) directly would drown out the word embeddings. Multiplying by $\sqrt{d_{\text{model}}}$ brings semantic embeddings and positional encodings onto a balanced scale.
+          </div>
+        </details>
+
+        <details class="viva-card">
+          <summary>Q5. Why did Label Smoothing ($\epsilon_{ls}=0.1$) worsen validation perplexity ($4.67 \to 4.92$) yet improve BLEU ($25.3 \to 25.8$)?</summary>
+          <div class="viva-answer">
+            Perplexity measures $-\log P(\text{exact target word})$, which is minimized by assigning probability $1.0$ to the true token. Label smoothing intentionally trains the model to place $0.1$ probability mass across other words, making it less overconfident. That hurts raw perplexity, but produces better-calibrated probabilities during beam search—yielding higher translation accuracy and BLEU.
+          </div>
+        </details>
+
+        <details class="viva-card">
+          <summary>Q6. Under what sequence length regime does Self-Attention become MORE expensive per layer than an RNN?</summary>
+          <div class="viva-answer">
+            From Paper Table 1, Self-Attention costs $O(n^2 d)$ while an RNN costs $O(n d^2)$. Self-Attention is cheaper whenever $n &lt; d$ (typical in 2017 sentence translation where $n \approx 30, d = 512$), and becomes more expensive per layer once $n &gt; d$ (modern long-context LLMs with $n = 128\text{K}$). Even then, Self-Attention's $O(1)$ parallel depth and $O(1)$ path length keep it dominant—paired with FlashAttention and GQA/MLA.
+          </div>
+        </details>
+      </section>
+
+      <!-- Chapter Footer Navigation -->
+      <nav class="chapter-footer-nav" aria-label="Chapter Navigation">
+        <a href="../index.html" class="footer-nav-link">
+          <span class="nav-dir">← Course Hub</span>
+          <span class="nav-label">All Core &amp; Special Units</span>
+        </a>
+        <a href="../special-foundations/01-neural-language-models-and-embeddings.html" class="footer-nav-link">
+          <span class="nav-dir">Special Unit A · Ch 01 →</span>
+          <span class="nav-label">Neural Language Models &amp; Embeddings</span>
+        </a>
+      </nav>
+    </article>
+  </main>
+
+  <!-- ================================================================
+       INTERACTIVE VANILLA JS SIMULATOR (DUAL-TAB PAPER LAB)
+       ================================================================ -->
+  <script>
+    (function () {
+      const tokens = ["The", "animal", "didn't", "cross", "it"];
+      const T = tokens.length;
+
+      // Tab switching
+      const tabBtns = document.querySelectorAll(".sim-tab-btn");
+      const panels = {
+        attn: document.getElementById("sim-panel-attn"),
+        noam: document.getElementById("sim-panel-noam")
+      };
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const target = btn.getAttribute("data-sim-tab");
+          tabBtns.forEach(function (b) { b.classList.toggle("active", b === btn); });
+          Object.keys(panels).forEach(function (k) {
+            panels[k].classList.toggle("active", k === target);
+          });
+          if (target === "attn") drawAttn();
+          else drawNoam();
+        });
+      });
+
+      // Deterministic PRNG for reproducible unit-variance Q, K draws
+      let seed = 42;
+      function randn() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const u1 = Math.max(1e-7, seed / 4294967296);
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const u2 = seed / 4294967296;
+        return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      }
+
+      // Base unit-variance correlation matrix Z (T x T) representing (Q K^T) / sqrt(d_k)
+      let baseZ = [];
+      function sampleBaseZ() {
+        baseZ = [];
+        for (let i = 0; i < T; i++) {
+          const row = [];
+          for (let j = 0; j < T; j++) {
+            // Slight semantic affinity between "it" (4) and "animal" (1), plus diagonal
+            let bias = (i === j) ? 0.55 : 0.0;
+            if (i === 4 && j === 1) bias += 0.95;
+            if (i === 3 && j === 1) bias += 0.45;
+            row.push(randn() * 0.85 + bias);
+          }
+          baseZ.push(row);
+        }
+      }
+      sampleBaseZ();
+
+      const dkSlider = document.getElementById("dk-slider");
+      const dkVal = document.getElementById("dk-val");
+      const scaleToggle = document.getElementById("scale-toggle");
+      const causalToggle = document.getElementById("causal-toggle");
+      const resampleBtn = document.getElementById("resample-btn");
+      const attnCanvas = document.getElementById("attn-canvas");
+      const attnCtx = attnCanvas.getContext("2d");
+
+      function softmaxRow(arr) {
+        let m = -Infinity;
+        for (let i = 0; i < arr.length; i++) if (arr[i] > m) m = arr[i];
+        const ex = arr.map(function (v) { return v < -1e8 ? 0 : Math.exp(v - m); });
+        let s = 0;
+        for (let i = 0; i < ex.length; i++) s += ex[i];
+        return ex.map(function (v) { return s > 0 ? v / s : 0; });
+      }
+
+      function drawAttn() {
+        const dk = Number(dkSlider.value);
+        const useScale = scaleToggle.checked;
+        const useCausal = causalToggle.checked;
+        dkVal.textContent = String(dk);
+
+        const factor = useScale ? 1.0 : Math.sqrt(dk);
+        const probs = [];
+        const activeLogits = [];
+
+        for (let i = 0; i < T; i++) {
+          const row = [];
+          for (let j = 0; j < T; j++) {
+            if (useCausal && j > i) {
+              row.push(-1e9);
+            } else {
+              const val = baseZ[i][j] * factor;
+              row.push(val);
+              activeLogits.push(val);
+            }
+          }
+          probs.push(softmaxRow(row));
+        }
+
+        // Compute diagnostics
+        const mean = activeLogits.reduce(function (a, b) { return a + b; }, 0) / activeLogits.length;
+        const variance = activeLogits.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / activeLogits.length;
+        const std = Math.sqrt(variance);
+
+        let totalEnt = 0;
+        let maxPeak = 0;
+        for (let i = 0; i < T; i++) {
+          let ent = 0;
+          for (let j = 0; j < T; j++) {
+            const p = probs[i][j];
+            if (p > 1e-12) ent -= p * Math.log(p);
+            if (!(useCausal && i === 0) && p > maxPeak) maxPeak = p;
+          }
+          totalEnt += ent;
+        }
+        const meanEnt = totalEnt / T;
+
+        document.getElementById("stat-std").textContent = std.toFixed(2);
+        document.getElementById("stat-ent").textContent = meanEnt.toFixed(2) + " nats";
+        document.getElementById("stat-peak").textContent = maxPeak.toFixed(3);
+        const healthEl = document.getElementById("stat-health");
+        if (maxPeak > 0.985 && !useScale) {
+          healthEl.textContent = "Saturated! (Vanishing Grad)";
+          healthEl.style.color = "#be123c";
+        } else if (maxPeak > 0.90) {
+          healthEl.textContent = "Sharp / Peaked";
+          healthEl.style.color = "#b45309";
+        } else {
+          healthEl.textContent = "Healthy Gradients ✓";
+          healthEl.style.color = "#047857";
+        }
+
+        // Render heatmap + bar comparison
+        const W = attnCanvas.width;
+        const H = attnCanvas.height;
+        attnCtx.clearRect(0, 0, W, H);
+        attnCtx.fillStyle = "#ffffff";
+        attnCtx.fillRect(0, 0, W, H);
+
+        const cell = 44;
+        const ox = 95;
+        const oy = 56;
+
+        attnCtx.font = "700 12px system-ui, sans-serif";
+        attnCtx.fillStyle = "#881337";
+        attnCtx.textAlign = "center";
+        attnCtx.fillText("Attention Matrix A = softmax(QKᵀ" + (useScale ? " / √" + dk : " [UNSCALED!]") + ")", ox + (T * cell) / 2, 24);
+
+        for (let j = 0; j < T; j++) {
+          attnCtx.font = "700 11px ui-monospace, monospace";
+          attnCtx.fillStyle = "#475569";
+          attnCtx.textAlign = "center";
+          attnCtx.fillText(tokens[j], ox + j * cell + cell / 2, oy - 10);
+        }
+
+        for (let i = 0; i < T; i++) {
+          attnCtx.font = "700 11px ui-monospace, monospace";
+          attnCtx.fillStyle = "#475569";
+          attnCtx.textAlign = "right";
+          attnCtx.fillText(tokens[i], ox - 10, oy + i * cell + cell / 2 + 4);
+
+          for (let j = 0; j < T; j++) {
+            const x = ox + j * cell;
+            const y = oy + i * cell;
+            if (useCausal && j > i) {
+              attnCtx.fillStyle = "#f1f5f9";
+              attnCtx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+              attnCtx.strokeStyle = "#cbd5e1";
+              attnCtx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
+              attnCtx.fillStyle = "#94a3b8";
+              attnCtx.font = "700 11px ui-monospace, monospace";
+              attnCtx.textAlign = "center";
+              attnCtx.fillText("−∞", x + cell / 2, y + cell / 2 + 4);
+            } else {
+              const p = probs[i][j];
+              const r = Math.round(255 - p * 96);
+              const g = Math.round(241 - p * 223);
+              const b = Math.round(242 - p * 185);
+              attnCtx.fillStyle = "rgb(" + r + "," + g + "," + b + ")";
+              attnCtx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+              attnCtx.strokeStyle = "#fda4af";
+              attnCtx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
+              attnCtx.fillStyle = p > 0.55 ? "#ffffff" : "#0f172a";
+              attnCtx.font = "700 11px ui-monospace, monospace";
+              attnCtx.textAlign = "center";
+              attnCtx.fillText(p.toFixed(2), x + cell / 2, y + cell / 2 + 4);
+            }
+          }
+        }
+
+        // Right panel: Row 5 ("it") distribution bar chart
+        const bx = 370;
+        const bw = 355;
+        attnCtx.font = "700 12px system-ui, sans-serif";
+        attnCtx.fillStyle = "#881337";
+        attnCtx.textAlign = "left";
+        attnCtx.fillText('Row 5: Where does "it" attend?', bx, 24);
+
+        const rowIt = probs[4];
+        for (let j = 0; j < T; j++) {
+          const y = oy + j * cell + 8;
+          const p = rowIt[j];
+          attnCtx.font = "700 11px ui-monospace, monospace";
+          attnCtx.fillStyle = "#334155";
+          attnCtx.textAlign = "left";
+          attnCtx.fillText(tokens[j], bx, y + 18);
+
+          const trackX = bx + 62;
+          const trackW = bw - 122;
+          attnCtx.fillStyle = "#f1f5f9";
+          attnCtx.fillRect(trackX, y + 5, trackW, 20);
+
+          attnCtx.fillStyle = p > 0.9 ? "#be123c" : "#d97706";
+          attnCtx.fillRect(trackX, y + 5, Math.max(2, p * trackW), 20);
+
+          attnCtx.fillStyle = "#0f172a";
+          attnCtx.textAlign = "right";
+          attnCtx.fillText((p * 100).toFixed(1) + "%", bx + bw, y + 19);
+        }
+      }
+
+      dkSlider.addEventListener("input", drawAttn);
+      scaleToggle.addEventListener("change", drawAttn);
+      causalToggle.addEventListener("change", drawAttn);
+      resampleBtn.addEventListener("click", function () {
+        sampleBaseZ();
+        drawAttn();
+      });
+
+      // TAB B: Noam LR Schedule Plotter
+      const dmodelSlider = document.getElementById("dmodel-slider");
+      const warmupSlider = document.getElementById("warmup-slider");
+      const stepSlider = document.getElementById("step-slider");
+      const noamCanvas = document.getElementById("noam-canvas");
+      const noamCtx = noamCanvas.getContext("2d");
+
+      function noamLR(step, dModel, warmup) {
+        const s = Math.max(1, step);
+        return Math.pow(dModel, -0.5) * Math.min(Math.pow(s, -0.5), s * Math.pow(warmup, -1.5));
+      }
+
+      function drawNoam() {
+        const dModel = Number(dmodelSlider.value);
+        const warmup = Number(warmupSlider.value);
+        const inspStep = Number(stepSlider.value);
+
+        document.getElementById("dmodel-val").textContent = String(dModel);
+        document.getElementById("warmup-val").textContent = String(warmup);
+        document.getElementById("step-val").textContent = String(inspStep);
+
+        const peak = noamLR(warmup, dModel, warmup);
+        const curr = noamLR(inspStep, dModel, warmup);
+        const endLr = noamLR(100000, dModel, warmup);
+
+        document.getElementById("noam-peak").textContent = peak.toExponential(2);
+        document.getElementById("noam-curr").textContent = curr.toExponential(2);
+        document.getElementById("noam-end").textContent = endLr.toExponential(2);
+        document.getElementById("noam-phase").textContent =
+          inspStep < warmup ? "Linear Warmup ↗" :
+          inspStep === warmup ? "Exact Peak ★" : "1/√step Decay ↘";
+
+        const W = noamCanvas.width;
+        const H = noamCanvas.height;
+        noamCtx.clearRect(0, 0, W, H);
+        noamCtx.fillStyle = "#ffffff";
+        noamCtx.fillRect(0, 0, W, H);
+
+        const padL = 74, padR = 26, padT = 36, padB = 44;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const maxStep = 100000;
+        const yMax = peak * 1.18;
+
+        // Grid lines
+        noamCtx.strokeStyle = "#f1f5f9";
+        noamCtx.lineWidth = 1;
+        for (let g = 0; g <= 4; g++) {
+          const y = padT + (plotH * g) / 4;
+          noamCtx.beginPath();
+          noamCtx.moveTo(padL, y);
+          noamCtx.lineTo(padL + plotW, y);
+          noamCtx.stroke();
+
+          const val = yMax * (1 - g / 4);
+          noamCtx.fillStyle = "#64748b";
+          noamCtx.font = "600 10px ui-monospace, monospace";
+          noamCtx.textAlign = "right";
+          noamCtx.fillText(val.toExponential(1), padL - 8, y + 3);
+        }
+
+        // Axes
+        noamCtx.strokeStyle = "#64748b";
+        noamCtx.lineWidth = 1.5;
+        noamCtx.beginPath();
+        noamCtx.moveTo(padL, padT);
+        noamCtx.lineTo(padL, padT + plotH);
+        noamCtx.lineTo(padL + plotW, padT + plotH);
+        noamCtx.stroke();
+
+        // Warmup shaded region
+        const warmX = padL + (warmup / maxStep) * plotW;
+        noamCtx.fillStyle = "rgba(217, 119, 6, 0.10)";
+        noamCtx.fillRect(padL, padT, warmX - padL, plotH);
+
+        // Curve
+        noamCtx.strokeStyle = "#9f1239";
+        noamCtx.lineWidth = 2.8;
+        noamCtx.beginPath();
+        const pts = 300;
+        for (let i = 0; i <= pts; i++) {
+          const s = (i / pts) * maxStep;
+          const lr = i === 0 ? 0 : noamLR(s, dModel, warmup);
+          const x = padL + (s / maxStep) * plotW;
+          const y = padT + plotH - (lr / yMax) * plotH;
+          if (i === 0) noamCtx.moveTo(x, y);
+          else noamCtx.lineTo(x, y);
+        }
+        noamCtx.stroke();
+
+        // Inspected step marker
+        const ix = padL + (inspStep / maxStep) * plotW;
+        const iy = padT + plotH - (curr / yMax) * plotH;
+        noamCtx.strokeStyle = "#d97706";
+        noamCtx.setLineDash([4, 4]);
+        noamCtx.beginPath();
+        noamCtx.moveTo(ix, padT);
+        noamCtx.lineTo(ix, padT + plotH);
+        noamCtx.stroke();
+        noamCtx.setLineDash([]);
+
+        noamCtx.fillStyle = "#9f1239";
+        noamCtx.beginPath();
+        noamCtx.arc(ix, iy, 6, 0, Math.PI * 2);
+        noamCtx.fill();
+        noamCtx.strokeStyle = "#ffffff";
+        noamCtx.lineWidth = 2;
+        noamCtx.stroke();
+
+        // Labels
+        noamCtx.fillStyle = "#881337";
+        noamCtx.font = "700 12px system-ui, sans-serif";
+        noamCtx.textAlign = "center";
+        noamCtx.fillText("Paper Eq. (3): Noam Schedule (0 → 100,000 steps)", padL + plotW / 2, 20);
+
+        noamCtx.fillStyle = "#475569";
+        noamCtx.font = "600 11px ui-monospace, monospace";
+        noamCtx.fillText("Training Step (0 to 100k)", padL + plotW / 2, H - 10);
+
+        for (let s = 0; s <= 100000; s += 20000) {
+          const x = padL + (s / maxStep) * plotW;
+          noamCtx.fillText((s / 1000) + "k", x, padT + plotH + 16);
+        }
+      }
+
+      dmodelSlider.addEventListener("input", drawNoam);
+      warmupSlider.addEventListener("input", drawNoam);
+      stepSlider.addEventListener("input", drawNoam);
+
+      drawAttn();
+      drawNoam();
+    })();
+  </script>
+</body>
+</html>

@@ -68,10 +68,10 @@
           <div class="syllabus-progress-card">
             <div class="syllabus-progress-header">
               <span>Special Units (Foundations + Papers)</span>
-              <span class="syllabus-progress-count" id="special-count">Special Units: 1 / 11 Live</span>
+              <span class="syllabus-progress-count" id="special-count">Special Units: 2 / 11 Live</span>
             </div>
-            <div class="syllabus-progress-track" role="progressbar" aria-valuenow="1" aria-valuemin="0" aria-valuemax="11">
-              <div class="syllabus-progress-fill special-fill" id="special-bar" style="width: 9.09%;"></div>
+            <div class="syllabus-progress-track" role="progressbar" aria-valuenow="2" aria-valuemin="0" aria-valuemax="11">
+              <div class="syllabus-progress-fill special-fill" id="special-bar" style="width: 18.18%;"></div>
             </div>
           </div>
         </div>
@@ -94,7 +94,7 @@
 
           <div class="filter-chips" role="tablist" aria-label="Filter by unit or category">
             <button type="button" class="filter-chip active" data-filter="all">All Chapters (26)</button>
-            <button type="button" class="filter-chip" data-filter="live">● Live Only (4)</button>
+            <button type="button" class="filter-chip" data-filter="live">● Live Only (5)</button>
             <button type="button" class="filter-chip" data-filter="frontier">✦ Modern Frontier (5)</button>
             <button type="button" class="filter-chip" data-filter="unit1">Unit I · Meta-Learning</button>
             <button type="button" class="filter-chip" data-filter="unit2">Unit II · Attention &amp; LLMs</button>
@@ -662,32 +662,33 @@
           <span class="unit-num">Special Unit B</span>
           <h2>Landmark Research Papers (Line-by-Line Dissections)</h2>
         </div>
-        <span class="unit-count">0 / 7 Live</span>
+        <span class="unit-count">1 / 7 Live</span>
       </div>
 
       <div class="chapter-grid">
-        <article
-          class="chapter-card is-planned"
+        <a
+          class="chapter-card is-live"
+          href="special-papers/01-attention-is-all-you-need.html"
           data-unit="special-papers"
-          data-status="planned"
+          data-status="live"
           data-frontier="false"
-          data-search="special unit b paper dissection vaswani 2017 attention is all you need transformer scaled dot-product multi-head positional encoding table 1"
+          data-search="special unit b paper dissection vaswani 2017 attention is all you need transformer scaled dot-product multi-head positional encoding table 1 table 3 noam lr"
         >
           <div class="chapter-card-top">
             <span class="chapter-code">PAPER 01 · 2017</span>
-            <span class="status-badge planned">Planned</span>
+            <span class="status-badge live">Live</span>
           </div>
           <h3>Attention Is All You Need (Vaswani et al., 2017)</h3>
           <p>
-            Line-by-line dissection of §3–§6: Scaled Dot-Product Attention (Eq. 1), Multi-Head projections, Table 1 path-length complexity, sinusoidal PEs, WMT ablations, and what changed by 2026 (RoPE, GQA, Pre-LN).
+            Line-by-line dissection of §1–§6: Figure 1 rebuild, Scaled Dot-Product Attention (Eq. 1), Multi-Head projections, Table 1 complexity, Noam LR (Eq. 3), Table 3 ablations, dual-tab Canvas Lab, and 2026 upgrades.
           </p>
           <div class="chapter-tags">
             <span class="tag core">NeurIPS 2017</span>
             <span class="tag math">§3.2 · Eq. (1)</span>
-            <span class="tag sim">Attention Sim</span>
+            <span class="tag sim">Transformer Lab</span>
           </div>
-          <span class="chapter-cta-planned"><span>special-papers/01-attention-is-all-you-need.html</span><span>Queued</span></span>
-        </article>
+          <span class="chapter-cta-btn">Launch Paper Dissection →</span>
+        </a>
 
         <article
           class="chapter-card is-planned"
