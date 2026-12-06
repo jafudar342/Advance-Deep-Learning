@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Track A · Ch 03: LSTMs &amp; GRUs: The Cell-State Gradient Highway — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-special-foundations" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Classical Lineage</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Chapter Contents</div>
+      <ul class="toc-list">
+        <li><a href="#layer-1">1. Motivation: The Conveyor Belt</a></li>
+        <li><a href="#layer-2">2. LSTM Cell SVG &amp; Gate Equations</a></li>
+        <li><a href="#layer-3">3. Zero-Leap Gradient Highway Proof</a></li>
+        <li><a href="#layer-4">4. GRUs &amp; Architecture Comparison</a></li>
+        <li><a href="#layer-5">5. Worked Numerical Pass</a></li>
+        <li><a href="#layer-6">6. Interactive Gate &amp; Highway Lab</a></li>
+        <li><a href="#layer-7">7. PyTorch Code &amp; Viva</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Track A · Chapter 03</span>
+          <span class="meta-pill secondary">Classical Sequence Lineage</span>
+          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+        </div>
+        <h1>LSTMs &amp; GRUs: The Cell-State Gradient Highway</h1>
+        <p class="chapter-abstract">
+          In Chapter 02 we proved that Vanilla RNNs crush long-range gradients by multiplying through $W_{hh}$ and $\tanh'$
+          at every step. Here we unpack Hochreiter &amp; Schmidhuber's (1997) breakthrough—an additive cell-state conveyor
+          belt controlled by learned sigmoid valves—prove why it lets gradients travel 50+ steps cleanly, and derive Cho et
+          al.'s (2014) streamlined GRU.
+        </p>
+      </header>
+
+      <!-- Math & Jargon Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in This Chapter (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Key Concepts &amp; Jargon (Plain English)</h4>
+            <ul class="warmup-list">
+              <li><strong>LSTM (Long Short-Term Memory):</strong> A gated RNN with two parallel memory tracks: a protected long-term <em>Cell State</em> ($\mathbf{c}_t$) and a short-term working <em>Hidden State</em> ($\mathbf{h}_t$).</li>
+              <li><strong>Cell State Highway ($\mathbf{c}_t$):</strong> An additive conveyor belt running straight across time steps with no matrix multiplication $W_{hh}$ blocking it—preventing vanishing gradients.</li>
+              <li><strong>Gate (Sigmoid Valve):</strong> A vector of numbers strictly in $(0, 1)$ computed by $\sigma(\cdot)$: $0$ means "shut the valve completely", $1$ means "let 100% pass through".</li>
+              <li><strong>Forget Gate ($\mathbf{f}_t$):</strong> Decides which old entries on the cell-state conveyor belt to erase ($f \approx 0$) vs. keep intact ($f \approx 1$).</li>
+              <li><strong>Input Gate ($\mathbf{i}_t$) &amp; Candidate ($\tilde{\mathbf{c}}_t$):</strong> $\tilde{\mathbf{c}}_t \in (-1,1)$ proposes new content to write; $\mathbf{i}_t \in (0,1)$ controls how much of that proposal actually gets added to the belt.</li>
+              <li><strong>Output Gate ($\mathbf{o}_t$):</strong> Filters what slice of the internal cell state $\tanh(\mathbf{c}_t)$ is exposed externally as the working hidden state $\mathbf{h}_t$.</li>
+              <li><strong>Forget-Bias Initialization ($b_f \approx +1$):</strong> Starting the forget gate bias positive so $\sigma(+1) \approx 0.73$—ensuring the highway starts <em>open</em> on step 1 of training.</li>
+              <li><strong>GRU (Gated Recurrent Unit):</strong> Cho et al.'s (2014) leaner variant that merges $\mathbf{c}_t$ and $\mathbf{h}_t$ into one state and couples forget + input into one <em>Update Gate</em> ($\mathbf{z}_t$) plus a <em>Reset Gate</em> ($\mathbf{r}_t$).</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Math Symbols Decoded</h4>
+            <ul class="warmup-list">
+              <li><strong>$\odot$ (Hadamard Product):</strong> Element-wise multiplication of two same-shaped vectors: $(a \odot b)_j = a_j \cdot b_j$ (NOT a matrix multiply!).</li>
+              <li><strong>$[\mathbf{h}_{t-1}, \mathbf{x}_t]$ :</strong> Concatenation — stacking the previous hidden state ($d_h$) and current input ($d_x$) into one vector of length $d_h + d_x$.</li>
+              <li><strong>$\sigma(z) = \frac{1}{1+e^{-z}}$ :</strong> Sigmoid valve function squashing any real number into $(0, 1)$.</li>
+              <li><strong>$\tanh(z)$ :</strong> Hyperbolic tangent squashing candidate content into $(-1, +1)$ so values can both add and subtract.</li>
+              <li><strong>$\mathbf{c}_t \in \mathbb{R}^{d_h}$ :</strong> Long-term LSTM cell state vector at time $t$.</li>
+              <li><strong>$\mathbf{f}_t, \mathbf{i}_t, \mathbf{o}_t \in (0,1)^{d_h}$ :</strong> Forget, input, and output gate vectors at time $t$.</li>
+              <li><strong>$\mathbf{z}_t, \mathbf{r}_t \in (0,1)^{d_h}$ :</strong> GRU update gate and reset gate vectors at time $t$.</li>
+              <li><strong>$4(d_h^2 + d_h d_x + d_h)$ :</strong> Exact parameter count of a single LSTM layer ($4\times$ a Vanilla RNN).</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <!-- ================================================================
+           LAYER 1: FIRST-PRINCIPLES MOTIVATION (BRIDGE FROM CH 02)
+           ================================================================ -->
+      <section class="chapter-section" id="layer-1">
+        <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
+        <h2>Why Vanilla RNNs Forget — And the Conveyor Belt Breakthrough</h2>
+
+        <p>
+          In <a href="02-rnns-and-bptt.html">Chapter 02</a>, we discovered a heartbreaking flaw in Vanilla RNNs:
+          because $\mathbf{h}_t = \tanh(W_{hh}\mathbf{h}_{t-1} + W_{xh}\mathbf{x}_t)$, every backward step multiplies the
+          gradient by $\mathrm{diag}(1 - \mathbf{h}_j^2) W_{hh}$. Even over just 20 words, a factor of $0.42^{20} \approx 2.9 \times 10^{-8}$
+          completely erases the error signal!
+        </p>
+
+        <div class="callout motivation">
+          <div class="callout-title">The Root Cause: Multiplicative Overwriting at Every Step</div>
+          <p>
+            A Vanilla RNN has only <em>one</em> memory buffer ($\mathbf{h}_t$), and at every single word it forcibly multiplies
+            the entire buffer by $W_{hh}$ and squashes it through $\tanh$. It has <strong>no mechanism to simply leave a long-term
+            fact untouched</strong> while reading filler words like <em>"and"</em>, <em>"the"</em>, or <em>"however"</em>.
+          </p>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">Intuition Bridge — The Conveyor Belt (<span class="glossary-term" data-def="Constant Error Carousel (CEC): Hochreiter & Schmidhuber's (1997) original name for the LSTM cell state highway whose self-loop derivative is ~1 so error signals circulate without decaying.">Constant Error Carousel</span>)</div>
+          <p>
+            Imagine a factory <strong>conveyor belt</strong> running straight down the ceiling from word $1$ to word $100$
+            (this is the <span class="glossary-term" data-def="Cell State c_t: the LSTM's dedicated long-term memory track that flows across time via additive updates rather than repeated matrix multiplications.">Cell State</span> $\mathbf{c}_t$).
+            At step $1$, we place a sticky note saying <code>"Subject = singular / France"</code> onto the belt.
+            For the next 20 filler words, the LSTM simply leaves the belt alone—no matrix multiply, no $\tanh$ squashing!
+            Instead of overwriting the whole belt, three tiny learned <span class="glossary-term" data-def="Gate: a learned sigmoid vector in (0,1)^d_h that acts as a soft valve deciding how much information to keep, write, or read.">valves (gates)</span>
+            interact with the belt using only <em>element-wise</em> multiplication and addition:
+          </p>
+          <ol>
+            <li><strong><span class="glossary-term" data-def="Forget Gate f_t: a sigmoid vector in (0,1)^d_h that multiplies old memory c_{t-1} coordinate-by-coordinate, erasing outdated facts (f≈0) or preserving them (f≈1).">Forget Valve</span> ($\mathbf{f}_t$):</strong> Erases outdated sticky notes from the belt.</li>
+            <li><strong><span class="glossary-term" data-def="Input Gate i_t: a sigmoid vector in (0,1)^d_h controlling how much of the newly proposed candidate state c̃_t gets written onto the cell-state highway.">Input Valve</span> ($\mathbf{i}_t$):</strong> Decides whether to place a new <span class="glossary-term" data-def="Candidate State c̃_t: a tanh vector in (-1,+1)^d_h proposing fresh positive or negative updates to add onto the cell state.">sticky note ($\tilde{\mathbf{c}}_t$)</span> onto the belt.</li>
+            <li><strong><span class="glossary-term" data-def="Output Gate o_t: a sigmoid vector in (0,1)^d_h deciding which slices of the internal cell state tanh(c_t) are revealed as the external hidden state h_t.">Output Valve</span> ($\mathbf{o}_t$):</strong> Reads off whichever notes on the belt are relevant right now to form the working <span class="glossary-term" data-def="Hidden State h_t: the LSTM's short-term working representation exposed to the output head and the next step's gates.">hidden state</span> $\mathbf{h}_t$.</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 2: LSTM ARCHITECTURE SVG & ALL 6 GATE EQUATIONS
+           ================================================================ -->
+      <section class="chapter-section" id="layer-2">
+        <span class="layer-badge">Layer 2 · Architecture &amp; Gate Equations Byte-by-Byte</span>
+        <h2>Inside an LSTM Cell: Four Transformations &amp; One Uninterrupted Highway</h2>
+
+        <p>
+          Look closely at the top horizontal line of the diagram below. From $\mathbf{c}_{t-1}$ to $\mathbf{c}_t$, there is
+          <strong>no weight matrix $W_{hh}$</strong> and <strong>no <span class="glossary-term" data-def="Hyperbolic Tangent (tanh): maps real numbers smoothly into (-1,+1) so candidate content can both add and subtract values on the cell state.">$\tanh$ nonlinearity</span></strong>—only a single element-wise
+          multiply ($\otimes$) and an element-wise add ($\oplus$). That straight line is the famous <em>gradient highway</em>!
+        </p>
+
+        <!-- Crisp Zero-Overlap Inline SVG of a Single LSTM Cell -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 840 365" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Annotated LSTM cell diagram showing the top Cell State highway c_{t-1} to c_t, Forget gate, Input gate, Candidate tanh, and Output gate">
+            <defs>
+              <marker id="lstmArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+              </marker>
+              <marker id="lstmArrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+              </marker>
+            </defs>
+
+            <rect x="0" y="0" width="840" height="365" rx="12" fill="#ffffff" />
+            <text x="420" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">
+              LSTM Cell Anatomy — Uninterrupted Additive Cell-State Highway (c_{t-1} → c_t)
+            </text>
+
+            <!-- Outer Cell Frame -->
+            <rect x="112" y="44" width="616" height="252" rx="18" fill="#fffbeb" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 4" />
+
+            <!-- TOP HIGHWAY: c_{t-1} -> c_t -->
+            <rect x="20" y="66" width="76" height="34" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="58" y="88" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="800" fill="#92400e">c_{t-1}</text>
+
+            <rect x="744" y="66" width="76" height="34" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="782" y="88" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="800" fill="#92400e">c_t</text>
+
+            <!-- Highway thick line -->
+            <line x1="96" y1="83" x2="216" y2="83" stroke="#d97706" stroke-width="3.2" marker-end="url(#lstmArrAmber)" />
+            <line x1="252" y1="83" x2="412" y2="83" stroke="#d97706" stroke-width="3.2" marker-end="url(#lstmArrAmber)" />
+            <line x1="448" y1="83" x2="742" y2="83" stroke="#d97706" stroke-width="3.2" marker-end="url(#lstmArrAmber)" />
+
+            <rect x="492" y="54" width="214" height="20" rx="10" fill="#fef3c7" />
+            <text x="599" y="68" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="800" fill="#b45309">ADDITIVE GRADIENT HIGHWAY</text>
+
+            <!-- Highway ops: (x) forget and (+) input -->
+            <circle cx="234" cy="83" r="16" fill="#ffffff" stroke="#d97706" stroke-width="2.2" />
+            <text x="234" y="88" text-anchor="middle" font-family="ui-monospace, monospace" font-size="14" font-weight="800" fill="#b45309">⊙</text>
+
+            <circle cx="430" cy="83" r="16" fill="#ffffff" stroke="#059669" stroke-width="2.2" />
+            <text x="430" y="89" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" font-weight="800" fill="#047857">+</text>
+
+            <!-- Input multiplication node (i_t * c_tilde) -->
+            <circle cx="430" cy="146" r="15" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+            <text x="430" y="151" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="800" fill="#0369a1">⊙</text>
+            <line x1="430" y1="131" x2="430" y2="101" stroke="#059669" stroke-width="2" marker-end="url(#lstmArr)" />
+
+            <!-- Output branch from highway: tanh(c_t) -> (x) o_t -> h_t -->
+            <line x1="646" y1="83" x2="646" y2="122" stroke="#d97706" stroke-width="2" marker-end="url(#lstmArr)" />
+            <rect x="614" y="124" width="64" height="28" rx="14" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8" />
+            <text x="646" y="142" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="800" fill="#3730a3">tanh</text>
+            <line x1="646" y1="152" x2="646" y2="180" stroke="#334155" stroke-width="1.8" marker-end="url(#lstmArr)" />
+
+            <circle cx="646" cy="196" r="15" fill="#ffffff" stroke="#7c3aed" stroke-width="2" />
+            <text x="646" y="201" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="800" fill="#6d28d9">⊙</text>
+
+            <!-- 4 Gate Boxes along bottom -->
+            <!-- 1. Forget Gate -->
+            <rect x="184" y="218" width="100" height="44" rx="10" fill="#fee2e2" stroke="#e11d48" stroke-width="1.8" />
+            <text x="234" y="237" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#9f1239">σ (Forget)</text>
+            <text x="234" y="253" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#be123c">f_t ∈ (0,1)</text>
+            <line x1="234" y1="218" x2="234" y2="101" stroke="#e11d48" stroke-width="2" marker-end="url(#lstmArr)" />
+
+            <!-- 2. Input Gate -->
+            <rect x="310" y="218" width="96" height="44" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+            <text x="358" y="237" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#0369a1">σ (Input)</text>
+            <text x="358" y="253" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#0284c7">i_t ∈ (0,1)</text>
+            <path d="M 358 218 L 358 146 L 413 146" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#lstmArr)" />
+
+            <!-- 3. Candidate Content -->
+            <rect x="424" y="218" width="110" height="44" rx="10" fill="#dcfce7" stroke="#059669" stroke-width="1.8" />
+            <text x="479" y="237" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#047857">tanh (Cand)</text>
+            <text x="479" y="253" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#059669">c̃_t ∈ (-1,1)</text>
+            <path d="M 479 218 L 479 146 L 447 146" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#lstmArr)" />
+
+            <!-- 4. Output Gate -->
+            <rect x="550" y="218" width="104" height="44" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="602" y="237" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#6d28d9">σ (Output)</text>
+            <text x="602" y="253" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#7c3aed">o_t ∈ (0,1)</text>
+            <path d="M 602 218 L 602 196 L 629 196" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#lstmArr)" />
+
+            <!-- Input bus [h_{t-1}, x_t] -->
+            <rect x="20" y="264" width="76" height="34" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" />
+            <text x="58" y="286" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#334155">h_{t-1}</text>
+
+            <rect x="136" y="316" width="84" height="34" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6" />
+            <text x="178" y="338" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#1d4ed8">x_t</text>
+
+            <!-- Concat rail feeding all 4 boxes -->
+            <line x1="96" y1="281" x2="602" y2="281" stroke="#475569" stroke-width="2" />
+            <line x1="178" y1="316" x2="178" y2="281" stroke="#2563eb" stroke-width="2" />
+            <line x1="234" y1="281" x2="234" y2="264" stroke="#475569" stroke-width="1.8" marker-end="url(#lstmArr)" />
+            <line x1="358" y1="281" x2="358" y2="264" stroke="#475569" stroke-width="1.8" marker-end="url(#lstmArr)" />
+            <line x1="479" y1="281" x2="479" y2="264" stroke="#475569" stroke-width="1.8" marker-end="url(#lstmArr)" />
+            <line x1="602" y1="281" x2="602" y2="264" stroke="#475569" stroke-width="1.8" marker-end="url(#lstmArr)" />
+
+            <!-- Output h_t -->
+            <line x1="661" y1="196" x2="742" y2="196" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#lstmArr)" />
+            <rect x="744" y="179" width="76" height="34" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="782" y="201" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="800" fill="#6d28d9">h_t</text>
+
+            <text x="420" y="346" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#475569">
+              Concatenated input [h_{t-1}, x_t] ∈ ℝ^{d_h + d_x} feeds all 4 parallel linear layers simultaneously
+            </text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>LSTM Cell Diagram:</strong> Why $\sigma$ vs. $\tanh$? The three <strong><span class="glossary-term" data-def="Sigmoid Function σ(z) = 1/(1+e^{-z}): squashes any real number smoothly into (0,1), ideal for percentage valves that never flip signs.">sigmoid ($\sigma$)</span></strong>
+            blocks output values in $(0,1)$ to act as percentage <em>valves</em>; the <strong>$\tanh$</strong> blocks output
+            values in $(-1,+1)$ so candidate content can both <em>increase</em> and <em>decrease</em> memory slots.
+          </figcaption>
+        </figure>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>All Six LSTM Gate &amp; State Equations</span>
+            <span class="eq-num-badge">Eq. (1)–(6)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathbf{f}_t &= \sigma\!\big(W_f [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_f\big) && \text{(Eq. 1 — Forget Gate Valve)} \\[6pt]
+            \mathbf{i}_t &= \sigma\!\big(W_i [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_i\big) && \text{(Eq. 2 — Input Gate Valve)} \\[6pt]
+            \tilde{\mathbf{c}}_t &= \tanh\!\big(W_c [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_c\big) && \text{(Eq. 3 — Candidate Memory Content)} \\[8pt]
+            \mathbf{c}_t &= \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{c}}_t && \text{(Eq. 4 — Additive Cell-State Highway!)} \\[8pt]
+            \mathbf{o}_t &= \sigma\!\big(W_o [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_o\big) && \text{(Eq. 5 — Output Gate Valve)} \\[6pt]
+            \mathbf{h}_t &= \mathbf{o}_t \odot \tanh(\mathbf{c}_t) && \text{(Eq. 6 — Working Hidden State)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Compute three $(0,1)$ valves ($\mathbf{f}_t, \mathbf{i}_t, \mathbf{o}_t$) and one $(-1,1)$ candidate ($\tilde{\mathbf{c}}_t$) from $[\mathbf{h}_{t-1}, \mathbf{x}_t]$; update the long-term belt by keeping fraction $\mathbf{f}_t$ of old memory plus fraction $\mathbf{i}_t$ of new content (via element-wise <span class="glossary-term" data-def="Hadamard Product (⊙): element-by-element multiplication of two vectors of identical length—coordinate j of the valve scales ONLY coordinate j of the memory.">Hadamard product</span> $\odot$); then expose fraction $\mathbf{o}_t$ of $\tanh(\mathbf{c}_t)$ as $\mathbf{h}_t$.
+          </div>
+          <div class="symbol-decoder">
+            <div class="symbol-decoder-title">Exact Batched Tensor Shape Trace</div>
+            <table>
+              <thead>
+                <tr><th>Symbol</th><th>Meaning</th><th>Batched Tensor Shape</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="sym-col">$[\mathbf{h}_{t-1}, \mathbf{x}_t]$</td><td>Concatenated previous hidden state &amp; current input</td><td class="shape-col">[B, d_h + d_x]</td></tr>
+                <tr><td class="sym-col">$W_f, W_i, W_c, W_o$</td><td>Four gate weight matrices (often fused into one $[4 d_h, d_h + d_x]$ GEMM!)</td><td class="shape-col">[d_h, d_h + d_x] each</td></tr>
+                <tr><td class="sym-col">$\mathbf{f}_t, \mathbf{i}_t, \tilde{\mathbf{c}}_t, \mathbf{o}_t$</td><td>All three gates &amp; candidate content vector</td><td class="shape-col">[B, d_h]</td></tr>
+                <tr><td class="sym-col">$\mathbf{c}_t, \mathbf{h}_t$</td><td>Updated long-term cell state &amp; working hidden state</td><td class="shape-col">[B, d_h]</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 3: ZERO-LEAP GRADIENT HIGHWAY PROOF
+           ================================================================ -->
+      <section class="chapter-section" id="layer-3">
+        <span class="layer-badge">Layer 3 · Zero-Skip Mathematical Proof</span>
+        <h2>Why LSTMs Cure Vanishing Gradients: The $\frac{\partial c_t}{\partial c_{t-1}}$ Highway</h2>
+
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">Scalar-First Warmup: Differentiate the Additive Cell Update ($c_t \in \mathbb{R}$)</div>
+          <p>
+            Take a 1-variable scalar cell $c_t = f_t \cdot c_{t-1} + i_t \cdot \tilde{c}_t$. Ask: <em>if we nudge yesterday's
+            cell state $c_{t-1}$ by a tiny $\Delta$, how much does today's cell state $c_t$ move?</em>
+            Apply the product rule:
+          </p>
+          $$\frac{\partial c_t}{\partial c_{t-1}} = \underbrace{f_t}_{\text{Direct Highway!}} + \underbrace{\frac{\partial f_t}{\partial c_{t-1}} c_{t-1} + \frac{\partial i_t}{\partial c_{t-1}} \tilde{c}_t + i_t \frac{\partial \tilde{c}_t}{\partial c_{t-1}}}_{\text{Indirect paths through } h_{t-1}}$$
+          <p>
+            Look at the first term: it is just the scalar forget gate $f_t \in (0, 1)$—<strong>no $W_{hh}$ and no $\tanh'$</strong>!
+            If the network learns $f_t \approx 0.98$ for a long-term memory slot, gradients glide backward across 50 steps with
+            $0.98^{50} \approx 0.364$ still intact!
+          </p>
+        </div>
+
+        <details class="proof">
+          <summary>Zero-Leap Proof: Multi-Step Cell-State Gradient Flow &amp; Why $b_f \approx +1$ Matters (Jozefowicz et al., 2015)</summary>
+          <div class="proof-body">
+            <p>
+              In vector form, the dominant direct path along the cell state from step $t$ back to step $k$ is purely a product of <span class="glossary-term" data-def="Diagonal Matrix diag(f): a square matrix with entries f_1..f_d along the main diagonal and zeros everywhere else; multiplying diagonal matrices simply multiplies each coordinate independently.">diagonal forget-gate matrices</span>:
+            </p>
+            $$\begin{aligned}
+            \frac{\partial \mathbf{c}_j}{\partial \mathbf{c}_{j-1}}\Big|_{\text{direct}}
+            &= \mathrm{diag}(\mathbf{f}_j)
+               && \text{(Diagonal Element-Wise Derivative of Eq. 4)} \\[8pt]
+            \frac{\partial \mathbf{c}_t}{\partial \mathbf{c}_k}\Big|_{\text{direct}}
+            &= \prod_{j=k+1}^{t} \mathrm{diag}(\mathbf{f}_j)
+             = \mathrm{diag}\!\left(\prod_{j=k+1}^{t} f_{j,1},\;\dots,\;\prod_{j=k+1}^{t} f_{j,d_h}\right).
+               && \text{(Product of Diagonal Matrices)}
+            \end{aligned}$$
+            <p>
+              <strong>Two Crucial Consequences:</strong>
+            </p>
+            <ol>
+              <li><strong>Dynamic, Per-Dimension Control:</strong> Unlike a Vanilla RNN's fixed $W_{hh}$, each memory slot $r \in \{1,\dots,d_h\}$ has its own input-dependent gate $f_{j,r} \in (0,1)$. Slot 1 can keep $f \approx 0.99$ (long-term topic), while slot 2 sets $f \approx 0.05$ (short-term punctuation).</li>
+              <li><strong><span class="glossary-term" data-def="Forget-Bias Trick (Jozefowicz et al., 2015): initializing b_f = +1 or +2 so f_t = σ(b_f) starts near 0.73–0.88 instead of 0.50, keeping the gradient highway open from step 1 of training.">Forget-Bias Trick</span> (Gers et al., 2000; Jozefowicz et al., 2015):</strong> At step 0 of training, weights are near zero. If $b_f = 0$, then $f_t = \sigma(0) = 0.5$, so $0.5^{20} \approx 10^{-6}$ still vanishes at initialization! Initializing $b_f = +1$ or $+2$ starts $f_t = \sigma(1) \approx 0.73$ to $\sigma(2) \approx 0.88$, opening the highway from iteration 1!</li>
+            </ol>
+            <div class="proof-qed">■ Q.E.D.</div>
+          </div>
+        </details>
+
+        <div class="what-breaks">
+          <div class="what-breaks-title">What Breaks If...? Diagnostics on LSTMs</div>
+          <ul>
+            <li><strong>Initialize $b_f = -2$ instead of $+1$:</strong> Then $f_t \approx \sigma(-2) = 0.119$. Over just 10 steps, $0.119^{10} \approx 5.7 \times 10^{-10}$—you accidentally slammed the highway shut before training even started!</li>
+            <li><strong>Parameter Bloat ($4\times$ Vanilla RNN):</strong> Because an LSTM computes four separate linear projections ($W_f, W_i, W_c, W_o$), each of shape $[d_h, d_h + d_x]$ plus bias $d_h$, its exact parameter count is $4(d_h^2 + d_h d_x + d_h)$—4× heavier than a Vanilla RNN of the same width.</li>
+            <li><strong>Still <span class="glossary-term" data-def="Sequential Bottleneck: because step t depends on h_{t-1} and c_{t-1}, an LSTM requires O(T) serial operations and cannot parallelize training across tokens on GPUs.">Strictly Sequential ($O(T)$ Serial Wall)</span>:</strong> Even though LSTMs cure vanishing gradients, computing $\mathbf{c}_t$ still requires waiting for $\mathbf{h}_{t-1}$ and $\mathbf{c}_{t-1}$. You still cannot parallelize training across sequence length $T$—which is why Transformers eventually replaced LSTMs!</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 4: GRUs & ARCHITECTURE COMPARISON TABLE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-4">
+        <span class="layer-badge">Layer 4 · Gated Recurrent Units (Cho et al., 2014)</span>
+        <h2>GRUs: Streamlining Gating to Two Valves &amp; One State</h2>
+
+        <p>
+          In 2014, Cho et al. asked: <em>do we really need two separate memory vectors ($\mathbf{c}_t, \mathbf{h}_t$) and three
+          separate sigmoid gates?</em> Their <span class="glossary-term" data-def="Gated Recurrent Unit (GRU): a streamlined gated RNN with one state vector h_t, an Update Gate z_t coupling forget and input, and a Reset Gate r_t—using 25% fewer parameters than an LSTM.">GRU</span>
+          makes two surgical simplifications:
+        </p>
+        <ol>
+          <li><strong>Merge $\mathbf{c}_t$ and $\mathbf{h}_t$</strong> into a single hidden state vector $\mathbf{h}_t$.</li>
+          <li><strong>Couple Forget &amp; Input into one <span class="glossary-term" data-def="Update Gate z_t: interpolates between keeping old memory (1 - z_t) and writing new candidate content (z_t), guaranteeing the weights sum to 1.">Update Gate</span> $\mathbf{z}_t$:</strong> whatever fraction $\mathbf{z}_t$ you write in, you automatically forget $(1 - \mathbf{z}_t)$ of the old state! A second <span class="glossary-term" data-def="Reset Gate r_t: controls how much of the previous hidden state h_{t-1} is ignored when proposing the new candidate h̃_t.">Reset Gate</span> $\mathbf{r}_t$ decides how much past state to ignore when proposing $\tilde{\mathbf{h}}_t$.</li>
+        </ol>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>GRU Equations (Cho et al., 2014)</span>
+            <span class="eq-num-badge">Eq. (7)–(10)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathbf{z}_t &= \sigma\!\big(W_z [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_z\big) && \text{(Eq. 7 — Update Gate)} \\[6pt]
+            \mathbf{r}_t &= \sigma\!\big(W_r [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_r\big) && \text{(Eq. 8 — Reset Gate)} \\[6pt]
+            \tilde{\mathbf{h}}_t &= \tanh\!\big(W_h [\mathbf{r}_t \odot \mathbf{h}_{t-1},\; \mathbf{x}_t] + \mathbf{b}_h\big) && \text{(Eq. 9 — Reset-Filtered Candidate)} \\[8pt]
+            \mathbf{h}_t &= (\mathbf{1} - \mathbf{z}_t) \odot \mathbf{h}_{t-1} + \mathbf{z}_t \odot \tilde{\mathbf{h}}_t && \text{(Eq. 10 — Convex Highway Interpolation!)}
+            \end{aligned}$$
+          </div>
+          <div class="plain-english">
+            <strong>In Plain English:</strong> Use reset gate $\mathbf{r}_t$ to blank out irrelevant old memory before computing a fresh proposal $\tilde{\mathbf{h}}_t$, then linearly blend old memory and new proposal using update gate $\mathbf{z}_t$ (when $\mathbf{z}_t \approx 0$, old memory passes straight through untouched!).
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Architecture</th>
+                <th>State Vectors</th>
+                <th>Sigmoid Gates</th>
+                <th>Exact Parameter Count</th>
+                <th>Key Engineering Strength</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Vanilla RNN</strong></td>
+                <td>1 ($\mathbf{h}_t$)</td>
+                <td>0</td>
+                <td class="mono">$1 \cdot (d_h^2 + d_h d_x + d_h)$</td>
+                <td>Fastest per step, smallest footprint—but suffers severe vanishing gradients beyond ~10 steps.</td>
+              </tr>
+              <tr>
+                <td><strong>LSTM (1997)</strong></td>
+                <td>2 ($\mathbf{c}_t, \mathbf{h}_t$)</td>
+                <td>3 ($\mathbf{f}_t, \mathbf{i}_t, \mathbf{o}_t$)</td>
+                <td class="mono">$4 \cdot (d_h^2 + d_h d_x + d_h)$</td>
+                <td>Most expressive; decoupled forget/input valves + protected cell state excel on very long sequences.</td>
+              </tr>
+              <tr>
+                <td><strong>GRU (2014)</strong></td>
+                <td>1 ($\mathbf{h}_t$)</td>
+                <td>2 ($\mathbf{z}_t, \mathbf{r}_t$)</td>
+                <td class="mono">$3 \cdot (d_h^2 + d_h d_x + d_h)$</td>
+                <td>25% fewer parameters than LSTM, faster to train, matches LSTM on most medium-length tasks.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 5: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
+           ================================================================ -->
+      <section class="chapter-section" id="layer-5">
+        <span class="layer-badge">Layer 5 · Byte-by-Byte Worked Numerical Example</span>
+        <h2>Complete LSTM Forward Step &amp; 20-Step Gradient Survival Comparison</h2>
+        <p>
+          Suppose a 1D LSTM cell holds long-term memory $c_{t-1} = 2.0$, working state $h_{t-1} = 0.5$, and receives input
+          $x_t = 1.0$. Crucially, its forget gate bias is initialized positive ($b_f = +1.5$). Let us compute every gate
+          by hand!
+        </p>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">1</span> Compute the Four Pre-Activations &amp; Gates (Eq. 1–3, 5)</div>
+          $$\begin{aligned}
+          a_f &= 0.4(0.5) + 0.3(1.0) + 1.5 = 2.0000 \implies f_t = \sigma(2.00) = \mathbf{0.8808} && \text{(Keep 88.1\% of old memory)} \\[4pt]
+          a_i &= 0.5(0.5) + 0.8(1.0) - 0.3 = 0.7500 \implies i_t = \sigma(0.75) = \mathbf{0.6792} && \text{(Write 67.9\% of new content)} \\[4pt]
+          a_c &= 0.2(0.5) + 0.9(1.0) + 0.0 = 1.0000 \implies \tilde{c}_t = \tanh(1.00) = \mathbf{0.7616} && \text{(Candidate content)} \\[4pt]
+          a_o &= 0.6(0.5) + 0.5(1.0) + 0.2 = 1.0000 \implies o_t = \sigma(1.00) = \mathbf{0.7311} && \text{(Expose 73.1\% to output)}
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">2</span> Update Cell-State Highway $c_t$ &amp; Working State $h_t$ (Eq. 4 &amp; 6)</div>
+          $$\begin{aligned}
+          c_t &= f_t \cdot c_{t-1} + i_t \cdot \tilde{c}_t = (0.8808)(2.0) + (0.6792)(0.7616) = 1.7616 + 0.5173 = \mathbf{2.2789} \\[6pt]
+          h_t &= o_t \cdot \tanh(c_t) = (0.7311) \cdot \tanh(2.2789) = (0.7311)(0.9792) = \mathbf{0.7159}.
+          \end{aligned}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">3</span> 20-Step Gradient Survival: LSTM Highway vs. Ch 02 Vanilla RNN</div>
+          $$\begin{aligned}
+          \text{LSTM Highway } (f_t = 0.95):\quad & \left|\frac{\partial c_{20}}{\partial c_0}\right| \approx 0.95^{20} = \mathbf{0.3585}\;\; (35.8\% \text{ intact!}) \\[6pt]
+          \text{Vanilla RNN } (w=0.6,\; \tanh'\approx 0.70):\quad & \left|\frac{\partial h_{20}}{\partial h_0}\right| \approx (0.42)^{20} = \mathbf{2.92 \times 10^{-8}} \;\; (\text{Dead!})
+          \end{aligned}$$
+          <p>
+            Over just 20 words, the LSTM cell-state highway delivers a gradient signal **$1.23 \times 10^{7}\times$ (12.3 million times) stronger** than a Vanilla RNN!
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 6: INTERACTIVE LSTM CELL-STATE HIGHWAY & GATE EXPLORER
+           ================================================================ -->
+      <section class="chapter-section" id="layer-6">
+        <span class="layer-badge">Layer 6 · Interactive Simulator</span>
+        <h2>Interactive LSTM Cell-State Highway &amp; Gate Explorer</h2>
+        <p>
+          Drag the sliders for the <strong>Forget Gate ($f_t$)</strong>, <strong>Input Gate ($i_t$)</strong>,
+          <strong>Output Gate ($o_t$)</strong>, and sequence horizon $T \in [5, 50]$. Watch two things update live:
+          (left) how a memory value injected at $t=1$ rides along the cell highway $c_t$ vs. gets overwritten, and
+          (right) how the LSTM gradient highway $\prod f_j$ towers over Vanilla RNN gradient decay!
+        </p>
+
+        <div class="sim-card" id="lstm-sim">
+          <div class="sim-toolbar">
+            <div class="sim-control-group">
+              <span class="sim-label">Presets:</span>
+              <button type="button" class="sim-btn active" data-preset="highway">Open Highway (f=0.95)</button>
+              <button type="button" class="sim-btn" data-preset="reset">Fast Erase (f=0.50)</button>
+              <button type="button" class="sim-btn" data-preset="write">Heavy Write (i=0.80)</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-canvas-wrap">
+              <canvas id="lstm-canvas" width="560" height="330" aria-label="Interactive LSTM Cell-State Memory Survival and Gradient Highway Comparison"></canvas>
+            </div>
+
+            <div class="sim-panel">
+              <div class="sim-panel-section">
+                <div class="slider-row">
+                  <span>Forget $f_t$: <strong id="f-val">0.95</strong></span>
+                  <input type="range" id="f-slider" min="0.10" max="1.00" step="0.01" value="0.95" />
+                </div>
+                <div class="slider-row" style="margin-top:0.6rem;">
+                  <span>Input $i_t$: <strong id="i-val">0.15</strong></span>
+                  <input type="range" id="i-slider" min="0.00" max="1.00" step="0.05" value="0.15" />
+                </div>
+                <div class="slider-row" style="margin-top:0.6rem;">
+                  <span>Output $o_t$: <strong id="o-val">0.80</strong></span>
+                  <input type="range" id="o-slider" min="0.05" max="1.00" step="0.05" value="0.80" />
+                </div>
+                <div class="slider-row" style="margin-top:0.6rem;">
+                  <span>Horizon $T$: <strong id="h-val">30</strong></span>
+                  <input type="range" id="h-slider" min="5" max="50" step="1" value="30" />
+                </div>
+              </div>
+
+              <div class="sim-readout-grid">
+                <div class="sim-mini-stat">
+                  <div style="color:var(--ink-muted);font-size:0.68rem;">Memory Left at t=T</div>
+                  <strong id="mem-left">0.215</strong>
+                </div>
+                <div class="sim-mini-stat">
+                  <div style="color:var(--ink-muted);font-size:0.68rem;">Hidden Output h_T</div>
+                  <strong id="h-out">0.170</strong>
+                </div>
+                <div class="sim-mini-stat">
+                  <div style="color:var(--ink-muted);font-size:0.68rem;">LSTM Grad ∏f</div>
+                  <strong id="lstm-grad">0.215</strong>
+                </div>
+                <div class="sim-mini-stat">
+                  <div style="color:var(--ink-muted);font-size:0.68rem;">Vanilla RNN Grad</div>
+                  <strong id="rnn-grad">4.9e-12</strong>
+                </div>
+              </div>
+
+              <p class="sim-hint">
+                Slide <strong>Forget $f_t$</strong> down to <code>0.50</code> (what happens when $b_f = 0$) and watch both memory and gradient collapse just like a Vanilla RNN!
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           LAYER 7: FROM-SCRATCH PYTORCH CODE & GRADUATE VIVA
+           ================================================================ -->
+      <section class="chapter-section" id="layer-7">
+        <span class="layer-badge">Layer 7 · PyTorch Implementation &amp; Graduate Viva</span>
+        <h2>From-Scratch PyTorch `LSTMCellFromScratch` &amp; `GRUCellFromScratch`</h2>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">lstm_and_gru_from_scratch.py — Pure PyTorch with Forget-Bias Init &amp; Exact Shapes</span>
+            <button type="button" class="copy-code-btn">Copy</button>
+          </div>
+          <pre><code>import torch
+import torch.nn as nn
+
+
+class LSTMCellFromScratch(nn.Module):
+    """Eq. (1)–(6): Single fused linear layer for all 4 gates + b_f = +1.0 init."""
+    def __init__(self, d_x: int, d_h: int, forget_bias: float = 1.0):
+        super().__init__()
+        self.d_h = d_h
+        # Fused projection [B, d_x + d_h] -> [B, 4 * d_h] (f, i, c_tilde, o)
+        self.gates = nn.Linear(d_x + d_h, 4 * d_h)
+        # Jozefowicz et al. (2015): initialize forget gate bias > 0 so highway starts open
+        nn.init.zeros_(self.gates.bias)
+        self.gates.bias.data[:d_h].fill_(forget_bias)
+
+    def forward(self, x_t: torch.Tensor, state: tuple):
+        h_prev, c_prev = state                              # Each: [B, d_h]
+        hx = torch.cat([h_prev, x_t], dim=-1)               # [B, d_h + d_x]
+        a_f, a_i, a_c, a_o = self.gates(hx).chunk(4, dim=-1)
+
+        f_t = torch.sigmoid(a_f)                            # Eq. (1) Forget valve: [B, d_h]
+        i_t = torch.sigmoid(a_i)                            # Eq. (2) Input valve:  [B, d_h]
+        c_tilde = torch.tanh(a_c)                           # Eq. (3) Candidate:    [B, d_h]
+        c_t = f_t * c_prev + i_t * c_tilde                  # Eq. (4) Additive Highway!
+        o_t = torch.sigmoid(a_o)                            # Eq. (5) Output valve: [B, d_h]
+        h_t = o_t * torch.tanh(c_t)                         # Eq. (6) Hidden state: [B, d_h]
+        return h_t, c_t
+
+
+class GRUCellFromScratch(nn.Module):
+    """Eq. (7)–(10): Cho et al. (2014) streamlined 2-gate cell (25% fewer params)."""
+    def __init__(self, d_x: int, d_h: int):
+        super().__init__()
+        self.zr_proj = nn.Linear(d_x + d_h, 2 * d_h)        # Computes z_t and r_t together
+        self.cand_proj = nn.Linear(d_x + d_h, d_h)          # Computes h_tilde
+
+    def forward(self, x_t: torch.Tensor, h_prev: torch.Tensor) -> torch.Tensor:
+        hx = torch.cat([h_prev, x_t], dim=-1)               # [B, d_h + d_x]
+        a_z, a_r = self.zr_proj(hx).chunk(2, dim=-1)
+        z_t = torch.sigmoid(a_z)                            # Eq. (7) Update gate: [B, d_h]
+        r_t = torch.sigmoid(a_r)                            # Eq. (8) Reset gate:  [B, d_h]
+
+        rhx = torch.cat([r_t * h_prev, x_t], dim=-1)        # Reset-filtered input
+        h_tilde = torch.tanh(self.cand_proj(rhx))           # Eq. (9) Candidate:   [B, d_h]
+        h_t = (1.0 - z_t) * h_prev + z_t * h_tilde          # Eq. (10) Highway interpolation
+        return h_t</code></pre>
+        </div>
+
+        <h3>Graduate Viva Checkpoints</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q1.</span> Why does an LSTM's cell state $\mathbf{c}_t$ cure vanishing gradients even though it still multiplies by $\mathbf{f}_t$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Because $\mathbf{c}_t = \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{c}}_t$ is an <em>additive</em> update with an element-wise gate $\mathbf{f}_t \in (0,1)$, the direct gradient path $\frac{\partial \mathbf{c}_t}{\partial \mathbf{c}_{t-1}} = \mathrm{diag}(\mathbf{f}_t)$ contains no repeated matrix multiplication $W_{hh}$ and no $\tanh'$ squashing. Whenever a memory slot needs long-term retention, the network can learn $f_{t,r} \approx 1$, letting gradients pass virtually unattenuated across 50+ steps.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q2.</span> Why do gates use $\sigma(\cdot)$ while the candidate content $\tilde{\mathbf{c}}_t$ uses $\tanh(\cdot)$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Gates act as percentage valves—you want them strictly in $(0, 1)$ so $0$ blocks and $1$ passes without flipping signs. Candidate content $\tilde{\mathbf{c}}_t$ needs to both <em>add</em> and <em>subtract</em> information from memory slots, so $\tanh \in (-1, +1)$ provides bounded positive and negative updates.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q3.</span> Why is initializing the LSTM forget-gate bias $b_f \approx +1$ (Jozefowicz et al., 2015) a critical practical trick?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              If $b_f = 0$ with small random weights, every forget gate starts at $\sigma(0) = 0.5$, causing gradients across $T$ steps to decay as $0.5^T$ at the start of training—so the LSTM cannot even see long-range errors to learn to open the gate! Initializing $b_f = +1$ or $+2$ starts $f_t \approx 0.73\text{–}0.88$, ensuring the gradient highway is open from iteration 1.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q4.</span> How does a GRU reduce parameter count by 25% compared to an LSTM, and what capability does it give up?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              A GRU removes the separate cell state $\mathbf{c}_t$ and output gate $\mathbf{o}_t$, and couples forgetting and writing via $(1 - \mathbf{z}_t)\odot \mathbf{h}_{t-1} + \mathbf{z}_t \odot \tilde{\mathbf{h}}_t$ (3 projections instead of 4). It gives up the ability to independently erase AND write simultaneously (or keep a hidden memory slot private from the output via $\mathbf{o}_t$).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q5.</span> Can an LSTM still suffer from exploding gradients?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Yes! While the direct cell-state highway $\prod f_j \le 1$ cannot explode on its own, the indirect paths through $\mathbf{h}_{t-1}$ and the gate weight matrices $W_f, W_i, W_c, W_o$ can still amplify gradients—which is why production LSTM training still uses <code>clip_grad_norm_</code>.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q6.</span> How is the LSTM's additive cell state conceptually related to ResNet skip connections and Transformers?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Both LSTMs ($c_t = f_t \odot c_{t-1} + \Delta_t$) and ResNets ($x_{l+1} = x_l + F(x_l)$) solve deep gradient decay using an <em>additive identity highway</em>—LSTMs across time, ResNets and Transformer residual streams across layer depth!
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Track A · Chapter 03 — LSTMs &amp; GRUs: The Cell-State Gradient Highway · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Classical Lineage</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const canvas = document.getElementById('lstm-canvas');
+      const ctx = canvas.getContext('2d');
+      const fSlider = document.getElementById('f-slider');
+      const iSlider = document.getElementById('i-slider');
+      const oSlider = document.getElementById('o-slider');
+      const hSlider = document.getElementById('h-slider');
+      const presetBtns = Array.from(document.querySelectorAll('[data-preset]'));
+
+      function update() {
+        const f = Number(fSlider.value);
+        const inp = Number(iSlider.value);
+        const o = Number(oSlider.value);
+        const T = Number(hSlider.value);
+
+        document.getElementById('f-val').textContent = f.toFixed(2);
+        document.getElementById('i-val').textContent = inp.toFixed(2);
+        document.getElementById('o-val').textContent = o.toFixed(2);
+        document.getElementById('h-val').textContent = String(T);
+
+        // Track (a) original memory pulse injected at t=1 (c_1 = 1.0) vs total c_t with background noise writes
+        const memOrig = [];
+        const lstmGrad = [];
+        const rnnGrad = [];
+        let cOrig = 1.0;
+        let cTotal = 1.0;
+        for (let t = 1; t <= T; t++) {
+          if (t > 1) {
+            cOrig = f * cOrig;
+            const noiseCand = 0.25 * Math.sin(0.6 * t);
+            cTotal = f * cTotal + inp * noiseCand;
+          }
+          memOrig.push(cOrig);
+          lstmGrad.push(Math.pow(f, T - t));
+          rnnGrad.push(Math.pow(0.42, T - t));
+        }
+
+        const endMem = memOrig[T - 1];
+        const hT = o * Math.tanh(cTotal);
+        const lgStart = lstmGrad[0];
+        const rgStart = rnnGrad[0];
+
+        document.getElementById('mem-left').textContent = endMem < 1e-3 ? endMem.toExponential(1) : endMem.toFixed(3);
+        document.getElementById('h-out').textContent = hT.toFixed(3);
+        document.getElementById('lstm-grad').textContent = lgStart < 1e-3 ? lgStart.toExponential(1) : lgStart.toFixed(3);
+        document.getElementById('rnn-grad').textContent = rgStart < 1e-3 ? rgStart.toExponential(1) : rgStart.toFixed(3);
+
+        draw(memOrig, lstmGrad, rnnGrad, T);
+      }
+
+      function draw(memOrig, lstmGrad, rnnGrad, T) {
+        const W = canvas.width;
+        const H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        // Two stacked sub-charts: Top = Memory Survival c_t (linear 0..1), Bottom = Gradient Flow (log10 1e-8..1)
+        const padL = 56, padR = 20;
+        const plotW = W - padL - padR;
+
+        // --- TOP PANEL: Memory Survival ---
+        const tTop = 32, tH = 112;
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 11.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('1. Memory Signal Surviving on Cell Highway (t = 1 → ' + T + ')', padL, 20);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, tTop);
+        ctx.lineTo(padL, tTop + tH);
+        ctx.lineTo(padL + plotW, tTop + tH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 9.5px ui-monospace, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('1.0', padL - 6, tTop + 5);
+        ctx.fillText('0.5', padL - 6, tTop + tH / 2 + 3);
+        ctx.fillText('0.0', padL - 6, tTop + tH + 3);
+
+        // Area fill + line for LSTM memory survival
+        ctx.fillStyle = 'rgba(217, 119, 6, 0.14)';
+        ctx.beginPath();
+        for (let i = 0; i < T; i++) {
+          const x = padL + (i / Math.max(1, T - 1)) * plotW;
+          const y = tTop + tH - memOrig[i] * tH;
+          if (i === 0) ctx.moveTo(x, tTop + tH);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(padL + plotW, tTop + tH);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i < T; i++) {
+          const x = padL + (i / Math.max(1, T - 1)) * plotW;
+          const y = tTop + tH - memOrig[i] * tH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // --- BOTTOM PANEL: Gradient Flow (Log Scale) ---
+        const bTop = 186, bH = 112;
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 11.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('2. Backward Gradient Flow (Log Scale): LSTM ∏f vs. Vanilla RNN', padL, 174);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, bTop);
+        ctx.lineTo(padL, bTop + bH);
+        ctx.lineTo(padL + plotW, bTop + bH);
+        ctx.stroke();
+
+        const logMin = -8, logMax = 0;
+        function yLog(v) {
+          const lv = Math.max(logMin, Math.min(logMax, Math.log10(Math.max(v, 1e-12))));
+          return bTop + bH - ((lv - logMin) / (logMax - logMin)) * bH;
+        }
+
+        for (let p = logMin; p <= logMax; p += 4) {
+          const y = yLog(Math.pow(10, p));
+          ctx.fillStyle = '#64748b';
+          ctx.font = '600 9.5px ui-monospace, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText('10^' + p, padL - 6, y + 3);
+        }
+
+        // Vanilla RNN curve (dashed rose)
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        for (let i = 0; i < T; i++) {
+          const x = padL + (i / Math.max(1, T - 1)) * plotW;
+          const y = yLog(rnnGrad[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // LSTM Highway curve (solid emerald)
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let i = 0; i < T; i++) {
+          const x = padL + (i / Math.max(1, T - 1)) * plotW;
+          const y = yLog(lstmGrad[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Legend
+        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#059669';
+        ctx.fillText('— LSTM Highway (∏ f)', padL + 10, bTop + 14);
+        ctx.fillStyle = '#e11d48';
+        ctx.fillText('-- Vanilla RNN (0.42^k)', padL + 170, bTop + 14);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 10px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Time Step t (1 → ' + T + ')', padL + plotW / 2, H - 8);
+      }
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          presetBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          const p = btn.getAttribute('data-preset');
+          if (p === 'highway') { fSlider.value = '0.95'; iSlider.value = '0.15'; oSlider.value = '0.80'; }
+          else if (p === 'reset') { fSlider.value = '0.50'; iSlider.value = '0.20'; oSlider.value = '0.80'; }
+          else { fSlider.value = '0.85'; iSlider.value = '0.80'; oSlider.value = '0.90'; }
+          update();
+        });
+      });
+
+      [fSlider, iSlider, oSlider, hSlider].forEach((el) => el.addEventListener('input', update));
+      update();
+    })();
+  </script>
+</body>
+</html>
