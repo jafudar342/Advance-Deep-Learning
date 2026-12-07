@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02 · Lesson 2.8: Vision-Language Models (VLMs): CLIP &amp; Generative Connectors — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.81rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .stage-panel-box {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.95rem 1.05rem;
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+    .sim-light-panel {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.7rem;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.65rem;
+    }
+    .vlm-split {
+      display: grid;
+      grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
+      gap: 0.95rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .vlm-split { grid-template-columns: 1fr; }
+    }
+    .vlm-bar-row { margin-bottom: 0.55rem; }
+    .vlm-bar-track {
+      height: 19px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 0.2rem;
+    }
+    .vlm-bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.2s ease;
+    }
+  </style>
+</head>
+<body class="theme-unit2" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Unit 02</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 2.8 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Two Designs: Match vs. Generate</a></li>
+        <li><a href="#step-2">2. Cosine Similarity &amp; CLIP Dual Encoder</a></li>
+        <li><a href="#step-3">3. Connector 1: MLP Visual Prefix</a></li>
+        <li><a href="#step-4">4. Gated Cross-Attn &amp; Learned Queries</a></li>
+        <li><a href="#step-5">5. Token Budget, 2×2 Merge &amp; Showdown</a></li>
+        <li><a href="#step-6">6. 6-Stage Tiny VLM Walkthrough</a></li>
+        <li><a href="#step-7">7. Dual Interactive VLM Lab</a></li>
+        <li><a href="#step-8">8. PyTorch Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 02 · Lesson 2.8</span>
+          <span class="meta-pill">Beyond-Textbook Slow-Tutor</span>
+          <span class="meta-pill">Part VI · §113–§131</span>
+        </div>
+        <h1>Vision-Language Models (VLMs): CLIP &amp; Generative Connectors</h1>
+        <p class="chapter-abstract">
+          In <a href="07-vision-transformers.html">Lesson 2.7</a>, we turned images into patch tokens using a ViT. Earlier, we built decoder-only LLMs that generate fluent text. Joining vision and language takes <strong>only ONE new piece</strong>—depending on whether you want to <em>match</em> images against text (CLIP Dual Encoder) or <em>generate</em> open-ended answers about an image (LLaVA MLP Prefix, Flamingo Gated Cross-Attention, and BLIP-2 Learned Queries).
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Term Used in Lesson 2.8</summary>
+        <div class="warmup-col">
+          <p>Keep this open as a fast reference—every symbol is also explained in plain English on first use.</p>
+          <ul>
+            <li><strong>$f, g, \|f\|, \hat{f}$</strong> — Projected image vector ($f$), text vector ($g$), Euclidean length ($\|f\| = \sqrt{\sum f_k^2}$), and L2-normalized unit vector ($\hat{f} = f / \|f\|$, length $1$).</li>
+            <li><strong>$D_{\text{img}}, D_{\text{txt}}, D_e, D_{\text{llm}}$</strong> — Feature widths of the ViT image encoder, text encoder, CLIP shared embedding space ($D_e$), and generative decoder LLM ($D_{\text{llm}}$).</li>
+            <li><strong>$W_{\text{img}}, W_{\text{txt}}, S = \hat{F}\hat{G}^\top$</strong> — CLIP's linear projections into shared space $D_e$, and the $n \times m$ matrix of pairwise cosine similarities between $n$ images and $m$ captions.</li>
+            <li><strong>$Y_{\text{img}}, X_{\text{img}}, N_v, X_{\text{txt}}$</strong> — All $N$ ViT patch outputs ($N \times D_{\text{img}}$), projected visual tokens ($N_v \times D_{\text{llm}}$) entering the LLM, and text token embeddings ($T \times D_{\text{llm}}$).</li>
+            <li><strong>$U, \alpha, Q_0, N_q$</strong> — Frozen LLM text states ($U$), learnable cross-attention gate scalar ($\alpha$, initialized to $0$), and $N_q$ learned resampler query vectors ($Q_0 \in \mathbb{R}^{N_q \times D}$).</li>
+            <li><strong>Role Color Key (Unit 02):</strong> <span style="color:#2563eb;font-weight:700;">Query / Text = Blue</span> · <span style="color:#ea580c;font-weight:700;">Key / Image = Orange</span> · <span style="color:#0d9488;font-weight:700;">Value = Teal</span> · <span style="color:#3b82f6;font-weight:700;">Encoder = Steel Blue</span> · <span style="color:#7c3aed;font-weight:700;">Connector / Decoder = Violet</span> · <span style="color:#d97706;font-weight:700;">FFN / MLP = Amber</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — Two Ways to Join Vision &amp; Language: Match vs. Generate</h2>
+
+        <p>
+          You already own a Vision Transformer (Lesson 2.7) and a modern Decoder-Only LLM (Lessons 2.5–2.6). Connecting them splits the entire field of <span class="glossary-term" data-def="Vision-Language Model (VLM): a multimodal neural network combining an image encoder (typically a ViT) with a language model to either score image-text similarity or generate text about images."><strong>Vision-Language Models (VLMs)</strong></span> into two clean designs:
+        </p>
+        <ul>
+          <li>
+            <strong>Design 1 — Match (<span class="glossary-term" data-def="Dual Encoder (CLIP): runs an image encoder and a text encoder completely independently to produce one vector each, then scores similarity via a single cosine dot product.">Dual Encoder / CLIP</span>):</strong> Encode an image into <em>one</em> vector $f$ and a caption into <em>one</em> vector $g$, then score $\mathrm{sim}(f, g)$. <strong>Why it is blazing fast:</strong> you can pre-compute and cache `1,000,000` 512-dim photo vectors offline; answering a new text query runs the text encoder <em>once</em> and executes a single <strong>`512M` multiply-add</strong> search across all million photos—zero Transformer runs per image!
+          </li>
+          <li>
+            <strong>Design 2 — Generate (<span class="glossary-term" data-def="Generative VLM (e.g., LLaVA, Flamingo, Qwen2-VL): pipes visual patch representations from a ViT through a connector into a decoder LLM to generate free-form captions, VQA answers, OCR, and reasoning.">ViT → Connector → Decoder LLM</span>):</strong> Feed visual tokens through a lightweight connector into a decoder LLM to answer <em>"How many cups are on the table?"</em> or read tiny street signs. Flexible and conversational, but runs the full LLM for every generated word.
+          </li>
+        </ul>
+
+        <!-- FIGURE 1 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 235" width="100%" role="img" aria-label="Dual Encoder CLIP Match Architecture vs Generative VLM Architecture">
+            <rect x="0" y="0" width="880" height="235" rx="12" fill="#f8fafc" />
+
+            <!-- Left: Design 1 Match (CLIP) -->
+            <rect x="16" y="16" width="414" height="203" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="1.8" />
+            <text x="223" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#9a3412">Design 1: Match (CLIP Dual Encoder)</text>
+
+            <rect x="34" y="60" width="90" height="44" rx="7" fill="#ffedd5" stroke="#ea580c" />
+            <text x="79" y="80" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#9a3412">Image</text>
+            <text x="79" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#9a3412">ViT → W_img</text>
+            <line x1="124" y1="82" x2="178" y2="82" stroke="#ea580c" stroke-width="2" />
+            <rect x="178" y="66" width="76" height="32" rx="6" fill="#fed7aa" stroke="#ea580c" />
+            <text x="216" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#7c2d12">f̂ (unit)</text>
+
+            <rect x="34" y="126" width="90" height="44" rx="7" fill="#dbeafe" stroke="#2563eb" />
+            <text x="79" y="146" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#1d4ed8">Text</text>
+            <text x="79" y="162" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1d4ed8">LLM → W_txt</text>
+            <line x1="124" y1="148" x2="178" y2="148" stroke="#2563eb" stroke-width="2" />
+            <rect x="178" y="132" width="76" height="32" rx="6" fill="#bfdbfe" stroke="#2563eb" />
+            <text x="216" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1e3a8a">ĝ (unit)</text>
+
+            <path d="M 254 82 L 298 115" stroke="#ea580c" stroke-width="2" />
+            <path d="M 254 148 L 298 115" stroke="#2563eb" stroke-width="2" />
+            <rect x="298" y="92" width="114" height="46" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+            <text x="355" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#5b21b6">score = f̂ · ĝ</text>
+            <text x="355" y="128" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#6d28d9">Zero-shot / Search</text>
+
+            <text x="223" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#475569">Towers never cross-talk → cache 1M image vectors offline!</text>
+
+            <!-- Right: Design 2 Generate -->
+            <rect x="450" y="16" width="414" height="203" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="657" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#5b21b6">Design 2: Generate (ViT → Connector → LLM)</text>
+
+            <rect x="466" y="64" width="84" height="44" rx="7" fill="#ffedd5" stroke="#ea580c" />
+            <text x="508" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#9a3412">ViT</text>
+            <text x="508" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#9a3412">N patches</text>
+            <line x1="550" y1="86" x2="574" y2="86" stroke="#ea580c" stroke-width="2" />
+
+            <rect x="574" y="64" width="98" height="44" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="623" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#92400e">Connector</text>
+            <text x="623" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#92400e">MLP/XAttn/Q</text>
+            <line x1="672" y1="86" x2="700" y2="104" stroke="#d97706" stroke-width="2" />
+
+            <rect x="574" y="128" width="98" height="40" rx="7" fill="#dbeafe" stroke="#2563eb" />
+            <text x="623" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#1d4ed8">Prompt Text</text>
+            <line x1="672" y1="148" x2="700" y2="128" stroke="#2563eb" stroke-width="2" />
+
+            <rect x="700" y="84" width="146" height="64" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+            <text x="773" y="108" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#5b21b6">Decoder LLM</text>
+            <text x="773" y="125" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6d28d9">→ "There are 3..."</text>
+            <text x="773" y="140" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="#6d28d9">VQA · Caption · OCR</text>
+
+            <text x="657" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#475569">Keeps all N patch tokens → full spatial reasoning &amp; chat!</text>
+          </svg>
+          <figcaption><strong>Figure 1 — The Two VLM Paradigms.</strong> Dual Encoders (left) compress each modality into one vector for instant retrieval; Generative VLMs (right) bridge rich patch tokens into a Decoder LLM.</figcaption>
+        </figure>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Use a <strong>Dual Encoder (CLIP)</strong> when you need instant matching or search across millions of photos; use a <strong>Generative VLM</strong> when you need free-form answers, counting, or OCR from a Decoder LLM.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — Dot Product vs. Cosine Similarity &amp; The Dual Encoder (CLIP)</h2>
+
+        <h3>Break the Naive Idea First: "Just Use a Raw Dot Product to Match Photos &amp; Captions!"</h3>
+        <p>
+          Suppose an image vector is $f = [3,\; 4]$ (length $\|f\| = 5$), and we score 4 candidate captions:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Candidate Vector $g$</th><th>Angle $\theta$ to $f=[3,4]$</th><th>Raw Dot Product $f \cdot g$</th><th>Cosine Similarity $\frac{f \cdot g}{\|f\|\|g\|}$</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>g₁ = [6, 8]</code> (exact same direction!)</td><td><strong><code>0.0°</code></strong></td><td><code>50.0</code> (2nd place ❌)</td><td><strong><code>1.0000</code> (1st place ✅)</strong></td></tr>
+              <tr><td><code>g₂ = [4, -3]</code> (perpendicular)</td><td><code>90.0°</code></td><td><code>0.0</code></td><td><code>0.0000</code></td></tr>
+              <tr><td><code>g₃ = [1, 1]</code> (very close, short)</td><td><code>8.1°</code></td><td><code>7.0</code></td><td><code>0.9899</code></td></tr>
+              <tr><td><code>g₄ = [30, 0]</code> (wrong angle, huge norm!)</td><td><strong><code>53.1°</code></strong></td><td><strong><code>90.0</code> (1st place ❌!)</strong></td><td><code>0.6000</code> (3rd place ✅)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          A raw dot product lets a long, mediocre vector (`g₄`, `53.1°` off!) beat a <em>perfect</em> `0°` match (`g₁`) purely because $\|g_4\| = 30$! Dividing by both vector lengths removes magnitude bias completely, yielding <span class="glossary-term" data-def="Cosine Similarity: cos(θ) = (f · g) / (||f|| ||g||) = f̂ · ĝ, measuring pure directional alignment in [-1, 1] independent of vector length."><strong>Cosine Similarity</strong></span>:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1) — L2 Normalization &amp; Cosine Similarity Matrix $S$</div>
+          $$\hat{f} = \frac{f}{\|f\|}, \qquad \hat{g} = \frac{g}{\|g\|}, \qquad \cos\theta = \hat{f} \cdot \hat{g}, \qquad S = \hat{F}\hat{G}^\top \in \mathbb{R}^{n \times m}$$
+          <p><strong>In words:</strong> <span class="glossary-term" data-def="L2 Normalization: dividing a vector by its Euclidean norm ||v|| = sqrt(sum v_k^2) so its new length is exactly 1.0, projecting it onto the unit hypersphere.">Rescale every image and text vector onto the unit sphere</span> ($\|\hat{f}\| = \|\hat{g}\| = 1$) once, so matching $n$ images against $m$ captions becomes a single plain matrix multiply $S = \hat{F}\hat{G}^\top$. (By contrast, Attention keeps vector lengths because $Q/K$ norms control sharpness.)</p>
+          <p><strong>Numbers (CLIP Dual Encoder):</strong> Strip the classification head off a ViT ($y_{\text{img}} \in \mathbb{R}^{D_{\text{img}}}$) and read the <span class="glossary-term" data-def="End-of-Text Token ([EOS]/[EOT]): the final token of a causally masked text sequence; because causal attention only looks backward, this last token is the only slot that has seen the entire caption."><strong>end-of-text token</strong></span> from a causal Text Transformer ($y_{\text{txt}} \in \mathbb{R}^{D_{\text{txt}}}$). <em>Why end-of-text instead of <code>[CLS]</code>?</em> Under a causal mask, only the very last token has attended to the entire caption! Project both into <span class="glossary-term" data-def="Shared Embedding Space (D_e): a common vector space where learned projections W_img and W_txt place matching images and captions close together in angle.">shared width $D_e$</span> via $W_{\text{img}}$ (`768×512`) and $W_{\text{txt}}$ (`512×512`) and L2-normalize: e.g., dog photo $\hat{f} = [1, 0]$ vs. caption $\hat{g} = [0.9285, 0.3714]$ → $\cos\theta = \mathbf{0.9285}$ (`21.8°`).</p>
+        </div>
+
+        <h3>Zero-Shot Classification: Turning Any Label List Into a Classifier</h3>
+        <p>
+          To classify a photo across brand-new classes without ever training a classification head (<span class="glossary-term" data-def="Zero-Shot Classification: classifying an image into arbitrary unseen text labels by encoding prompt strings ('a photo of a {class}') and picking the highest cosine similarity c* = argmax_c f̂ · ĝ_c."><strong>Zero-Shot Classification</strong></span>), encode <span class="glossary-term" data-def="Prompt Template (CLIP): wrapping raw class names in a natural sentence like 'a photo of a {label}' so text inputs match the full-caption distribution CLIP saw during pretraining.">text prompts</span> like <code>"a photo of a dog"</code>, <code>"a photo of a cat"</code>, <code>"a photo of a car"</code> and pick $c^* = \arg\max_c \hat{f}\cdot \hat{g}_c$:
+          for a new photo $\hat{f} = [0.9881,\; 0.1537]$, the three cosines are <strong><code>[0.9769, 0.5982, -0.9033]</code></strong> → immediately predicts <strong><code>"dog"</code></strong>!
+        </p>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — Why CLIP Multiplies Cosines by ~100 Before Softmax (And What It Never Changes!)</div>
+          <p>
+            Cosine similarities are trapped in <code>[-1, +1]</code>. Feed raw cosines <code>[0.9769, 0.5982, -0.9033]</code> straight into Softmax and you get flat, timid probabilities <strong><code>[0.5443, 0.3727, 0.0830]</code></strong>! Multiplying by a learned <span class="glossary-term" data-def="Logit Scale / Temperature (CLIP): multiplying unit cosines by a positive scalar (learned ~100 in CLIP) before Softmax to sharpen probability distributions without altering the top-1 ranking.">logit scale</span> of <code>10</code> sharpens them to <strong><code>[0.9778, 0.0222, 0.0000]</code></strong>, and scale <code>100</code> gives <strong><code>[1.0000, 0.0000, 0.0000]</code></strong>. Crucially, scaling changes <em>confidence</em>, <strong>never the ranking</strong>!
+            <br /><em>Honest CLIP limits:</em> sensitive to prompt phrasing, weak at exact counting, and struggles with word-order swaps like <code>"dog chasing cat"</code> vs. <code>"cat chasing dog"</code>.
+          </p>
+        </div>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: How CLIP Trains the Shared Space (Symmetric InfoNCE Loss)</summary>
+          <div class="proof-body">
+            <p>
+              Given a mini-batch of $B$ matched <code>(image, caption)</code> pairs, CLIP computes the $B \times B$ scaled similarity matrix $L = e^\tau (\hat{F}\hat{G}^\top)$ where the $B$ diagonal entries $(i, i)$ are true pairs and the $B^2 - B$ off-diagonal entries are negatives. CLIP minimizes <span class="glossary-term" data-def="Symmetric InfoNCE (Contrastive Loss): averages image-to-text and text-to-image Cross-Entropy over a B × B batch similarity matrix, pulling true diagonal pairs together and pushing off-diagonal negatives apart.">the average of row-wise (image→text) and column-wise (text→image) Cross-Entropy</span> with target class $i$ on row/column $i$:
+              $$\mathcal{L}_{\text{CLIP}} = \frac{1}{2}\left(\frac{1}{B}\sum_{i=1}^B -\log\frac{e^{L_{ii}}}{\sum_j e^{L_{ij}}} + \frac{1}{B}\sum_{j=1}^B -\log\frac{e^{L_{jj}}}{\sum_i e^{L_{ij}}}\right)$$
+              Pulling the diagonal up and pushing off-diagonals down aligns both towers in a single shared hypersphere.
+            </p>
+          </div>
+        </details>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Cosine similarity strips away vector-length bias so only direction matters; CLIP projects ViT and causal end-of-text vectors into one unit-normalized space for instant retrieval and zero-shot classification, using a learned logit scale (~100) purely to sharpen Softmax confidence.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — The Generative Recipe &amp; Connector 1: MLP Projector (Visual Prefix)</h2>
+
+        <h3>Break the Naive Idea First: "Just Hand the ViT's <code>[CLS]</code> Vector to the LLM!"</h3>
+        <p>
+          One single `[CLS]` vector is great for `"dog vs. car"`, but it crushes a 196-patch photo into one summary—wiping out the spatial details needed for <em>"How many cups are on the table?"</em> or <em>"What does the street sign say?"</em> Therefore, generative VLMs drop `[CLS]` and keep <strong>all $N$ patch outputs</strong> $Y_{\text{img}} \in \mathbb{R}^{N \times D_{\text{img}}}$!
+        </p>
+
+        <h3>Connector 1: MLP Projector (LLaVA-1.5 Visual Prefix)</h3>
+        <p>
+          The simplest connector (<span class="glossary-term" data-def="MLP Projector / Visual Prefix (LLaVA): maps every ViT patch output into the LLM's hidden width D_llm with a 2-layer GELU MLP and prepends those N_v visual tokens directly before the text prompt embeddings."><strong>Visual Prefix</strong></span>, LLaVA-1.5) projects each patch vector from $D_{\text{img}}$ into the LLM's exact hidden width $D_{\text{llm}}$ with a tiny 2-layer MLP, then pastes those $N_v = N$ visual tokens straight in front of the text prompt embeddings:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (2) — LLaVA MLP Projector &amp; Visual Prefix Sequence</div>
+          $$X_{\text{img}} = \mathrm{GELU}(Y_{\text{img}} W_1 + b_1)\,W_2 + b_2, \qquad X = \big[\,X_{\text{img}};\; X_{\text{txt}}\,\big] \in \mathbb{R}^{(N_v + T) \times D_{\text{llm}}}$$
+          <p><strong>In words:</strong> Translate every ViT patch into the LLM's vector language, then feed <code>[v₁, …, v_{N_v}, How, many, dogs]</code> into the unchanged causal Decoder LLM!</p>
+          <p><strong>Why Image Goes First:</strong> In a <code>7×7</code> causal mask on <code>[v₁, v₂, v₃, v₄, How, many, dogs]</code>, placing the 4 visual tokens first ensures every question word and every generated answer word can attend to <em>all</em> visual patches through completely standard causal attention and KV caching—the LLM weights don't even need a single architectural edit!</p>
+          <p><strong>Real LLaVA-1.5 Scale:</strong> A CLIP ViT-L/14 at `336×336` outputs $N_v = (336/14)^2 = \mathbf{576}$ visual tokens. With a 20-token question (`596` tokens total), causal attention computes $\frac{596 \times 597}{2} = \mathbf{177{,}906}$ scores per head—of which <strong><code>99.9%</code> (`177,696`) involve visual keys</strong>—while the MLP projector itself is just <strong>`~21M` parameters</strong>!</p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            LLaVA keeps all $N$ ViT patch vectors (not just `[CLS]`), translates them into $D_{\text{llm}}$ via a 2-layer GELU MLP, and prepends them before the text prompt so ordinary causal self-attention lets the LLM read every patch.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — Connector 2 (Gated Cross-Attention) &amp; Connector 3 (Learned Queries)</h2>
+
+        <p>
+          <strong>Break the Prefix Bottleneck:</strong> Prepending `576` tokens for a single photo is fine—but in a 10-photo conversation (`5,760` visual tokens!), visual prefixes rapidly inflate sequence length and KV cache. Two surgical connectors solve this:
+        </p>
+
+        <h3>Connector 2: Gated Cross-Attention (Flamingo &amp; Llama 3.2 Vision)</h3>
+        <p>
+          Keep the LLM's main sequence strictly <strong>text-only</strong> ($T$ tokens!), and insert <span class="glossary-term" data-def="Gated Cross-Attention (Flamingo / Llama 3.2 Vision): inserts cross-attention layers between frozen LLM blocks where text Queries read image Keys/Values, scaled by a learnable gate tanh(α) initialized at α = 0."><strong>Gated Cross-Attention</strong></span> layers between frozen LLM blocks—where text states $U$ supply Queries and image patches $Y$ supply Keys &amp; Values (no causal mask over the image!):
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (3) — Gated Cross-Attention Update</div>
+          $$U \leftarrow U + \tanh(\alpha) \cdot \mathrm{XAttn}\!\left(\mathrm{LN}(U),\; Y\right)$$
+          <p><strong>In words:</strong> Let text tokens query the image patches, then dial how much visual signal enters the frozen LLM stream via $\tanh(\alpha) \in (-1, +1)$.</p>
+          <p><strong>Numbers (Exact <code>"How many dogs"</code> Gate Sweep on $U = [0.2, -0.1, 0.4, 0.0]$):</strong>
+            At $\alpha = 0$: $\tanh(0) = 0 \implies U = \mathbf{[0.2,\; -0.1,\; 0.4,\; 0.0]}$ (100% untouched!).
+            At $\alpha = 0.5$: $\tanh(0.5) = 0.4621 \implies U = \mathbf{[0.3827,\; 0.0007,\; 0.4913,\; 0.0504]}$.
+            At $\alpha = 2.0$: $\tanh(2.0) = 0.9640 \implies U = \mathbf{[0.5811,\; 0.1101,\; 0.5905,\; 0.1050]}$.</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — Why Initializing the Cross-Attention Gate at $\alpha = 0$ Saves the Pretrained LLM!</div>
+          <p>
+            If you insert randomly initialized cross-attention layers directly into a frozen 70B LLM with scale `1.0`, random visual noise immediately scrambles the LLM's internal residual stream at step 0, causing catastrophic training instability. Initializing $\alpha = 0$ guarantees $\tanh(0) = 0$—so at step 0 the VLM is <strong>100% identical to the pretrained LLM</strong>, and gradients smoothly open the visual valve as training progresses!
+          </p>
+        </div>
+
+        <h3>Connector 3: Learned Queries / Resampler (BLIP-2 Q-Former &amp; Flamingo Perceiver)</h3>
+        <p>
+          What if you want a short, fixed number of visual tokens <em>no matter how high the image resolution is</em>? Generalize `[CLS]` from 1 query vector to $N_q$ fixed learned query vectors $Q_0 \in \mathbb{R}^{N_q \times D}$ (<span class="glossary-term" data-def="Learned Queries / Perceiver Resampler (BLIP-2 / Flamingo): uses a fixed small set of N_q learned query vectors (e.g., 32 or 64) to cross-attend to all N ViT patches once, compressing N patches down to N_q visual tokens."><strong>Learned Queries / Resampler</strong></span>) that cross-attend to all $N$ image patches once:
+          $$X_{\text{img}} = \mathrm{XAttn}(Q_0,\; Y_{\text{img}}) \in \mathbb{R}^{N_q \times D}$$
+          In BLIP-2 ($N_q = 32$) or Flamingo Perceiver ($N_q = 64$), `576` patches compress to just `64` visual tokens—<strong><code>9×</code> fewer tokens</strong> for the LLM at linear $O(N_q \cdot N)$ cost! (In a tiny `4 → 2` example, query 1 can specialize in foreground objects while query 2 summarizes background layout.)
+        </p>
+
+        <!-- FIGURE 2 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 225" width="100%" role="img" aria-label="Three VLM Connectors Side-by-Side: Prefix vs Gated Cross-Attention vs Learned Queries">
+            <rect x="0" y="0" width="880" height="225" rx="12" fill="#f8fafc" />
+
+            <!-- Col 1: Prefix -->
+            <rect x="16" y="16" width="272" height="193" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.8" />
+            <text x="152" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#92400e">1. Visual Prefix (LLaVA)</text>
+            <rect x="36" y="54" width="108" height="32" rx="6" fill="#ffedd5" stroke="#ea580c" />
+            <text x="90" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#9a3412">N_v Visual</text>
+            <rect x="150" y="54" width="118" height="32" rx="6" fill="#dbeafe" stroke="#2563eb" />
+            <text x="209" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1d4ed8">T Text Tokens</text>
+            <line x1="152" y1="86" x2="152" y2="114" stroke="#64748b" stroke-width="2" />
+            <rect x="36" y="114" width="232" height="44" rx="7" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+            <text x="152" y="133" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#5b21b6">One Causal LLM Sequence</text>
+            <text x="152" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6d28d9">Q,K,V from [Image ; Text]</text>
+            <text x="152" y="180" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#475569">Simple · Best OCR · Long seq</text>
+            <text x="152" y="196" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#64748b">Seq = 576 + 20 = 596</text>
+
+            <!-- Col 2: Gated Cross-Attention -->
+            <rect x="304" y="16" width="272" height="193" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="440" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#5b21b6">2. Gated Cross-Attn (Flamingo)</text>
+            <rect x="322" y="54" width="108" height="32" rx="6" fill="#dbeafe" stroke="#2563eb" />
+            <text x="376" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1d4ed8">Text Q (T)</text>
+            <rect x="448" y="54" width="110" height="32" rx="6" fill="#ffedd5" stroke="#ea580c" />
+            <text x="503" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#9a3412">Image K,V (N)</text>
+            <line x1="376" y1="86" x2="420" y2="114" stroke="#2563eb" stroke-width="2" />
+            <line x1="503" y1="86" x2="460" y2="114" stroke="#ea580c" stroke-width="2" />
+            <rect x="322" y="114" width="236" height="44" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6" />
+            <text x="440" y="133" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#5b21b6">U + tanh(α) · XAttn(U, Y)</text>
+            <text x="440" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6d28d9">α = 0 init · Text-only LLM</text>
+            <text x="440" y="180" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#475569">Tiny LLM seq · Extra XAttn layers</text>
+            <text x="440" y="196" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#64748b">LLM Seq = T = 20 only!</text>
+
+            <!-- Col 3: Learned Queries -->
+            <rect x="592" y="16" width="272" height="193" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" />
+            <text x="728" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#0f766e">3. Learned Queries (BLIP-2)</text>
+            <rect x="610" y="54" width="108" height="32" rx="6" fill="#ccfbf1" stroke="#0d9488" />
+            <text x="664" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">Fixed Q₀ (N_q)</text>
+            <rect x="736" y="54" width="110" height="32" rx="6" fill="#ffedd5" stroke="#ea580c" />
+            <text x="791" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#9a3412">Image K,V (N)</text>
+            <line x1="664" y1="86" x2="708" y2="114" stroke="#0d9488" stroke-width="2" />
+            <line x1="791" y1="86" x2="748" y2="114" stroke="#ea580c" stroke-width="2" />
+            <rect x="610" y="114" width="236" height="44" rx="7" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6" />
+            <text x="728" y="133" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0f766e">Compress N → N_q (e.g. 64)</text>
+            <text x="728" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0d9488">Then feed N_q tokens to LLM</text>
+            <text x="728" y="180" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#475569">Fixed budget · 9× fewer tokens</text>
+            <text x="728" y="196" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#64748b">Seq = 64 + 20 = 84</text>
+          </svg>
+          <figcaption><strong>Figure 2 — The Three VLM Connectors: Who Asks Whom?</strong> All three are just standard attention with different choices of who supplies Queries vs. Keys &amp; Values.</figcaption>
+        </figure>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Gated Cross-Attention keeps the LLM text-only and dials in visual context smoothly from $\tanh(0)=0$; Learned Queries (Q-Former/Perceiver) compress $N$ patches into a fixed $N_q$ summary vectors before handing them to the LLM.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — The Visual Token Budget: Tiling, <code>2×2</code> Token Merge &amp; Connector Showdown</h2>
+
+        <p>
+          Because $N_v = (\text{side} / P)^2$, <strong>doubling image resolution quadruples visual tokens and KV-cache memory!</strong> Watch what happens on a CLIP ViT-L/14 ($P=14$) paired with a 7B LLM (`0.5 MiB/token` KV cache):
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Resolution ($P = 14$)</th><th>Visual Tokens $N_v$</th><th>7B LLM KV Cache (`0.5 MiB/tok`)</th><th>With `2×2` Spatial Merge ($N_v / 4$)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>224 × 224</code></td><td><code>256</code></td><td><code>128 MiB</code></td><td><code>64</code> tokens (`32 MiB`)</td></tr>
+              <tr><td><code>336 × 336</code> (LLaVA-1.5)</td><td><code>576</code></td><td><code>288 MiB</code></td><td><code>144</code> tokens (`72 MiB`)</td></tr>
+              <tr><td><code>448 × 448</code></td><td><code>1,024</code></td><td><code>512 MiB</code></td><td><code>256</code> tokens (`128 MiB`)</td></tr>
+              <tr><td><code>672 × 672</code></td><td><code>2,304</code></td><td><code>1,152 MiB</code></td><td><code>576</code> tokens (`288 MiB`)</td></tr>
+              <tr><td><code>1344 × 1344</code></td><td><code>9,216</code></td><td><strong><code>4,608 MiB</code> (4.5 GiB!)</strong></td><td><code>2,304</code> tokens (`1,152 MiB`)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Four Practical Visual Token Budget Controls</h3>
+        <ol>
+          <li><strong>Resize down:</strong> Cheap, but destroys fine text and small objects (kills OCR).</li>
+          <li><strong><span class="glossary-term" data-def="AnyRes Tiling (LLaVA-NeXT): slices a high-res image into native-resolution crops (e.g., 4 tiles of 336×336) plus 1 downsampled global overview tile, running the native ViT on each tile.">AnyRes Tiling</span> (LLaVA-NeXT):</strong> Slice a `672×672` photo into 4 crisp `336×336` crops + 1 global `336×336` overview = $5 \times 576 = \mathbf{2{,}880}$ tokens using the native `336` ViT!</li>
+          <li><strong><span class="glossary-term" data-def="2×2 Spatial Token Merge (InternVL / Qwen2-VL): concatenates each 2×2 block of adjacent ViT patch tokens (width D) into one wider token (width 4D) before the MLP projector, cutting token count 4× with zero numbers discarded."><code>2×2</code> Spatial Token Merge</span> (InternVL / Qwen2-VL):</strong> Concatenate each `2×2` neighborhood of `D`-wide ViT patch outputs into <strong>one</strong> token of width `4D` before the MLP projector! That cuts token count <strong><code>4×</code> (`576 → 144`, `2,880 → 720`) with ZERO numbers thrown away!</strong></li>
+          <li><strong>Learned Queries ($N_q$ fixed):</strong> Constant token budget (`32–64`), though extreme compression can blur dense document text.</li>
+        </ol>
+
+        <!-- FIGURE 3 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 195" width="100%" role="img" aria-label="2x2 Spatial Token Merge compressing 4x4xD into 2x2x4D with zero numbers lost">
+            <rect x="0" y="0" width="880" height="195" rx="12" fill="#f8fafc" />
+            <text x="440" y="28" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0f172a">2×2 Spatial Token Merge (InternVL / Qwen2-VL) — 4× Fewer Tokens, Zero Numbers Lost!</text>
+
+            <!-- Left 4x4 grid -->
+            <g transform="translate(88, 46)">
+              <!-- Top-left 2x2 orange -->
+              <rect x="0" y="0" width="28" height="28" rx="4" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6" />
+              <rect x="30" y="0" width="28" height="28" rx="4" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6" />
+              <rect x="0" y="30" width="28" height="28" rx="4" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6" />
+              <rect x="30" y="30" width="28" height="28" rx="4" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6" />
+              <!-- Top-right 2x2 blue -->
+              <rect x="64" y="0" width="28" height="28" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" />
+              <rect x="94" y="0" width="28" height="28" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" />
+              <rect x="64" y="30" width="28" height="28" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" />
+              <rect x="94" y="30" width="28" height="28" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" />
+              <!-- Bottom-left 2x2 teal -->
+              <rect x="0" y="64" width="28" height="28" rx="4" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" />
+              <rect x="30" y="64" width="28" height="28" rx="4" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" />
+              <rect x="0" y="94" width="28" height="28" rx="4" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" />
+              <rect x="30" y="94" width="28" height="28" rx="4" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" />
+              <!-- Bottom-right 2x2 violet -->
+              <rect x="64" y="64" width="28" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+              <rect x="94" y="64" width="28" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+              <rect x="64" y="94" width="28" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+              <rect x="94" y="94" width="28" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+            </g>
+            <text x="150" y="184" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#334155">16 tokens × D</text>
+
+            <!-- Arrow 1 -->
+            <line x1="234" y1="108" x2="310" y2="108" stroke="#475569" stroke-width="2.4" />
+            <polygon points="310,103 322,108 310,113" fill="#475569" />
+            <text x="276" y="96" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#475569">Concat 2×2</text>
+
+            <!-- Middle 4 wide tokens -->
+            <g transform="translate(342, 54)">
+              <rect x="0" y="0" width="166" height="24" rx="5" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6" />
+              <text x="83" y="16" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#9a3412">Block 1: [v₁, v₂, v₅, v₆] (4D)</text>
+              <rect x="0" y="30" width="166" height="24" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" />
+              <text x="83" y="46" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1d4ed8">Block 2: [v₃, v₄, v₇, v₈] (4D)</text>
+              <rect x="0" y="60" width="166" height="24" rx="5" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" />
+              <text x="83" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">Block 3: [v₉,v₁₀,v₁₃,v₁₄] (4D)</text>
+              <rect x="0" y="90" width="166" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+              <text x="83" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#5b21b6">Block 4: [v₁₁,v₁₂,v₁₅,v₁₆] (4D)</text>
+            </g>
+            <text x="425" y="184" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#334155">4 tokens × 4D (same 16D numbers!)</text>
+
+            <!-- Arrow 2 -->
+            <line x1="528" y1="108" x2="604" y2="108" stroke="#475569" stroke-width="2.4" />
+            <polygon points="604,103 616,108 604,113" fill="#475569" />
+            <text x="570" y="96" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#92400e">MLP (4D→D_llm)</text>
+
+            <!-- Right: Output -->
+            <rect x="632" y="68" width="212" height="78" rx="9" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="738" y="94" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#92400e">4 Visual Tokens × D_llm</text>
+            <text x="738" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#92400e">576 → 144 · 2,880 → 720</text>
+            <text x="738" y="132" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#78350f">16× fewer visual-visual scores!</text>
+          </svg>
+          <figcaption><strong>Figure 3 — `2×2` Spatial Token Merge.</strong> Reshaping four adjacent $D$-dim patch vectors into one $4D$-dim vector shrinks LLM sequence length by $4\times$ before projecting to $D_{\text{llm}}$, preserving every single ViT feature.</figcaption>
+        </figure>
+
+        <h3>Three-Connector Showdown ($N=576, T=20, N_q=64$, 7B LLM @ `0.5 MiB/tok`)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Connector Design</th><th>LLM Sequence Length</th><th>Total KV Cache</th><th>Trade-Off</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>1. Visual Prefix (LLaVA)</strong></td><td><code>576 + 20 = 596</code></td><td><code>298 MiB</code></td><td>Simplest, preserves every patch for OCR</td></tr>
+              <tr><td><strong>2. Learned Queries Prefix (BLIP-2)</strong></td><td><code>64 + 20 = 84</code></td><td><code>42 MiB</code></td><td>$7.1\times$ smaller cache, fixed budget</td></tr>
+              <tr><td><strong>3. Cross-Attn on Resampled (Flamingo)</strong></td><td><strong><code>20</code> (text-only!)</strong></td><td><strong><code>18 MiB</code></strong> (8 XAttn layers)</td><td>Handles many images cleanly, adds XAttn params</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — All Three Connectors Are Just Attention You Already Know!</div>
+          <p>
+            Don't memorize three disconnected architectures! <strong>Visual Prefix</strong> = ordinary Causal Self-Attention on <code>[Image; Text]</code>. <strong>Gated Cross-Attention</strong> = ordinary Decoder Cross-Attention with a $\tanh(\alpha)$ dial. <strong>Learned Queries</strong> = multi-`[CLS]` Cross-Attention compressing $N \to N_q$. The only thing changing across all three is <em>who supplies $Q$ and who supplies $K, V$</em>!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Doubling resolution quadruples visual tokens. Modern VLMs tame this budget with AnyRes tiling, lossless `2×2` spatial token merging ($4\times$ compression), learned queries, or gated cross-attention.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6: 6-STAGE TINY VLM WALKTHROUGH -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — 6-Stage Numerical Walkthrough: Tiny VLM (Matching + Generative + Checks)</h2>
+        <p>
+          Reusing the exact <code>8×8</code> Tiny ViT from Lesson 2.7 on <strong>Image A</strong>, mirrored <strong>Image B</strong>, and inverted <strong>Image C</strong> ($D_e = 3$, $D_{\text{llm}} = 6$, $d_k = 3$, MLP `4→6→6`, and 2 Learned Queries), click through all 6 verified stages + 3 exact consistency checks below:
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="6-Stage Tiny VLM Walkthrough">
+            <button type="button" class="sim-tab-btn active" data-vlmst="1">Stage 1–2 · CLIP Matching</button>
+            <button type="button" class="sim-tab-btn" data-vlmst="2">Stage 3–4 · Prefix Causal LLM</button>
+            <button type="button" class="sim-tab-btn" data-vlmst="3">Stage 5 · Learned Queries (4→2)</button>
+            <button type="button" class="sim-tab-btn" data-vlmst="4">Stage 6 · 3 Exact Checks</button>
+          </div>
+          <div id="vlm-walk-panel" class="stage-panel-box"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7: DUAL INTERACTIVE LAB -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Dual Interactive VLM Lab: CLIP Unit Circle + Visual Token Budget Calculator</h2>
+        <p>
+          Test both VLM paradigms live: drag an image vector around CLIP's unit circle (and test Dot Product vs. Cosine + Softmax Scale), then size visual token budgets and causal masks across all three connectors!
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 2.8 Interactive Labs">
+            <button type="button" class="sim-tab-btn active" data-vlmtab="clip" role="tab" aria-selected="true">Tab 1 · CLIP Shared Space &amp; Zero-Shot Unit Circle</button>
+            <button type="button" class="sim-tab-btn" data-vlmtab="budget" role="tab" aria-selected="false">Tab 2 · Visual Token Budget &amp; 3-Connector Lab</button>
+          </div>
+
+          <!-- TAB 1: CLIP UNIT CIRCLE -->
+          <div class="sim-tab-pane active" id="vlmpane-clip">
+            <div class="sim-row">
+              <label for="clip-ang" style="font-weight:700;font-size:0.82rem;">Image $\hat{f}$ Angle: <code id="clip-ang-val">9°</code></label>
+              <input id="clip-ang" type="range" min="-180" max="180" step="1" value="9" style="flex:1;min-width:130px;" />
+              <label for="clip-scale" style="font-weight:700;font-size:0.82rem;">Softmax Scale: <code id="clip-scale-val">10</code></label>
+              <input id="clip-scale" type="range" min="1" max="100" step="1" value="10" style="width:120px;" />
+            </div>
+            <div class="sim-row">
+              <button type="button" class="sim-tab-btn active" data-simmode="cos">Cosine Similarity (Unit Norm)</button>
+              <button type="button" class="sim-tab-btn" data-simmode="dot">Raw Dot Product (Norm Bias!)</button>
+              <label for="clip-car-norm" style="font-weight:700;font-size:0.8rem;">Length of "car" prompt $\|g_{\text{car}}\|$: <code id="clip-car-val">1.0</code></label>
+              <input id="clip-car-norm" type="range" min="0.5" max="6" step="0.5" value="1" style="width:105px;" />
+            </div>
+            <div class="vlm-split">
+              <canvas id="clip-canvas" width="280" height="280" style="width:100%;max-width:280px;height:auto;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;display:block;"></canvas>
+              <div id="clip-readout" class="sim-light-panel" style="margin-top:0;font-family:'JetBrains Mono',monospace;font-size:0.8rem;line-height:1.65;"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: VISUAL TOKEN BUDGET & CONNECTOR LAB -->
+          <div class="sim-tab-pane" id="vlmpane-budget">
+            <div class="sim-row">
+              <strong style="font-size:0.8rem;">Res:</strong>
+              <button type="button" class="sim-tab-btn" data-vres="224">224</button>
+              <button type="button" class="sim-tab-btn active" data-vres="336">336</button>
+              <button type="button" class="sim-tab-btn" data-vres="448">448</button>
+              <button type="button" class="sim-tab-btn" data-vres="672">672</button>
+              <button type="button" class="sim-tab-btn" data-vres="1344">1344</button>
+              <strong style="font-size:0.8rem;margin-left:0.35rem;">Patch:</strong>
+              <button type="button" class="sim-tab-btn active" data-vp="14">P=14</button>
+              <button type="button" class="sim-tab-btn" data-vp="16">P=16</button>
+            </div>
+            <div class="sim-row">
+              <label for="v-tq" style="font-weight:700;font-size:0.8rem;">Text $T$: <code id="v-tq-val">20</code></label>
+              <input id="v-tq" type="range" min="10" max="120" step="5" value="20" style="width:110px;" />
+              <label for="v-nq" style="font-weight:700;font-size:0.8rem;">Queries $N_q$: <code id="v-nq-val">64</code></label>
+              <input id="v-nq" type="range" min="16" max="128" step="16" value="64" style="width:110px;" />
+              <button type="button" class="sim-tab-btn" id="btn-anyres">AnyRes 5-Tile: OFF</button>
+              <button type="button" class="sim-tab-btn" id="btn-merge2">2×2 Merge: OFF</button>
+            </div>
+            <div class="vlm-split">
+              <div>
+                <canvas id="vlm-mask-canvas" width="260" height="260" style="width:100%;max-width:260px;height:auto;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;display:block;"></canvas>
+                <div id="vlm-mask-cap" style="font-size:0.78rem;color:var(--ink-muted);margin-top:0.35rem;"></div>
+              </div>
+              <div id="vlm-budget-bars" class="sim-light-panel" style="margin-top:0;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 8: PYTORCH CODE & 6 CHECKS -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-8">
+        <h2>Step 8 — Line-Mapped PyTorch Implementation &amp; 6 Concept Checks</h2>
+        <p>
+          Clean, self-contained PyTorch implementing all four VLM mechanisms—<code>DualEncoderCLIP</code>, <code>MLPProjector</code>, <code>GatedCrossAttentionLayer</code> (initialized at $\alpha = 0$), <code>LearnedQueryResampler</code>, and <code>spatial_merge_2x2</code>—plus three runnable assertions verifying scale invariance, exact zero-gate identity, and lossless `2×2` token merging.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>vlm_connectors.py — CLIP Dual Encoder, MLP Prefix, Gated Cross-Attn, Resampler &amp; 2×2 Merge</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class DualEncoderCLIP(nn.Module):
+    """Eq. (1): Shared unit-normalized space for image-text matching &amp; zero-shot."""
+    def __init__(self, d_img: int, d_txt: int, d_e: int):
+        super().__init__()
+        self.w_img = nn.Linear(d_img, d_e, bias=False)
+        self.w_txt = nn.Linear(d_txt, d_e, bias=False)
+        self.logit_scale = nn.Parameter(torch.tensor(math.log(10.0)))
+
+    def forward(self, y_img: torch.Tensor, y_txt: torch.Tensor):
+        f_hat = F.normalize(self.w_img(y_img), dim=-1)         # [n, D_e], ||f_hat|| = 1
+        g_hat = F.normalize(self.w_txt(y_txt), dim=-1)         # [m, D_e], ||g_hat|| = 1
+        sim = f_hat @ g_hat.T                                  # S = F_hat G_hat^T: [n, m]
+        return sim, sim * self.logit_scale.exp()
+
+
+class MLPProjector(nn.Module):
+    """Eq. (2): LLaVA-1.5 2-layer GELU visual prefix connector."""
+    def __init__(self, d_img: int, d_llm: int):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(d_img, d_llm),
+            nn.GELU(),
+            nn.Linear(d_llm, d_llm),
+        )
+
+    def forward(self, y_img: torch.Tensor) -> torch.Tensor:
+        return self.net(y_img)                                 # [B, N, D_img] -> [B, N, D_llm]
+
+
+class GatedCrossAttentionLayer(nn.Module):
+    """Eq. (3): Flamingo / Llama-3.2-Vision gated cross-attention with alpha=0 init."""
+    def __init__(self, d_llm: int, d_img: int, n_heads: int):
+        super().__init__()
+        self.norm_u = nn.LayerNorm(d_llm)
+        self.k_proj = nn.Linear(d_img, d_llm, bias=False)
+        self.v_proj = nn.Linear(d_img, d_llm, bias=False)
+        self.xattn = nn.MultiheadAttention(d_llm, n_heads, batch_first=True)
+        self.alpha = nn.Parameter(torch.zeros(1))              # tanh(0) == 0 at step 0!
+
+    def forward(self, u_txt: torch.Tensor, y_img: torch.Tensor) -> torch.Tensor:
+        q = self.norm_u(u_txt)                                 # Queries from text [B, T, D_llm]
+        k, v = self.k_proj(y_img), self.v_proj(y_img)          # Keys/Values from image [B, N, D_llm]
+        out, _ = self.xattn(q, k, v, need_weights=False)       # Full attention over image patches
+        return u_txt + torch.tanh(self.alpha) * out
+
+
+class LearnedQueryResampler(nn.Module):
+    """Step 4: BLIP-2 / Perceiver Resampler compressing N patches -> N_q fixed queries."""
+    def __init__(self, n_queries: int, d_img: int, d_llm: int, n_heads: int):
+        super().__init__()
+        self.queries = nn.Parameter(torch.randn(1, n_queries, d_llm) * 0.02)
+        self.kv_proj = nn.Linear(d_img, d_llm, bias=False)
+        self.xattn = nn.MultiheadAttention(d_llm, n_heads, batch_first=True)
+
+    def forward(self, y_img: torch.Tensor) -> torch.Tensor:
+        B = y_img.size(0)
+        q = self.queries.expand(B, -1, -1)                     # [B, N_q, D_llm]
+        kv = self.kv_proj(y_img)                               # [B, N, D_llm]
+        out, _ = self.xattn(q, kv, kv, need_weights=False)
+        return out                                             # [B, N_q, D_llm]
+
+
+def spatial_merge_2x2(y_img: torch.Tensor) -> torch.Tensor:
+    """Step 5: Merge 2x2 adjacent patch tokens: [B, H*W, D] -> [B, (H/2)*(W/2), 4*D]."""
+    B, N, D = y_img.shape
+    G = int(math.isqrt(N))
+    assert G * G == N and G % 2 == 0
+    x = y_img.view(B, G, G, D)
+    x = x.view(B, G // 2, 2, G // 2, 2, D).permute(0, 1, 3, 2, 4, 5)
+    return x.reshape(B, (G // 2) * (G // 2), 4 * D)
+
+
+if __name__ == "__main__":
+    torch.manual_seed(0)
+    # 1. Verify CLIP cosine scale invariance: 5 * y_img gives identical S (< 1e-6)
+    clip = DualEncoderCLIP(d_img=4, d_txt=4, d_e=3)
+    yi, yt = torch.randn(3, 4), torch.randn(3, 4)
+    s1, _ = clip(yi, yt)
+    s2, _ = clip(5.0 * yi, yt)
+    assert torch.allclose(s1, s2, atol=1e-6)
+
+    # 2. Verify GatedCrossAttentionLayer at init (alpha=0) is exact identity
+    xattn = GatedCrossAttentionLayer(d_llm=8, d_img=4, n_heads=2)
+    u = torch.randn(1, 5, 8)
+    assert torch.equal(xattn(u, torch.randn(1, 4, 4)), u)
+
+    # 3. Verify 2x2 spatial merge: N/4 tokens, 4D width, zero numbers lost
+    patches = torch.randn(2, 16, 8)
+    merged = spatial_merge_2x2(patches)
+    assert merged.shape == (2, 4, 32) and merged.numel() == patches.numel()
+    print("Verified! CLIP scale invariance, alpha=0 identity gate, and lossless 2x2 merge.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Part VI · §113–§131 Review)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1:</strong> For $f = [1, 2, 2]$ and $g = [2, 0, 1]$, compute the dot product, both norms, the cosine similarity, and the angle between them.</summary>
+            <div class="viva-answer">
+              Dot product $f\cdot g = 1(2) + 2(0) + 2(1) = \mathbf{4}$. Norms: $\|f\| = \sqrt{1+4+4} = \mathbf{3.0}$, $\|g\| = \sqrt{4+0+1} = \sqrt{5} \approx \mathbf{2.2361}$. Cosine $= 4 / (3\sqrt{5}) \approx \mathbf{0.5963}$, corresponding to an angle of $\arccos(0.5963) \approx \mathbf{53.4^\circ}$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2:</strong> Why does CLIP read the <em>end-of-text</em> token instead of <code>[CLS]</code>, and why does it still need learned projections $W_{\text{img}}, W_{\text{txt}}$ even if $D_{\text{img}} = D_{\text{txt}}$?</summary>
+            <div class="viva-answer">
+              CLIP's text tower uses a <strong>causal mask</strong>, so only the final end-of-text token has attended to every preceding word in the caption. Even if both towers share the same width $D$, their pretrained coordinate axes are completely unaligned—$W_{\text{img}}$ and $W_{\text{txt}}$ rotate and map both modalities into one shared semantic coordinate system.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3:</strong> How does CLIP Zero-Shot classification differ from a fixed ViT head $W_{\text{head}}$, and what does multiplying cosines by `100` before Softmax change vs. leave unchanged?</summary>
+            <div class="viva-answer">
+              A fixed $W_{\text{head}}$ is locked to the $N_{\text{class}}$ categories seen during training, whereas CLIP Zero-Shot turns <em>any</em> new list of text prompts into dynamic classifier columns $g_c$ on the fly. Multiplying cosines by `100` before Softmax dramatically sharpens probability confidence, while <strong>never changing the top-1 ranking</strong>!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4:</strong> Why do generative VLMs pass all $N$ ViT patch outputs instead of just <code>[CLS]</code> into the LLM?</summary>
+            <div class="viva-answer">
+              A single `[CLS]` vector summarizes global category (`"dog"`) but discards fine-grained spatial layout, object counts, and small text. Keeping all $N$ patch vectors lets the LLM attend directly to the specific region containing the third cup or the street sign.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> Why is the cross-attention gate $\alpha$ in Flamingo / Llama 3.2 Vision initialized to $\alpha = 0$?</summary>
+            <div class="viva-answer">
+              Because $\tanh(0) = 0$, the update $U \leftarrow U + \tanh(\alpha)\cdot\mathrm{XAttn}(\mathrm{LN}(U), Y)$ starts as the exact identity map $U \leftarrow U$. That prevents untrained visual cross-attention weights from corrupting the frozen LLM's representations at step 0, allowing vision to blend in smoothly as training proceeds.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> For a <code>448×448</code> image with $P = 14$, compute visual token counts under (a) plain Prefix, (b) `2×2` Spatial Merge, and (c) `224`-tiling (4 tiles + 1 overview), and compare 7B KV-cache memory for `576` vs. `64` visual tokens.</summary>
+            <div class="viva-answer">
+              (a) Plain Prefix: $(448/14)^2 = 32^2 = \mathbf{1{,}024}$ tokens. (b) `2×2` Spatial Merge: $1{,}024 / 4 = \mathbf{256}$ tokens. (c) `224`-tiling + overview: $5 \times (224/14)^2 = 5 \times 256 = \mathbf{1{,}280}$ tokens. At `0.5 MiB/tok`, `576` tokens cost <strong>`288 MiB`</strong> vs. just <strong>`32 MiB`</strong> for `64` resampled tokens ($9\times$ smaller!).
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🚀 What's Next?</div>
+          <p>
+            You now see how a single Vision Transformer pairs with language for both instant CLIP retrieval and LLaVA/Flamingo/Qwen2-VL multimodal chat! Next in our Unit 02 finale—<strong>Lesson 2.9 (Beyond Dense Transformers: Sparse MoE &amp; Mamba)</strong>—we push past dense Transformers into Sparse Mixture-of-Experts and linear-time Selective State Space Models. Return to the <a href="index.html">Unit 02 Hub</a> anytime!
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Lesson 2.8 — Vision-Language Models (VLMs): CLIP &amp; Generative Connectors · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Unit 02 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // STEP 6: 6-STAGE TINY VLM WALKTHROUGH STEPPER
+      // =====================================================================
+      const VLM_STAGES = {
+        1: '<strong>Stages 1–2 · CLIP Dual Encoder Matching (Images A, B, C):</strong> Run Lesson 2.7\'s Tiny ViT on Image A, horizontally mirrored Image B, and inverted Image C, projecting $y_{\\text{img}}$ into shared space $D_e=3$ and L2-normalizing: $\\hat{f}_A = \\mathbf{[0.2205,\\; 0.6832,\\; -0.6961]}$. Computing $S = \\hat{F}\\hat{G}^\\top$ ($3\\times 3$) gives $S_{A,1} = \\mathbf{-0.0527}$ and $S_{A,3} = \\mathbf{0.5426}$. Applying <code>softmax(10 S)</code> yields <strong><code>[0.0026, 0.0031, 0.9943]</code></strong> — <em>99.4% confident, yet untrained and meaningless!</em> Remember: <strong>confidence is not correctness.</strong>',
+        2: '<strong>Stages 3–4 · Visual Prefix Generative LLM (<code>7×7</code> Causal Mask):</strong> Take all 4 patch outputs $Y_{\\text{img}}$ ($4\\times 4$), run them through the <code>4→6→6</code> GELU MLP projector to get $X_{\\text{img}}$ ($4\\times 6$), and prepend them before <code>["how", "many", "?"]</code> → input $X$ ($7\\times 6$). Under the causal mask, there are <strong><code>28</code></strong> allowed score cells, and the final token <code>"?"</code> puts <strong><code>0.4929</code></strong> (49.3%) of its total attention weight directly onto the 4 visual patch tokens!',
+        3: '<strong>Stage 5 · Learned Queries Resampler (<code>4 → 2</code> Compression):</strong> Two learned queries $Q_0$ ($2\\times 4$) cross-attend to the 4 patches once and project to $2\\times 6$ visual tokens. Stacking with <code>["how", "many", "?"]</code> shrinks the LLM sequence from `7` to **`5`** tokens (`15` allowed causal scores vs. `28`; `30` cached KV numbers vs. `42`), while <code>"?"</code> still directs <strong><code>0.393</code></strong> of its attention to the compressed visual tokens!',
+        4: '<strong>Stage 6 · Three Zero-Error Consistency Checks:</strong> (1) <strong>Cosine Two Ways:</strong> Direct $(f\\cdot g)/(\\|f\\|\\|g\\|) = \\mathbf{-0.0527}$ matches unit-normalized $S_{A,1}$ identically. (2) <strong>Scale Invariance:</strong> Multiplying $y_{\\text{img}}$ by `5` changes $S$ by <code>~1.7e-16</code> (zero!). (3) <strong>KV-Cache Exactness:</strong> Decoding single query <code>"?"</code> against the 7 cached Keys reproduces Row 7 of full `7×7` causal attention to <strong><code>0.0000</code> error</strong>!'
+      };
+      const wPanel = document.getElementById('vlm-walk-panel');
+      function showVlmStage(id) {
+        wPanel.innerHTML = VLM_STAGES[id];
+        if (window.renderMathInElement) {
+          window.renderMathInElement(wPanel, {
+            delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }]
+          });
+        }
+      }
+      document.querySelectorAll('[data-vlmst]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-vlmst]').forEach((x) => x.classList.toggle('active', x === b));
+          showVlmStage(b.getAttribute('data-vlmst'));
+        });
+      });
+      showVlmStage('1');
+
+      // =====================================================================
+      // STEP 7: DUAL INTERACTIVE VLM LAB
+      // =====================================================================
+      document.querySelectorAll('[data-vlmtab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-vlmtab');
+          document.querySelectorAll('[data-vlmtab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.getElementById('vlmpane-clip').classList.toggle('active', t === 'clip');
+          document.getElementById('vlmpane-budget').classList.toggle('active', t === 'budget');
+          if (t === 'clip') drawCLIP();
+          else updateBudget();
+        });
+      });
+
+      // --- Tab 1: CLIP Shared-Space Unit Circle ---
+      const clipCanvas = document.getElementById('clip-canvas');
+      const cCtx = clipCanvas.getContext('2d');
+      const angSlider = document.getElementById('clip-ang');
+      const scaleSlider = document.getElementById('clip-scale');
+      const carNormSlider = document.getElementById('clip-car-norm');
+      const angVal = document.getElementById('clip-ang-val');
+      const scaleVal = document.getElementById('clip-scale-val');
+      const carVal = document.getElementById('clip-car-val');
+      const clipReadout = document.getElementById('clip-readout');
+      let simMode = 'cos';
+
+      // Prompt directions on unit circle matching §116 (dog ~21°, cat ~62°, car ~-146°)
+      const PROMPTS = [
+        { label: '"a photo of a dog"', deg: 21.2, color: '#2563eb' },
+        { label: '"a photo of a cat"', deg: 62.1, color: '#0d9488' },
+        { label: '"a photo of a car"', deg: -145.6, color: '#7c3aed' }
+      ];
+
+      function drawCLIP() {
+        const deg = parseFloat(angSlider.value);
+        const rad = (deg * Math.PI) / 180;
+        const sc = parseFloat(scaleSlider.value);
+        const carNorm = parseFloat(carNormSlider.value);
+        angVal.textContent = deg + '°';
+        scaleVal.textContent = String(sc);
+        carVal.textContent = carNorm.toFixed(1);
+
+        const fx = Math.cos(rad), fy = Math.sin(rad);
+        const w = clipCanvas.width, cx = w / 2, cy = w / 2, R = 95;
+
+        cCtx.clearRect(0, 0, w, w);
+        cCtx.fillStyle = '#ffffff';
+        cCtx.fillRect(0, 0, w, w);
+
+        // Axes & Unit circle
+        cCtx.strokeStyle = '#e2e8f0';
+        cCtx.lineWidth = 1;
+        cCtx.beginPath(); cCtx.moveTo(12, cy); cCtx.lineTo(w - 12, cy); cCtx.stroke();
+        cCtx.beginPath(); cCtx.moveTo(cx, 12); cCtx.lineTo(cx, w - 12); cCtx.stroke();
+        cCtx.strokeStyle = '#94a3b8';
+        cCtx.setLineDash([4, 4]);
+        cCtx.lineWidth = 1.5;
+        cCtx.beginPath(); cCtx.arc(cx, cy, R, 0, Math.PI * 2); cCtx.stroke();
+        cCtx.setLineDash([]);
+
+        const scores = [];
+        PROMPTS.forEach((p, idx) => {
+          const prad = (p.deg * Math.PI) / 180;
+          const gx = Math.cos(prad), gy = Math.sin(prad);
+          const normG = idx === 2 ? carNorm : 1.0;
+          const cosVal = fx * gx + fy * gy;
+          const rawVal = simMode === 'cos' ? cosVal : cosVal * normG;
+          scores.push({ label: p.label, color: p.color, val: rawVal, cos: cosVal });
+
+          const drawR = simMode === 'dot' ? Math.min(130, R * (0.65 + 0.14 * normG)) : R;
+          const ex = cx + gx * drawR, ey = cy - gy * drawR;
+          cCtx.strokeStyle = p.color;
+          cCtx.lineWidth = 2.4;
+          cCtx.beginPath(); cCtx.moveTo(cx, cy); cCtx.lineTo(ex, ey); cCtx.stroke();
+          cCtx.fillStyle = p.color;
+          cCtx.beginPath(); cCtx.arc(ex, ey, 4.5, 0, Math.PI * 2); cCtx.fill();
+          cCtx.font = 'bold 10.5px Inter, sans-serif';
+          cCtx.textAlign = gx >= 0 ? 'left' : 'right';
+          cCtx.fillText(idx === 0 ? 'dog' : idx === 1 ? 'cat' : 'car', ex + (gx >= 0 ? 6 : -6), ey + 4);
+        });
+
+        // Draw image vector f (Orange)
+        const fex = cx + fx * R, fey = cy - fy * R;
+        cCtx.strokeStyle = '#ea580c';
+        cCtx.lineWidth = 3.2;
+        cCtx.beginPath(); cCtx.moveTo(cx, cy); cCtx.lineTo(fex, fey); cCtx.stroke();
+        cCtx.fillStyle = '#ea580c';
+        cCtx.beginPath(); cCtx.arc(fex, fey, 5.5, 0, Math.PI * 2); cCtx.fill();
+        cCtx.font = 'bold 11px JetBrains Mono, monospace';
+        cCtx.textAlign = fx >= 0 ? 'left' : 'right';
+        cCtx.fillText('f̂', fex + (fx >= 0 ? 7 : -7), fey - 4);
+
+        // Softmax
+        const scaled = scores.map((s) => s.val * sc);
+        const mx = Math.max(...scaled);
+        const ex = scaled.map((v) => Math.exp(v - mx));
+        const sumE = ex.reduce((a, b) => a + b, 0);
+        const probs = ex.map((v) => v / sumE);
+        const bestIdx = probs.indexOf(Math.max(...probs));
+
+        clipReadout.innerHTML =
+          '<strong>Image vector f̂:</strong> [' + fx.toFixed(4) + ', ' + fy.toFixed(4) + ']<br/>' +
+          '<strong>Mode:</strong> ' + (simMode === 'cos' ? 'Cosine (norm-invariant)' : 'Raw Dot Product (car norm = ' + carNorm.toFixed(1) + ')') + '<br/><br/>' +
+          scores.map((s, i) =>
+            '<span style="color:' + s.color + ';font-weight:700;">' + s.label + '</span>: ' +
+            'score=' + s.val.toFixed(4) + ' → P=' + (probs[i] * 100).toFixed(1) + '%'
+          ).join('<br/>') +
+          '<br/><br/><strong>Zero-Shot Prediction:</strong> <span style="color:#ea580c;">' + scores[bestIdx].label + '</span> (' + (probs[bestIdx] * 100).toFixed(1) + '%)';
+      }
+
+      document.querySelectorAll('[data-simmode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-simmode]').forEach((x) => x.classList.toggle('active', x === b));
+          simMode = b.getAttribute('data-simmode');
+          drawCLIP();
+        });
+      });
+      angSlider.addEventListener('input', drawCLIP);
+      scaleSlider.addEventListener('input', drawCLIP);
+      carNormSlider.addEventListener('input', drawCLIP);
+
+      // --- Tab 2: Visual Token Budget & Connector Calculator ---
+      let vRes = 336, vP = 14, useAnyRes = false, useMerge2 = false;
+      const tqSlider = document.getElementById('v-tq');
+      const nqSlider = document.getElementById('v-nq');
+      const tqVal = document.getElementById('v-tq-val');
+      const nqVal = document.getElementById('v-nq-val');
+      const maskCanvas = document.getElementById('vlm-mask-canvas');
+      const mCtx = maskCanvas.getContext('2d');
+      const maskCap = document.getElementById('vlm-mask-cap');
+      const budBars = document.getElementById('vlm-budget-bars');
+
+      function updateBudget() {
+        const T = parseInt(tqSlider.value, 10);
+        const Nq = parseInt(nqSlider.value, 10);
+        tqVal.textContent = String(T);
+        nqVal.textContent = String(Nq);
+
+        const baseNv = Math.pow(vRes / vP, 2);
+        const tiledNv = useAnyRes ? 5 * Math.pow(336 / vP, 2) : baseNv;
+        const activeNv = useMerge2 ? Math.round(tiledNv / 4) : tiledNv;
+
+        const seqPrefix = activeNv + T;
+        const seqMerged = Math.round(tiledNv / 4) + T;
+        const seqQueries = Nq + T;
+        const seqXAttn = T;
+
+        // KV cache @ 0.5 MiB/tok (XAttn caches Nq across 8/32 layers -> 0.125 MiB/vis_tok + 0.5 MiB/txt_tok)
+        const kvPrefix = seqPrefix * 0.5;
+        const kvMerged = seqMerged * 0.5;
+        const kvQueries = seqQueries * 0.5;
+        const kvXAttn = T * 0.5 + Nq * 0.125;
+
+        const maxKv = Math.max(kvPrefix, kvMerged, kvQueries, kvXAttn, 10);
+        const rows = [
+          { name: '1. Active Prefix (seq ' + seqPrefix.toLocaleString() + ')', kv: kvPrefix, color: '#ea580c' },
+          { name: '2. 2×2 Merged Prefix (seq ' + seqMerged.toLocaleString() + ')', kv: kvMerged, color: '#d97706' },
+          { name: '3. Learned Queries (seq ' + seqQueries.toLocaleString() + ')', kv: kvQueries, color: '#0d9488' },
+          { name: '4. Gated XAttn on Q₀ (seq ' + seqXAttn.toLocaleString() + ')', kv: kvXAttn, color: '#7c3aed' }
+        ];
+        budBars.innerHTML =
+          '<div style="font-weight:800;font-size:0.84rem;margin-bottom:0.5rem;">7B LLM KV-Cache Comparison (0.5 MiB/tok)</div>' +
+          rows.map((r) =>
+            '<div class="vlm-bar-row">' +
+              '<div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;">' +
+                '<span>' + r.name + '</span><span>' + r.kv.toFixed(1) + ' MiB</span>' +
+              '</div>' +
+              '<div class="vlm-bar-track"><div class="vlm-bar-fill" style="width:' + Math.max(2, (r.kv / maxKv) * 100).toFixed(1) + '%;background:' + r.color + ';"></div></div>' +
+            '</div>'
+          ).join('');
+
+        // Draw proportional causal prefix mask
+        const totScores = (seqPrefix * (seqPrefix + 1)) / 2;
+        const txtScores = (T * (T + 1)) / 2;
+        const visPct = ((totScores - txtScores) / totScores) * 100;
+
+        const W = maskCanvas.width, pad = 16, S = W - 2 * pad;
+        const vFrac = activeNv / seqPrefix;
+        const split = pad + S * vFrac;
+        mCtx.clearRect(0, 0, W, W);
+        mCtx.fillStyle = '#f1f5f9';
+        mCtx.fillRect(pad, pad, S, S);
+        // Visual-visual lower triangle (orange)
+        mCtx.fillStyle = '#fdba74';
+        mCtx.beginPath(); mCtx.moveTo(pad, pad); mCtx.lineTo(pad, split); mCtx.lineTo(split, split); mCtx.closePath(); mCtx.fill();
+        // Text-to-visual rectangle (amber-orange)
+        mCtx.fillStyle = '#ea580c';
+        mCtx.fillRect(pad, split, split - pad, pad + S - split);
+        // Text-to-text triangle (blue)
+        mCtx.fillStyle = '#2563eb';
+        mCtx.beginPath(); mCtx.moveTo(split, split); mCtx.lineTo(split, pad + S); mCtx.lineTo(pad + S, pad + S); mCtx.closePath(); mCtx.fill();
+        mCtx.strokeStyle = '#334155';
+        mCtx.lineWidth = 1.4;
+        mCtx.strokeRect(pad, pad, S, S);
+
+        maskCap.innerHTML = '<strong>Causal Prefix Mask:</strong> <strong>' + visPct.toFixed(1) + '%</strong> of all ' + totScores.toLocaleString() + ' causal scores involve visual keys (orange)!';
+      }
+
+      document.querySelectorAll('[data-vres]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-vres]').forEach((x) => x.classList.toggle('active', x === b));
+          vRes = parseInt(b.getAttribute('data-vres'), 10);
+          updateBudget();
+        });
+      });
+      document.querySelectorAll('[data-vp]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-vp]').forEach((x) => x.classList.toggle('active', x === b));
+          vP = parseInt(b.getAttribute('data-vp'), 10);
+          updateBudget();
+        });
+      });
+      document.getElementById('btn-anyres').addEventListener('click', (e) => {
+        useAnyRes = !useAnyRes;
+        e.target.textContent = 'AnyRes 5-Tile: ' + (useAnyRes ? 'ON' : 'OFF');
+        e.target.classList.toggle('active', useAnyRes);
+        updateBudget();
+      });
+      document.getElementById('btn-merge2').addEventListener('click', (e) => {
+        useMerge2 = !useMerge2;
+        e.target.textContent = '2×2 Merge: ' + (useMerge2 ? 'ON' : 'OFF');
+        e.target.classList.toggle('active', useMerge2);
+        updateBudget();
+      });
+      tqSlider.addEventListener('input', updateBudget);
+      nqSlider.addEventListener('input', updateBudget);
+
+      drawCLIP();
+      updateBudget();
+    })();
+  </script>
+</body>
+</html>
