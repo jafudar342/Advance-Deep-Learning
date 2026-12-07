@@ -79,6 +79,7 @@
     { title: 'Vanilla RNNs, BPTT & Vanishing/Exploding Gradients', unit: 'Track A · Ch 02', path: 'special-foundations/02-rnns-and-bptt.html', status: 'live', tags: 'rnn bptt jacobian vanishing exploding gradient clipping truncated' },
     { title: 'LSTMs & GRUs: The Cell-State Gradient Highway', unit: 'Track A · Ch 03', path: 'special-foundations/03-lstms-and-grus.html', status: 'live', tags: 'lstm gru gates cell state highway forget input output update reset hadamard' },
     { title: 'Seq2Seq & Classical Attention (Bahdanau & Luong)', unit: 'Track A · Ch 04', path: 'special-foundations/04-seq2seq-and-classical-attention.html', status: 'live', tags: 'seq2seq bahdanau luong classical attention alignment beam search teacher forcing exposure bias' },
+    { title: 'Transformers: From Scratch to Full Depth (Capstone Monograph)', unit: 'Track A · Ch 05', path: 'special-foundations/05-transformers-from-scratch-to-full-depth.html', status: 'live', tags: 'transformers monograph from scratch bpe tokenization residual stream qk ov circuits pre-ln rmsnorm swiglu perplexity 6nd flops kv-cache prefill decode sampling top-p nucleus' },
     // Special Unit B
     { title: 'Attention Is All You Need (Vaswani et al., 2017)', unit: 'Track B · Paper 01', path: 'special-papers/01-attention-is-all-you-need.html', status: 'live', tags: 'vaswani 2017 transformer scaled dot-product multi-head noam table 1 table 3' },
     { title: 'Deep Residual Learning (ResNet — He et al., 2015)', unit: 'Track B · Paper 02', path: 'special-papers/02-deep-residual-learning-resnet.html', status: 'planned', tags: 'he 2015 resnet residual skip connection' },
@@ -110,7 +111,7 @@
       '<div class="search-modal">' +
         '<div class="search-modal-header">' +
           '<span aria-hidden="true">🔍</span>' +
-          '<input type="search" class="search-modal-input" placeholder="Search 35 chapters & papers (e.g., MAML, GPT-3, ViT, FlashAttention, DPO, Mamba, DeepSeek-R1)..." autocomplete="off" />' +
+          '<input type="search" class="search-modal-input" placeholder="Search 36 chapters & papers (e.g., Transformers, RoPE, MAML, GPT-3, ViT, FlashAttention, Mamba)..." autocomplete="off" />' +
           '<button type="button" class="search-modal-close">ESC</button>' +
         '</div>' +
         '<div class="search-modal-results"></div>' +

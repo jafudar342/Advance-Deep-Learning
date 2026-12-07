@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Track A · Ch 05 (Capstone): Transformers From Scratch to Full Depth — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.46rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--sf-from), var(--sf-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+  </style>
+</head>
+<body class="theme-special-foundations" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Classical Lineage</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Monograph Contents</div>
+      <ul class="toc-list">
+        <li><a href="#layer-1">1. End-to-End Mental Model</a></li>
+        <li><a href="#layer-2">2. Full Blueprint &amp; QK/OV SVGs</a></li>
+        <li><a href="#layer-3">3. Zero-Leap Math (Eq. 1–10)</a></li>
+        <li><a href="#layer-4">4. Complete Byte-by-Byte Pass</a></li>
+        <li><a href="#layer-5">5. Interactive Transformer X-Ray</a></li>
+        <li><a href="#layer-6">6. Complete PyTorch LM &amp; Viva</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Track A · Chapter 05 (Capstone Monograph)</span>
+          <span class="meta-pill secondary">Classical Sequence Lineage</span>
+          <span class="meta-pill secondary">Self-Contained End-to-End</span>
+        </div>
+        <h1>Transformers: From Scratch to Full Depth</h1>
+        <p class="chapter-abstract">
+          One self-contained monograph taking you from a raw string of characters all the way to a fully trained,
+          KV-cached, sampling-ready Transformer language model. We build the Residual Stream perspective, derive all ten
+          core equations without skipping a single algebra step (Embeddings, Pre-LN, QK/OV Attention circuits, SwiGLU FFN,
+          Perplexity, $1/\sqrt{2L}$ initialization, $6ND$ FLOPs, KV-Cache complexity, and Nucleus sampling), trace a
+          complete 3-token forward pass by hand, and implement the entire architecture in clean PyTorch.
+        </p>
+      </header>
+
+      <!-- Zero-Assumption Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Term Used in This Monograph (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Architecture &amp; Representation Terms</h4>
+            <ul class="warmup-list">
+              <li><code>BPE Tokenizer ($|V|, \mathbf{t}$)</code> — Splits raw text into frequent subword pieces mapped to integer IDs $t_i \in \{0,\dots,|V|-1\}$.</li>
+              <li><code>$W_E \in \mathbb{R}^{|V|\times d},\; W_U \in \mathbb{R}^{d\times |V|}$</code> — Embedding lookup table (ID → vector) and Unembedding head (vector → vocab logits).</li>
+              <li><code>Residual Stream ($\mathbf{x}^{(\ell)} \in \mathbb{R}^d$)</code> — The shared central highway of vectors that every Attention head and FFN block reads from and adds deltas onto.</li>
+              <li><code>QK / OV Circuits</code> — Inside each head, $W_Q^\top W_K$ decides <em>which</em> past tokens to attend to; $W_O W_V$ decides <em>what information</em> to copy into the stream.</li>
+              <li><code>Pre-LN / RMSNorm</code> — Normalizes activations <em>before</em> Attention/FFN so gradients flow straight back through the identity skip highway.</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Training, Compute &amp; Generation Terms</h4>
+            <ul class="warmup-list">
+              <li><code>Causal Mask ($M_{ij} = -\infty$ for $j &gt; i$)</code> — Added before Softmax so token $i$ assigns exact probability $0$ to future tokens $j &gt; i$.</li>
+              <li><code>Perplexity ($\text{PPL} = e^{\mathcal{L}}$)</code> — Effective vocabulary branching factor: PPL $= 10$ means the model is as uncertain as rolling a fair 10-sided die.</li>
+              <li><code>$6ND$ vs. $2N$ FLOPs</code> — Each forward token uses $\approx 2N$ FLOPs (1 multiply + 1 add per weight); training adds backward activation + weight gradients ($\approx 4N$), totaling $6N$ per token.</li>
+              <li><code>Prefill (GEMM) vs. Decode (GEMV)</code> — Prefill processes the entire prompt in parallel; Decode generates 1 token at a time using cached past $(K, V)$.</li>
+              <li><code>$\tau$, Top-$k$, Top-$p$</code> — Sampling controls shaping next-token logits before drawing the next word.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <!-- ===================================================================
+           LAYER 1: THE COMPLETE END-TO-END MENTAL MODEL
+           =================================================================== -->
+      <section class="chapter-section" id="layer-1">
+        <div class="layer-badge">Layer 1 · End-to-End Mental Model</div>
+        <h2>From Raw Text to Next Token: The Complete Tour</h2>
+
+        <p>
+          In Chapters <a href="01-neural-language-models-and-embeddings.html">01</a>–<a href="04-seq2seq-and-classical-attention.html">04</a>,
+          we watched sequence models climb from N-grams to RNNs, LSTMs, and Seq2Seq Attention. The <strong>Transformer</strong>
+          (Vaswani et al., 2017) took the final leap: throw away recurrent hidden-state loops completely and let every token
+          communicate directly with every other token in parallel. Before writing a single matrix equation, trace the exact
+          journey of the string <code>"The cat sat"</code> through a Transformer:
+        </p>
+
+        <ol>
+          <li>
+            <strong>Step 1 — Subword Tokenization (<span class="glossary-term" data-def="Byte-Pair Encoding (BPE): a data-driven compression algorithm that starts with individual bytes/characters and repeatedly merges the most frequent adjacent pair into a new subword token until reaching vocabulary size |V|.">BPE</span>)</strong>:
+            Neural networks cannot read ASCII letters directly, and word-level dictionaries explode on rare words or typos
+            (<code>"unbelievable"</code>). <strong>Byte-Pair Encoding</strong> starts with individual characters
+            (<code>t, h, e, _, c, a, t</code>) and greedily merges the most frequent adjacent pairs in a training corpus
+            (e.g., <code>t+h → th</code>, then <code>th+e → the</code>). Common words become single integer IDs
+            (<code>"the" → 1</code>), while rare words gracefully split into familiar pieces (<code>["un", "believ", "able"]</code>).
+          </li>
+          <li>
+            <strong>Step 2 — Embedding Lookup + Position ($W_E + P$)</strong>:
+            Each integer ID $t_i$ selects row $t_i$ from the learned
+            <span class="glossary-term" data-def="Token Embedding Matrix W_E of shape [|V|, d_model]: a lookup table mapping each discrete vocabulary ID to a continuous d_model-dimensional vector.">Embedding Matrix</span>
+            $W_E \in \mathbb{R}^{|V|\times d}$, turning a list of $T$ integers into a matrix $\mathbf{X}^{(0)} \in \mathbb{R}^{T \times d}$.
+            Because self-attention treats inputs like an unordered set, we inject token order via positional encodings (or RoPE).
+          </li>
+          <li>
+            <strong>Step 3 — $L$ Identical Blocks (Token Mixing + Channel Mixing)</strong>:
+            Every Transformer block performs exactly two jobs in sequence:
+            <ul>
+              <li><strong><span class="glossary-term" data-def="Token Mixing (Self-Attention): mixes information ACROSS different sequence positions (rows of X), letting token t pull context from earlier tokens.">Token Mixing (Multi-Head Attention)</span></strong>: Tokens talk <em>across time</em>—the word <code>"sat"</code> looks back at <code>"cat"</code> to know who is sitting.</li>
+              <li><strong><span class="glossary-term" data-def="Channel Mixing (Position-Wise FFN): applies the exact same 2-layer MLP independently to each token vector (mixing across feature columns of X) with zero interaction between different positions.">Channel Mixing (Position-Wise FFN)</span></strong>: Each token thinks <em>privately</em> across its own $d$ feature dimensions, recalling stored factual patterns.</li>
+            </ul>
+          </li>
+          <li>
+            <strong>Step 4 — Unembedding ($W_U$) &amp; Next-Token Prediction</strong>:
+            After $L$ blocks and a final normalization, the unembedding matrix $W_U \in \mathbb{R}^{d \times |V|}$ computes
+            one raw score (<span class="glossary-term" data-def="Logits: unnormalized real-valued scores output by the final linear layer—one score per vocabulary word—before Softmax converts them into probabilities summing to 1.">logit</span>)
+            for every word in the vocabulary. Softmax turns logits into probabilities, and we either compute training loss
+            against the true next word or sample the next token!
+          </li>
+        </ol>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">🧠 The Residual Stream Perspective (The Single Best Mental Model of a Transformer)</div>
+          <p>
+            Most beginners picture a neural network as a factory assembly line where Layer 2 destroys Layer 1's output and
+            replaces it. A modern Pre-LN Transformer does <strong>not</strong> work like that! Instead, picture the
+            <span class="glossary-term" data-def="Residual Stream: the central d-dimensional vector highway x^(l) passed straight through all L layers via skip connections. Every Attention head and FFN block reads a normalized copy and adds a small update delta back onto the stream.">Residual Stream</span>
+            $\mathbf{x}^{(0)} \in \mathbb{R}^{d}$ as a <strong>shared whiteboard</strong> carried down a hallway of $L$ rooms.
+            Each room has two specialists (an Attention team and an FFN team): they <em>read</em> a normalized snapshot of the
+            whiteboard, write a small additive note $\Delta$, and <em>add</em> it back ($\mathbf{x} \leftarrow \mathbf{x} + \Delta$).
+            Every earlier layer's information remains directly readable by every later layer!
+          </p>
+        </div>
+
+        <p>
+          Even better: the entire zoo of Transformer families—BERT, GPT, Llama, T5—is built from the <strong>exact same block</strong>
+          by flipping just <strong>two switches</strong>:
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Architecture Family</th>
+                <th>Switch 1: Self-Attention Mask</th>
+                <th>Switch 2: Cross-Attention?</th>
+                <th>Training Objective &amp; Primary Use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Encoder-Only</strong> (BERT, RoBERTa)</td>
+                <td>Bidirectional (no mask: every token sees all tokens)</td>
+                <td>No</td>
+                <td>Masked LM (fill-in-the-blank) · Classification, retrieval embeddings</td>
+              </tr>
+              <tr>
+                <td><strong>Decoder-Only</strong> (GPT, Llama, Claude)</td>
+                <td><strong>Causal Mask</strong> (token $i$ sees only $\le i$)</td>
+                <td>No</td>
+                <td>Next-token prediction (Autoregressive LM) · General LLMs &amp; chat</td>
+              </tr>
+              <tr>
+                <td><strong>Encoder–Decoder</strong> (T5, Original 2017)</td>
+                <td>Bidirectional Encoder + Causal Decoder</td>
+                <td><strong>Yes</strong> (Decoder $Q$ queries Encoder $K,V$)</td>
+                <td>Seq2Seq conditional generation · Translation, summarization</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           LAYER 2: FULL-ARCHITECTURE & QK/OV + KV-CACHE SVGs
+           =================================================================== -->
+      <section class="chapter-section" id="layer-2">
+        <div class="layer-badge">Layer 2 · Visual Architecture Blueprints</div>
+        <h2>End-to-End Tensor Shapes, QK/OV Circuits &amp; Prefill vs. Decode</h2>
+
+        <p>
+          Figure 1 traces every single tensor shape from raw text to sampled next token. Notice how the residual stream stays
+          locked at shape <code>[B, T, d]</code> through all $L$ layers—only temporarily splitting into $h$ heads of size
+          <code>[B, h, T, d_k]</code> inside Attention and expanding to <code>[B, T, 4d]</code> inside the FFN.
+        </p>
+
+        <!-- SVG 1: Complete End-to-End Transformer Blueprint -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 920 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Complete End-to-End Transformer Blueprint with exact tensor shapes">
+            <rect width="920" height="310" rx="14" fill="#f8fafc" />
+            <text x="460" y="26" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="800" fill="#0f172a">
+              Figure 1 — Complete End-to-End Transformer Blueprint (Exact Tensor Shapes at Every Boundary)
+            </text>
+
+            <!-- Stage 1: Text & Tokenizer -->
+            <rect x="18" y="88" width="96" height="58" rx="8" fill="#0f172a" />
+            <text x="66" y="112" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#ffffff">Raw Text</text>
+            <text x="66" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#94a3b8">"The cat sat"</text>
+
+            <line x1="114" y1="117" x2="136" y2="117" stroke="#334155" stroke-width="2" />
+            <polygon points="136,112 144,117 136,122" fill="#334155" />
+
+            <!-- Stage 2: BPE + Embedding -->
+            <rect x="144" y="76" width="122" height="82" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="205" y="98" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#1d4ed8">BPE + W_E + Pos</text>
+            <text x="205" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#334155">IDs: [B, T]</text>
+            <text x="205" y="132" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1d4ed8">→ X^(0): [B, T, d]</text>
+            <text x="205" y="148" text-anchor="middle" font-family="Inter, sans-serif" font-size="8.5" fill="#64748b">Enters Residual Stream</text>
+
+            <line x1="266" y1="117" x2="292" y2="117" stroke="#2563eb" stroke-width="2.4" />
+            <polygon points="292,112 300,117 292,122" fill="#2563eb" />
+
+            <!-- Stage 3: L x Transformer Block Container -->
+            <rect x="300" y="44" width="380" height="186" rx="12" fill="#ffffff" stroke="#0891b2" stroke-width="2" stroke-dasharray="6 4" />
+            <rect x="410" y="34" width="160" height="22" rx="11" fill="#0891b2" />
+            <text x="490" y="49" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="#ffffff">Repeated × L Layers</text>
+
+            <!-- Residual Stream Highway Line inside Block -->
+            <line x1="308" y1="117" x2="672" y2="117" stroke="#2563eb" stroke-width="2.6" />
+
+            <!-- Sub-block 1: Pre-LN -> Causal MHA -->
+            <path d="M 326 117 L 326 178 L 344 178" fill="none" stroke="#475569" stroke-width="1.8" />
+            <rect x="344" y="152" width="118" height="54" rx="8" fill="#ecfeff" stroke="#0284c7" stroke-width="1.8" />
+            <text x="403" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#0369a1">Pre-LN → Causal MHA</text>
+            <text x="403" y="185" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#0f172a">Heads: [B, h, T, d_k]</text>
+            <text x="403" y="198" text-anchor="middle" font-family="Inter, sans-serif" font-size="8.5" fill="#0284c7">Token Mixing</text>
+            <path d="M 462 178 L 480 178 L 480 131" fill="none" stroke="#0284c7" stroke-width="1.8" />
+            <circle cx="480" cy="117" r="13" fill="#2563eb" />
+            <text x="480" y="122" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="800" fill="#ffffff">+</text>
+
+            <!-- Sub-block 2: Pre-LN -> FFN -->
+            <path d="M 508 117 L 508 178 L 526 178" fill="none" stroke="#475569" stroke-width="1.8" />
+            <rect x="526" y="152" width="114" height="54" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="583" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#b45309">Pre-LN → FFN</text>
+            <text x="583" y="185" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#0f172a">d → 4d → d</text>
+            <text x="583" y="198" text-anchor="middle" font-family="Inter, sans-serif" font-size="8.5" fill="#b45309">Channel Mixing</text>
+            <path d="M 640 178 L 658 178 L 658 131" fill="none" stroke="#d97706" stroke-width="1.8" />
+            <circle cx="658" cy="117" r="13" fill="#2563eb" />
+            <text x="658" y="122" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="800" fill="#ffffff">+</text>
+
+            <text x="490" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1d4ed8">Unbroken Residual Highway [B, T, d]</text>
+
+            <!-- Arrow out of Block -->
+            <line x1="680" y1="117" x2="704" y2="117" stroke="#2563eb" stroke-width="2.4" />
+            <polygon points="704,112 712,117 704,122" fill="#2563eb" />
+
+            <!-- Stage 4: Final LN + W_U + Softmax -->
+            <rect x="712" y="72" width="190" height="90" rx="8" fill="#f0fdf4" stroke="#059669" stroke-width="1.8" />
+            <text x="807" y="94" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#047857">Final LN → W_U → Softmax</text>
+            <text x="807" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#0f172a">Logits Z: [B, T, |V|]</text>
+            <text x="807" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#059669">Train: CE Loss / PPL</text>
+            <text x="807" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#0284c7">Infer: τ / Top-k / Top-p</text>
+
+            <!-- Bottom Shape Rail -->
+            <rect x="18" y="248" width="884" height="44" rx="8" fill="#eff6ff" stroke="#bfdbfe" />
+            <text x="460" y="266" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#1e3a8a">
+              Shape Flow: [B, T]  →  [B, T, d]  →  [B, h, T, d_k] (Attn)  →  [B, T, 4d] (FFN)  →  [B, T, |V|] (Logits)
+            </text>
+            <text x="460" y="282" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">
+              Weight Tying sets W_U = W_E^T so input word lookup and output vocabulary projection share the exact same semantic geometry.
+            </text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1:</strong> Complete end-to-end Transformer dataflow. Every layer reads from and writes additively back
+            into the unbroken <code>[B, T, d]</code> residual stream.
+          </figcaption>
+        </figure>
+
+        <!-- SVG 2: QK vs OV Circuits + Prefill vs Decode KV-Cache -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 920 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QK Routing vs OV Content Circuits and Prefill vs Decode KV-Cache">
+            <rect width="920" height="340" rx="14" fill="#f8fafc" />
+            <text x="460" y="26" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="800" fill="#0f172a">
+              Figure 2 — Left: Inside One Head (QK vs. OV Circuits) · Right: Prefill (GEMM) vs. Cached Decode (GEMV)
+            </text>
+
+            <!-- LEFT PANEL: QK vs OV -->
+            <g transform="translate(18, 44)">
+              <rect x="0" y="0" width="434" height="278" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+              <rect x="72" y="12" width="290" height="24" rx="12" fill="#eff6ff" />
+              <text x="217" y="28" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#1d4ed8">Inside Head r: Two Independent Bilinear Circuits</text>
+
+              <!-- QK Circuit -->
+              <rect x="20" y="50" width="394" height="86" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.6" />
+              <text x="34" y="70" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#0369a1">1. QK Circuit ("WHERE to look")</text>
+              <text x="34" y="92" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">A^(r) = Softmax( (X W_Q^(r)) (X W_K^(r))^T / √d_k + M )</text>
+              <text x="34" y="114" font-family="Inter, sans-serif" font-size="9.8" fill="#475569">Matrix W_Q^(r) W_K^(r)T scores which source token j matches query token i.</text>
+              <text x="34" y="128" font-family="Inter, sans-serif" font-size="9.5" fill="#0284c7">Output: Routing weight matrix A^(r) of shape [T, T] (rows sum to 1).</text>
+
+              <!-- OV Circuit -->
+              <rect x="20" y="148" width="394" height="86" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" />
+              <text x="34" y="168" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#b45309">2. OV Circuit ("WHAT to copy into residual stream")</text>
+              <text x="34" y="190" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">Δx^(r) = A^(r) · X · (W_V^(r) W_O^(r))</text>
+              <text x="34" y="212" font-family="Inter, sans-serif" font-size="9.8" fill="#475569">Matrix W_V^(r) W_O^(r) transforms the attended token's features before adding.</text>
+              <text x="34" y="226" font-family="Inter, sans-serif" font-size="9.5" fill="#b45309">All h heads simply SUM: MHA(X) = Σ_r Δx^(r) (additive writers!).</text>
+
+              <rect x="20" y="244" width="394" height="24" rx="6" fill="#0f172a" />
+              <text x="217" y="260" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#38bdf8">Concat(O_1..O_h) W_O  ≡  Σ_r O_r W_O^(r) (Exact Algebraic Identity)</text>
+            </g>
+
+            <!-- RIGHT PANEL: Prefill vs Decode -->
+            <g transform="translate(468, 44)">
+              <rect x="0" y="0" width="434" height="278" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+              <rect x="72" y="12" width="290" height="24" rx="12" fill="#f0fdf4" />
+              <text x="217" y="28" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#047857">Inference: Prefill (GEMM) vs. Decode (GEMV)</text>
+
+              <!-- Prefill Box -->
+              <rect x="20" y="50" width="394" height="92" rx="8" fill="#ecfeff" stroke="#0891b2" stroke-width="1.6" />
+              <text x="34" y="70" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#0e7490">Phase 1 · PREFILL (Process T prompt tokens in parallel)</text>
+              <text x="34" y="90" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f172a">Q, K, V: [T, d]  →  Matrix × Matrix (GEMM)</text>
+              <text x="34" y="109" font-family="Inter, sans-serif" font-size="9.6" fill="#475569">Compute-bound: Tensor Cores run near 100% utilization.</text>
+              <text x="34" y="126" font-family="Inter, sans-serif" font-size="9.6" font-weight="700" fill="#0e7490">Saves K[1..T] and V[1..T] into GPU KV-Cache!</text>
+
+              <!-- Decode Box -->
+              <rect x="20" y="154" width="394" height="112" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.6" />
+              <text x="34" y="174" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#be123c">Phase 2 · DECODE (Generate 1 new token x_t at a time)</text>
+              <text x="34" y="194" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f172a">q_t: [1, d] × K_cache: [t, d]^T → Vector × Matrix (GEMV)</text>
+              <text x="34" y="214" font-family="Inter, sans-serif" font-size="9.6" fill="#475569">Appends 1 new row (k_t, v_t) to cache instead of recomputing 1..t-1.</text>
+              <text x="34" y="232" font-family="Inter, sans-serif" font-size="9.6" font-weight="700" fill="#be123c">Cuts total T-step decode work: O(T³d) Naive → O(T²d) Cached!</text>
+              <text x="34" y="250" font-family="Inter, sans-serif" font-size="9.4" fill="#64748b">Memory-bandwidth bound: speed limited by reading weights + KV-Cache.</text>
+            </g>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 2:</strong> Left: Decomposing Multi-Head Attention into independent additive QK/OV circuits. Right: Why
+            inference splits into a compute-bound parallel Prefill and a memory-bandwidth-bound KV-cached Decode loop.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ===================================================================
+           LAYER 3: ZERO-LEAP MATHEMATICAL DERIVATIONS (EQ. 1 - EQ. 10)
+           =================================================================== -->
+      <section class="chapter-section" id="layer-3">
+        <div class="layer-badge">Layer 3 · Zero-Leap Mathematical Derivations</div>
+        <h2>Complete Transformer Mathematics (Eq. 1–10)</h2>
+
+        <!-- EQ 1: Embeddings & Positional Injection -->
+        <h3>3.1 Embeddings, Weight Tying &amp; Positional Injection (Eq. 1)</h3>
+        <p>
+          How does a discrete token ID $t_i \in \{0,\dots,|V|-1\}$ enter continuous vector space? Algebraically, looking up row
+          $t_i$ of $\mathbf{W}_E \in \mathbb{R}^{|V|\times d}$ is identical to multiplying a
+          <span class="glossary-term" data-def="One-Hot Vector: a vector of length |V| containing a single 1 at index t_i and 0 everywhere else. Multiplying it by W_E extracts row t_i without ever actually materializing the sparse zeros in code.">one-hot vector</span>
+          $\mathbf{e}_{t_i}^\top$ by $\mathbf{W}_E$. Because self-attention is permutation-equivariant, we inject position order
+          either additively ($\mathbf{P}$) or multiplicatively inside attention (RoPE):
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Embedding Lookup, Positional Injection &amp; Weight Tying</span>
+            <span class="eq-num-badge">Eq. (1) · Input &amp; Output Interfaces</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathbf{X}^{(0)} &= \mathbf{E}_{\text{one-hot}}\mathbf{W}_E + \mathbf{P} = \mathbf{W}_E[\mathbf{t}] + \mathbf{P} \in \mathbb{R}^{T \times d} \\[6pt]
+            \mathbf{Z} &= \operatorname{LN}_{\text{final}}\!\big(\mathbf{X}^{(L)}\big)\,\mathbf{W}_U \in \mathbb{R}^{T \times |V|},
+            \qquad \text{Weight Tying: }\; \mathbf{W}_U = \mathbf{W}_E^\top
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Each token ID pulls its semantic vector from $\mathbf{W}_E$, adds its position
+              marker $\mathbf{P}$, travels through $L$ blocks, and finally dots against the exact same word vectors
+              $\mathbf{W}_E^\top$ to score which vocabulary word comes next!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$\mathbf{t} \in \{0,\dots,|V|-1\}^T$</td><td>Integer token ID sequence of length $T$</td></tr>
+                    <tr><td class="sym-col">$\mathbf{W}_E \in \mathbb{R}^{|V|\times d}$</td><td>Learned token embedding table; sharing $\mathbf{W}_U = \mathbf{W}_E^\top$ is called <span class="glossary-term" data-def="Weight Tying (Press & Wolf, 2017): reusing the transpose of the input embedding matrix W_E as the output unembedding head W_U, saving |V|*d parameters (38.6M in GPT-2 Small) and regularizing rare words.">Weight Tying</span></td></tr>
+                    <tr><td class="sym-col">$\mathbf{P} \in \mathbb{R}^{T \times d}$</td><td>Positional matrix (Sinusoidal / learned additive in GPT-2; replaced by multiplicative <span class="glossary-term" data-def="Rotary Position Embedding (RoPE): rotates 2D pairs of Q and K by angles m*theta so dot products depend strictly on relative distance (n - m), replacing additive P in modern LLMs.">RoPE</span> on $Q, K$ in Llama/DeepSeek)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EQ 2: Pre-Normalization -->
+        <h3>3.2 Pre-Normalization: LayerNorm, RMSNorm &amp; The Gradient Spine (Eq. 2)</h3>
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">🔬 Scalar &amp; Vector Warm-Up: Why Normalize Before Every Sub-Layer?</div>
+          <p>
+            Without normalization, multiplying a vector through 48 linear layers causes activations to either explode to $10^{12}$
+            or vanish to $10^{-12}$.
+            <span class="glossary-term" data-def="Layer Normalization (Ba et al., 2016): normalizes each token's d features independently to mean 0 and variance 1, then applies learned scale gamma and shift beta.">LayerNorm</span>
+            centers every token vector $\mathbf{x} \in \mathbb{R}^d$ to zero mean and unit variance;
+            <span class="glossary-term" data-def="RMSNorm (Zhang & Sennrich, 2019): drops mean subtraction from LayerNorm and rescales solely by the root-mean-square magnitude, matching quality while running ~10–15% faster on GPUs.">RMSNorm</span>
+            simplifies this by keeping only the length rescaling:
+          </p>
+        </div>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Pre-LN Residual Block, LayerNorm &amp; RMSNorm</span>
+            <span class="eq-num-badge">Eq. (2) · Gradient Highway</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \operatorname{LN}(\mathbf{x}) &= \boldsymbol{\gamma} \odot \frac{\mathbf{x} - \mu}{\sqrt{\sigma^2 + \epsilon}} + \boldsymbol{\beta},
+            \qquad \operatorname{RMSNorm}(\mathbf{x}) = \boldsymbol{\gamma} \odot \frac{\mathbf{x}}{\sqrt{\frac{1}{d}\sum_{i=1}^d x_i^2 + \epsilon}} \\[6pt]
+            \mathbf{x}^{(\ell)} &= \mathbf{x}^{(\ell-1)} + \mathcal{F}_\ell\!\big(\operatorname{LN}(\mathbf{x}^{(\ell-1)})\big)
+            \;\implies\;
+            \frac{\partial \mathbf{x}^{(L)}}{\partial \mathbf{x}^{(0)}} = \mathbf{I} + \sum_{\ell=1}^{L} \frac{\partial \mathcal{F}_\ell}{\partial \mathbf{x}^{(0)}}
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Placing normalization <em>inside</em> the residual branch ($\text{Pre-LN}$)
+              guarantees an untouched identity matrix $\mathbf{I}$ in the backward Jacobian—so gradients from layer $L$ reach
+              layer $1$ with zero attenuation!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$\mu, \sigma^2 \in \mathbb{R}$</td><td>Mean and variance computed across the $d$ feature coordinates of a single token</td></tr>
+                    <tr><td class="sym-col">$\boldsymbol{\gamma}, \boldsymbol{\beta} \in \mathbb{R}^d$</td><td>Learned per-channel gain and shift parameters ($\epsilon \approx 10^{-5}$ prevents division by zero)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EQ 3-4: Multi-Head Attention, Scaling, Causal Mask, QK/OV, Cross-Attn -->
+        <h3>3.3 Multi-Head Self-Attention, Scaling, Causal Masking &amp; QK/OV Circuits (Eq. 3–4)</h3>
+        <p>
+          For each head $r \in \{1, \dots, h\}$ with head dimension $d_k = d / h$, we project normalized tokens
+          $\mathbf{U} \in \mathbb{R}^{T \times d}$ into Queries $\mathbf{Q}^{(r)} = \mathbf{U}\mathbf{W}_Q^{(r)}$, Keys
+          $\mathbf{K}^{(r)} = \mathbf{U}\mathbf{W}_K^{(r)}$, and Values $\mathbf{V}^{(r)} = \mathbf{U}\mathbf{W}_V^{(r)}$
+          (each of shape $[T, d_k]$). Why must we divide $\mathbf{Q}\mathbf{K}^\top$ by $\sqrt{d_k}$? Because if entries of
+          $\mathbf{q}, \mathbf{k}$ have mean $0$ and variance $1$, their dot product sums $d_k$ independent products, so its
+          variance grows linearly: $\operatorname{Var}(\mathbf{q}^\top \mathbf{k}) = d_k$! Huge dot products push Softmax into
+          flat $0/1$ saturation where the
+          <span class="glossary-term" data-def="Softmax Jacobian: ∂p_i / ∂z_j = p_i(δ_ij - p_j). When logits z are huge, one probability p_max → 1 and all others → 0, making every entry of the Jacobian vanish to 0 and freezing learning.">Softmax Jacobian</span>
+          $\frac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j)$ vanishes to zero.
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Scaled Causal Self-Attention &amp; Cross-Attention</span>
+            <span class="eq-num-badge">Eq. (3) · Attention Core</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathbf{A}^{(r)} &= \operatorname{Softmax}\!\left(\frac{\mathbf{Q}^{(r)} (\mathbf{K}^{(r)})^\top}{\sqrt{d_k}} + \mathbf{M}\right) \in \mathbb{R}^{T \times T},
+            \qquad M_{ij} = \begin{cases} 0 & j \le i \\ -\infty & j &gt; i \end{cases} \\[6pt]
+            \operatorname{CrossAttn}(\mathbf{X}_{\text{dec}}, \mathbf{X}_{\text{enc}}) &= \operatorname{Softmax}\!\left(\frac{(\mathbf{X}_{\text{dec}}\mathbf{W}_Q)(\mathbf{X}_{\text{enc}}\mathbf{W}_K)^\top}{\sqrt{d_k}}\right)(\mathbf{X}_{\text{enc}}\mathbf{W}_V)
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Adding $M_{ij} = -\infty$ for future columns $j &gt; i$ <em>before</em> Softmax
+              forces $e^{-\infty} = 0$, preventing cheating during training. In Encoder–Decoder models,
+              <span class="glossary-term" data-def="Cross-Attention: an attention layer where Queries come from the Decoder (what I am writing now) and Keys/Values come from the Encoder (the source sentence), letting the decoder attend over the entire input.">Cross-Attention</span>
+              simply takes $Q$ from the decoder and $K, V$ from the encoder.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$\mathbf{Q}^{(r)}, \mathbf{K}^{(r)}, \mathbf{V}^{(r)} \in \mathbb{R}^{T \times d_k}$</td><td>Per-head query, key, and value projections ($d_k = d/h$)</td></tr>
+                    <tr><td class="sym-col">$\mathbf{M} \in \{0, -\infty\}^{T \times T}$</td><td>Upper-triangular <span class="glossary-term" data-def="Causal Mask: an upper-triangular matrix filled with -∞ above the main diagonal so every token can only attend to itself and earlier tokens.">Causal Mask</span> enforcing autoregressive causality</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p>
+          Now slice the output projection $\mathbf{W}_O \in \mathbb{R}^{d \times d}$ vertically into $h$ blocks
+          $\mathbf{W}_O^{(1)}, \dots, \mathbf{W}_O^{(h)}$ (each $d_k \times d$). Block matrix multiplication reveals the deep
+          <strong>QK / OV Circuit Decomposition</strong>:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Multi-Head Attention as Additive Residual-Stream Writers (QK / OV Decomposition)</span>
+            <span class="eq-num-badge">Eq. (4) · Circuit View</span>
+          </div>
+          <div class="eq-card-body">
+            $$\operatorname{MHA}(\mathbf{U}) = \operatorname{Concat}\!\big(\mathbf{A}^{(1)}\mathbf{V}^{(1)}, \dots, \mathbf{A}^{(h)}\mathbf{V}^{(h)}\big)\mathbf{W}_O
+            = \sum_{r=1}^{h} \underbrace{\mathbf{A}^{(r)}}_{\text{QK routing}} \mathbf{U} \underbrace{\big(\mathbf{W}_V^{(r)} \mathbf{W}_O^{(r)}\big)}_{\text{OV content map}}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Concatenating $h$ heads and multiplying by $\mathbf{W}_O$ is algebraically
+              identical to each head independently reading the residual stream, moving information via $\mathbf{A}^{(r)}$,
+              transforming it via $\mathbf{W}_V^{(r)}\mathbf{W}_O^{(r)}$, and <em>adding</em> its result onto the whiteboard!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$\mathbf{W}_V^{(r)}\mathbf{W}_O^{(r)} \in \mathbb{R}^{d \times d}$</td><td>Low-rank ($\le d_k$) OV circuit matrix deciding what features head $r$ writes</td></tr>
+                    <tr><td class="sym-col">$\mathbf{W}_Q^{(r)}(\mathbf{W}_K^{(r)})^\top \in \mathbb{R}^{d \times d}$</td><td>Low-rank ($\le d_k$) QK circuit matrix deciding which token pairs attend</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EQ 5: Position-Wise FFN -->
+        <h3>3.4 Position-Wise Feed-Forward Network: GELU, SwiGLU &amp; Key-Value Memory (Eq. 5)</h3>
+        <p>
+          Attention mixes tokens <em>horizontally</em>, but it is purely a weighted average of Value vectors—it cannot compute
+          rich nonlinear feature interactions inside a single token. The
+          <span class="glossary-term" data-def="Position-Wise FFN: a two-layer (or gated three-matrix SwiGLU) neural network applied identically and independently to every token vector, accounting for ~2/3 of a Transformer block's parameters.">Position-Wise FFN</span>
+          expands each token vector into a wider hidden space ($d \to 4d \to d$ for GELU/ReLU; $d \to \frac{8}{3}d \to d$ for
+          3-matrix <span class="glossary-term" data-def="SwiGLU: gated FFN multiplying SiLU(u W_1) element-wise with (u W_3) before projecting down with W_2. Using hidden width (8/3)d keeps total parameters equal to 8d^2.">SwiGLU</span>
+          so $3 \times \frac{8}{3}d^2 = 8d^2$ matches the exact parameter budget):
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Position-Wise FFN (Standard GELU &amp; Modern SwiGLU)</span>
+            <span class="eq-num-badge">Eq. (5) · Channel Mixing</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \operatorname{FFN}_{\text{GELU}}(\mathbf{u}) &= \operatorname{GELU}(\mathbf{u}\mathbf{W}_1 + \mathbf{b}_1)\mathbf{W}_2 + \mathbf{b}_2
+            \qquad (\mathbf{W}_1 \in \mathbb{R}^{d \times 4d},\; \mathbf{W}_2 \in \mathbb{R}^{4d \times d}) \\[6pt]
+            \operatorname{FFN}_{\text{SwiGLU}}(\mathbf{u}) &= \big(\operatorname{SiLU}(\mathbf{u}\mathbf{W}_1) \odot (\mathbf{u}\mathbf{W}_3)\big)\mathbf{W}_2
+            \qquad (d_{\text{ff}} = \tfrac{8}{3}d)
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English (Geva et al., 2021 Key–Value Memory View):</strong> Think of each column of $\mathbf{W}_1$
+              as a <em>pattern detector key</em> (e.g., "token is after 'The capital of France is'") and the matching row of
+              $\mathbf{W}_2$ as the <em>stored fact value</em> ("add the 'Paris' direction to the residual stream")!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$\operatorname{SiLU}(z) = z \cdot \sigma(z)$</td><td>Smooth self-gated activation (also called Swish)</td></tr>
+                    <tr><td class="sym-col">$\mathbf{W}_1, \mathbf{W}_2$</td><td>Up- and down-projection matrices storing $8d^2$ parameters (~66.7% of each block!)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EQ 6: Shifted Cross-Entropy & Perplexity -->
+        <h3>3.5 Autoregressive Training Objective: Cross-Entropy &amp; Perplexity (Eq. 6)</h3>
+        <p>
+          A Decoder-Only Transformer trains on raw unlabeled text by shifting the sequence by 1 position: given prefix
+          $x_{&lt;t} = (x_1, \dots, x_{t-1})$, maximize the probability assigned to the true next token $x_t$. Because of the
+          causal mask, <strong>all $T$ next-token predictions happen in parallel in a single forward pass</strong>!
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Shifted Autoregressive Cross-Entropy Loss &amp; Perplexity</span>
+            <span class="eq-num-badge">Eq. (6) · Training Objective</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \mathcal{L}(\theta) &= -\frac{1}{T} \sum_{t=1}^{T} \log P_\theta(x_t \mid x_{&lt;t})
+            = -\frac{1}{T} \sum_{t=1}^{T} \log \frac{\exp(z_{t, x_t})}{\sum_{v=1}^{|V|} \exp(z_{t, v})} \\[6pt]
+            \operatorname{PPL} &= \exp\!\big(\mathcal{L}(\theta)\big)
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong>
+              <span class="glossary-term" data-def="Perplexity (PPL = exp(Cross-Entropy Loss)): the effective branching factor of a language model. PPL = 1.0 means 100% certainty on every word; PPL = |V| means blind uniform guessing.">Perplexity</span>
+              is the model's <em>effective branching factor</em>—how many equally likely words the model is effectively choosing
+              between at each step. A PPL of $15$ means predicting the next word is as uncertain as rolling a fair 15-sided die.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$z_{t, v} \in \mathbb{R}$</td><td>Raw unnormalized logit for vocabulary word $v$ at sequence position $t$</td></tr>
+                    <tr><td class="sym-col">$\mathcal{L}(\theta) \in [0, \infty)$</td><td>Mean negative log-likelihood in nats (base $e$); uniform random guessing gives $\ln |V|$</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EQ 7: Residual Variance Scaling & Optimization -->
+        <h3>3.6 Backprop, $1/\sqrt{2L}$ Residual Scaling &amp; Training Stability (Eq. 7)</h3>
+        <p>
+          Why did GPT-2 introduce a mysterious factor of $\frac{1}{\sqrt{2L}}$ on the initialization of $\mathbf{W}_O$ and
+          $\mathbf{W}_2$? Because a depth-$L$ Transformer adds <strong>$2L$ residual updates</strong> (one Attention + one FFN
+          per layer) onto $\mathbf{x}^{(0)}$. If each update has independent variance $\sigma^2$, the variance of the residual
+          stream grows linearly with depth:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Residual Stream Variance Growth &amp; GPT-2 Depth-Scaled Initialization</span>
+            <span class="eq-num-badge">Eq. (7) · Deep Stability</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \operatorname{Var}(\mathbf{x}^{(L)}) &= \operatorname{Var}(\mathbf{x}^{(0)}) + \sum_{\ell=1}^{2L} \operatorname{Var}(\Delta_\ell) = (1 + 2L)\,\sigma^2 \\[6pt]
+            \text{Scale }\mathbf{W}_O, \mathbf{W}_2 \text{ by } \frac{1}{\sqrt{2L}}
+            &\;\implies\; \operatorname{Var}(\Delta_\ell) = \frac{\sigma^2}{2L}
+            \;\implies\; \operatorname{Var}(\mathbf{x}^{(L)}) = \sigma^2 + 2L \cdot \frac{\sigma^2}{2L} = 2\sigma^2 = O(1)
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Scaling the residual output projections ($\mathbf{W}_O, \mathbf{W}_2$) by
+              $1/\sqrt{2L}$ keeps the residual stream variance $O(1)$ whether the model has 12 layers or 96 layers!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Training Recipe Companion</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col"><span class="glossary-term" data-def="AdamW (Loshchilov & Hutter, 2019): decouples L2 weight decay from Adam's adaptive gradient scaling, applying θ ← (1 - ηλ)θ directly so large-gradient weights decay properly.">AdamW</span></td><td>Adaptive momentum with decoupled weight decay ($\beta_1=0.9, \beta_2=0.95, \lambda=0.1$)</td></tr>
+                    <tr><td class="sym-col"><span class="glossary-term" data-def="Warmup + Cosine Decay: linearly ramps learning rate from 0 to η_max over ~1–5% of training to stabilize early Adam variance estimates, then smoothly decays along a half-cosine to 0.1*η_max.">Warmup + Cosine LR</span></td><td>Linear warmup prevents early variance shocks; cosine tail sharpens convergence</td></tr>
+                    <tr><td class="sym-col"><span class="glossary-term" data-def="Global Gradient Norm Clipping: rescales the entire gradient vector g ← g * (C / ||g||_2) whenever its L2 norm exceeds threshold C (typically 1.0), preventing a single noisy batch from blowing up weights.">Grad Norm Clipping</span></td><td>Caps global $\|\nabla_\theta \mathcal{L}\|_2 \le 1.0$ to survive rare data spikes</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EQ 8: Parameter Count & 6ND FLOP Accounting -->
+        <h3>3.7 Exact Parameter Count &amp; FLOP Accounting: $6ND$ vs. $2N$ (Eq. 8)</h3>
+        <p>
+          How do researchers immediately know how many parameters a Transformer has and how many GPU-days it takes to train?
+          Count the matrices in one layer:
+          MHA has 4 matrices ($\mathbf{W}_Q, \mathbf{W}_K, \mathbf{W}_V, \mathbf{W}_O \implies \mathbf{4d^2}$ params);
+          FFN has 2 matrices of size $d \times 4d$ and $4d \times d$ ($\implies \mathbf{8d^2}$ params).
+          Together, <strong>every Transformer layer costs $12 d^2$ parameters</strong>!
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Parameter Count &amp; The $6ND$ Training Compute Rule</span>
+            <span class="eq-num-badge">Eq. (8) · Scaling Accounting</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            N &\approx \color{#0284c7}{12 L d^2} + \color{#059669}{|V| d} \\[6pt]
+            \text{FLOPs}_{\text{fwd/tok}} &\approx 2N + 4LTd \;\approx\; 2N, \qquad
+            \text{FLOPs}_{\text{bwd/tok}} \approx 4N \\[4pt]
+            \text{Total Training Compute: } C &\approx \mathbf{6 N D}
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Multiplying an activation by a weight uses 2 FLOPs (1 multiply + 1 add) in the
+              forward pass ($2N$), plus 4 FLOPs in the backward pass ($2N$ for input gradient $\partial \mathcal{L}/\partial \mathbf{x}$
+              and $2N$ for weight gradient $\partial \mathcal{L}/\partial \mathbf{W}$)—giving the universal LLM rule
+              <strong>$6ND$ FLOPs</strong> for $N$ parameters trained on $D$ tokens!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$N,\; D$</td><td>Total non-embedding/model parameters $N$ and total training tokens $D$</td></tr>
+                    <tr><td class="sym-col">$4LTd$</td><td>Self-attention $QK^\top$ + $AV$ FLOPs per token (negligible when $T \ll 6d$, dominant at 128k context)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EQ 9: Inference Prefill vs Decode & KV-Cache -->
+        <h3>3.8 Inference Mechanics: Prefill vs. Decode &amp; KV-Cache Complexity (Eq. 9)</h3>
+        <p>
+          During autoregressive generation of $T$ tokens, if you do <em>not</em> cache past Keys and Values, step $t$ must
+          re-run the entire prefix of length $t$, costing $O(t^2 d)$ at step $t$. Summing over $t = 1 \dots T$ gives
+          $\sum_{t=1}^T t^2 d = \mathbf{O(T^3 d)}$ total compute! By storing past $(K_{1:t-1}, V_{1:t-1})$ in the
+          <span class="glossary-term" data-def="KV-Cache: stores past Keys and Values in GPU VRAM so each decode step only projects 1 new token (q_t, k_t, v_t) and appends to the cache, cutting T-token generation from O(T^3 d) to O(T^2 d).">KV-Cache</span>,
+          step $t$ computes only 1 new query $\mathbf{q}_t$ against $t$ cached keys ($O(t d)$), slashing total generation work to:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Naive vs. KV-Cached Generation Work &amp; Cache Memory</span>
+            <span class="eq-num-badge">Eq. (9) · Inference Engine</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            \text{Work}_{\text{naive}}(T) &= \sum_{t=1}^{T} O(t^2 d) = O(T^3 d)
+            \quad\xrightarrow{\text{KV-Cache}}\quad
+            \text{Work}_{\text{cached}}(T) = \sum_{t=1}^{T} O(t d) = O(T^2 d) \\[6pt]
+            \text{Bytes}_{\text{KV}} &= 2 \cdot L \cdot n_{\text{kv}} \cdot d_h \cdot T \cdot b
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> The KV-Cache turns cubic $O(T^3 d)$ wasted recomputation into quadratic $O(T^2 d)$
+              work, trading GPU VRAM ($2 L n_{\text{kv}} d_h T b$ bytes) for massive generation speedups!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$n_{\text{kv}}, d_h$</td><td>Number of KV heads ($n_{\text{kv}}=h$ in MHA; smaller in GQA) and head dimension</td></tr>
+                    <tr><td class="sym-col">$b$</td><td>Bytes per scalar ($b = 2$ for FP16/BF16, $b = 4$ for FP32)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EQ 10: Decoding & Sampling Math -->
+        <h3>3.9 Decoding &amp; Sampling Mathematics: Temperature, Top-$k$ &amp; Top-$p$ (Eq. 10)</h3>
+        <p>
+          Once the Transformer outputs logits $\mathbf{z} \in \mathbb{R}^{|V|}$ for the next word, how do we pick the actual
+          token? Always picking $\arg\max z_i$ (<strong>Greedy Decoding</strong>) often traps models in repetitive loops.
+          Instead, we reshape the probability distribution with three mathematical knobs:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Temperature Scaling, Top-$k$ &amp; Nucleus (Top-$p$) Sampling</span>
+            <span class="eq-num-badge">Eq. (10) · Generation Controls</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            p_i(\tau) &= \frac{\exp(z_i / \tau)}{\sum_{j=1}^{|V|} \exp(z_j / \tau)} \\[6pt]
+            \text{Nucleus } V^{(p)} &= \text{smallest sorted token set such that } \sum_{i \in V^{(p)}} p_i(\tau) \ge p
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong>
+              <span class="glossary-term" data-def="Temperature τ: divides logits before Softmax. τ → 0 sharpens all mass onto the top word (Greedy); τ = 1 keeps the model's true distribution; τ > 1 flattens probabilities for more randomness.">Temperature $\tau$</span>
+              controls confidence sharpness,
+              <span class="glossary-term" data-def="Top-k Sampling: zeros out all vocabulary tokens except the k highest-probability candidates, then renormalizes.">Top-$k$</span>
+              keeps a fixed $k$ words, and
+              <span class="glossary-term" data-def="Nucleus (Top-p) Sampling (Holtzman et al., 2020): dynamically keeps only the smallest set of top words whose cumulative probability reaches p (e.g. 0.90), adapting candidate count to the model's certainty.">Nucleus (Top-$p$)</span>
+              dynamically keeps just enough top words to cover $p$ (e.g. 90%) of probability mass—preventing bizarre tail words!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$\tau \in (0, \infty)$</td><td>Sampling temperature ($\tau \to 0^+$ recovers Greedy $\arg\max$; $\tau \to \infty$ gives uniform noise)</td></tr>
+                    <tr><td class="sym-col">$V^{(p)} \subseteq V$</td><td>Adaptive nucleus set: shrinks to 1–2 words on factual prompts, widens on creative prompts</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- What Breaks If...? -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">⚠️ What Breaks If...? Four Classic Transformer Failure Modes</div>
+          <ul>
+            <li>
+              <strong>(a) Omitting $1/\sqrt{2L}$ residual init scaling in a 96-layer model</strong>: Residual stream variance
+              explodes by $1 + 2(96) = 193\times$ before Step 1 even finishes, saturating LayerNorm/Softmax and causing NaN loss.
+            </li>
+            <li>
+              <strong>(b) Leaking future tokens via a broken causal mask</strong>: Token $t$ simply copies token $t+1$ straight
+              through the attention OV circuit—driving <code>train loss → 0.00</code> instantaneously while
+              <code>val / generation quality</code> completely collapses into gibberish!
+            </li>
+            <li>
+              <strong>(c) Running autoregressive decoding without a KV-Cache</strong>: Generating 2,048 tokens executes
+              $O(T^3)$ wasted projections—making latency 100×–500× slower than a KV-cached engine on the exact same GPU.
+            </li>
+            <li>
+              <strong>(d) Setting Temperature $\tau = 2.5$ without Top-$p$ filtering</strong>: Dividing logits by $2.5$ lifts
+              50,000 absurd low-probability tail tokens just enough that their combined probability exceeds 60%, turning coherent
+              prose into random word salad.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           LAYER 4: COMPLETE END-TO-END BYTE-BY-BYTE WORKED NUMERICAL PASS
+           =================================================================== -->
+      <section class="chapter-section" id="layer-4">
+        <div class="layer-badge">Layer 4 · Complete End-to-End Numerical Verification</div>
+        <h2>Tracing a Real 3-Token Transformer Forward + Loss Pass by Hand</h2>
+
+        <p>
+          Let us run a complete, zero-skip forward + loss pass on a real tiny Decoder-Only Transformer:
+          vocabulary $|V| = 4$ (<code>0: &lt;bos&gt;</code>, <code>1: the</code>, <code>2: cat</code>, <code>3: sat</code>),
+          input tokens $\mathbf{t} = [0, 1, 2]$ predicting shifted targets $[1, 2, 3]$, with $d = 4$, $h = 2$ heads
+          ($d_k = 2$), $d_{\text{ff}} = 8$, and $L = 1$ Pre-LN layer with weight tying ($\mathbf{W}_U = \mathbf{W}_E^\top$).
+          Every number below is Python-verified to 4 decimal places (and powers Tab 1 of the interactive X-Ray below!):
+        </p>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">1</span>
+            <strong>Embedding Lookup + Position: $\mathbf{X}^{(0)} = \mathbf{W}_E[\mathbf{t}] + \mathbf{P}$ (`[3, 4]`)</strong>
+          </div>
+          <p>
+            Looking up rows $[0, 1, 2]$ of $\mathbf{W}_E$ and adding positional offsets $\mathbf{P}$ yields the initial residual stream:
+          </p>
+          $$\mathbf{X}^{(0)} = \begin{pmatrix} 1.00 &amp; 0.20 &amp; -0.50 &amp; 0.60 \\ 0.20 &amp; 1.00 &amp; 0.40 &amp; -0.50 \\ -0.60 &amp; 0.60 &amp; 1.20 &amp; -0.20 \end{pmatrix}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">2</span>
+            <strong>Pre-LN 1: $\mathbf{U}_1 = \operatorname{LN}(\mathbf{X}^{(0)})$ (`[3, 4]`)</strong>
+          </div>
+          <p>
+            Standardizing each row to mean $0$ and variance $1$ ($\epsilon = 10^{-5}$):
+          </p>
+          $$\mathbf{U}_1 = \begin{pmatrix} 1.2185 &amp; -0.2256 &amp; -1.4892 &amp; 0.4964 \\ -0.1400 &amp; 1.3536 &amp; 0.2334 &amp; -1.4469 \\ -1.2174 &amp; 0.5013 &amp; 1.3606 &amp; -0.6445 \end{pmatrix}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">3</span>
+            <strong>2-Head Causal Self-Attention ($d_k = 2$, scale $1/\sqrt{2}$) + Residual 1</strong>
+          </div>
+          <p>
+            Computing $\mathbf{A}^{(r)} = \operatorname{Softmax}(\mathbf{Q}^{(r)}(\mathbf{K}^{(r)})^\top / \sqrt{2} + \mathbf{M})$
+            gives lower-triangular causal attention weights (notice Row 0 can only attend 100% to itself!):
+          </p>
+          $$\mathbf{A}^{(1)} = \begin{pmatrix} 1.0000 &amp; 0 &amp; 0 \\ 0.5139 &amp; 0.4861 &amp; 0 \\ 0.3227 &amp; 0.3347 &amp; 0.3426 \end{pmatrix}, \qquad
+          \mathbf{A}^{(2)} = \begin{pmatrix} 1.0000 &amp; 0 &amp; 0 \\ 0.3893 &amp; 0.6107 &amp; 0 \\ 0.3808 &amp; 0.3201 &amp; 0.2991 \end{pmatrix}$$
+          <p>
+            Concatenating $\mathbf{A}^{(1)}\mathbf{V}^{(1)}$ and $\mathbf{A}^{(2)}\mathbf{V}^{(2)}$, multiplying by $\mathbf{W}_O$,
+            and adding onto the residual stream ($\mathbf{X}_{\text{mid}} = \mathbf{X}^{(0)} + \operatorname{MHA}(\mathbf{U}_1)$):
+          </p>
+          $$\mathbf{X}_{\text{mid}} = \begin{pmatrix} 1.3173 &amp; -0.1073 &amp; -0.2658 &amp; 0.7728 \\ 0.2033 &amp; 1.0038 &amp; 0.6663 &amp; -0.3056 \\ -0.7253 &amp; 0.7201 &amp; 1.3040 &amp; -0.0818 \end{pmatrix}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">4</span>
+            <strong>Pre-LN 2 → ReLU FFN (`4 → 8 → 4`) → Residual 2 ($\mathbf{X}^{(1)}$)</strong>
+          </div>
+          <p>
+            Normalizing $\mathbf{X}_{\text{mid}}$, expanding through $\mathbf{W}_1 \in \mathbb{R}^{4\times 8}$, applying ReLU,
+            projecting down via $\mathbf{W}_2 \in \mathbb{R}^{8\times 4}$, and adding back to the residual stream:
+          </p>
+          $$\mathbf{X}^{(1)} = \mathbf{X}_{\text{mid}} + \operatorname{FFN}(\operatorname{LN}(\mathbf{X}_{\text{mid}})) =
+          \begin{pmatrix} 1.7020 &amp; 0.0350 &amp; -0.3413 &amp; 0.9750 \\ 0.3837 &amp; 1.2344 &amp; 0.8775 &amp; -0.3313 \\ -0.6961 &amp; 1.2384 &amp; 1.2792 &amp; 0.0230 \end{pmatrix}$$
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">5</span>
+            <strong>Final LN → Weight-Tied Logits $\mathbf{Z}$ → Softmax → Exact Loss &amp; Perplexity</strong>
+          </div>
+          <p>
+            Applying Final LN and projecting via $\mathbf{W}_E^\top$ produces logits $\mathbf{Z}$ and next-token probabilities $\mathbf{P}$ (`[3, 4]`):
+          </p>
+          $$\mathbf{P} = \begin{pmatrix}
+          0.6502 &amp; \mathbf{0.0156} &amp; 0.0078 &amp; 0.3263 \\
+          0.0208 &amp; 0.6927 &amp; \mathbf{0.2781} &amp; 0.0083 \\
+          0.0084 &amp; 0.3801 &amp; 0.5983 &amp; \mathbf{0.0132}
+          \end{pmatrix}$$
+          <ul>
+            <li>Shifted target probabilities (bold): $p(t_1=\text{the}) = 0.0156$, $p(t_2=\text{cat}) = 0.2781$, $p(t_3=\text{sat}) = 0.0132$.</li>
+            <li>Per-step CE losses: $[-\ln(0.0156),\; -\ln(0.2781),\; -\ln(0.0132)] = [4.1595,\; 1.2796,\; 4.3242]$.</li>
+            <li><strong>Mean Loss</strong>: $\mathcal{L} = \frac{4.1595 + 1.2796 + 4.3242}{3} = \mathbf{3.2544\text{ nats}}$ $\implies$ <strong>Perplexity</strong> $\text{PPL} = e^{3.2544} = \mathbf{25.9048}$. (Untrained weights start even worse than uniform guessing $\text{PPL}=4$; gradient descent drives $\mathcal{L} \to 0$ and $\text{PPL} \to 1$!)</li>
+          </ul>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">6</span>
+            <strong>Real-World Parameter &amp; `6ND` Budget Verification (GPT-2 Small &amp; 7B LLM)</strong>
+          </div>
+          <ul>
+            <li><strong>GPT-2 Small</strong> ($L=12, d=768, |V|=50{,}257, T=1024$): Transformer blocks $= 12 L d^2 = \mathbf{84.93\text{M}}$; Embeddings ($W_E + P$, weight-tied) $= \mathbf{39.38\text{M}}$; plus LN/biases $= \mathbf{124.44\text{M}}$ exact parameters!</li>
+            <li><strong>7B Model on 2T Tokens</strong> ($N = 7 \times 10^9,\; D = 2 \times 10^{12}$): Training compute $C \approx 6ND = 6 \times 7 \times 10^9 \times 2 \times 10^{12} = \mathbf{8.40 \times 10^{22}\text{ FLOPs}}$ (roughly 10 days on 256 H100 GPUs at 40% MFU!).</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           LAYER 5: INTERACTIVE TRANSFORMER X-RAY & GENERATION LAB
+           =================================================================== -->
+      <section class="chapter-section" id="layer-5">
+        <div class="layer-badge">Layer 5 · Interactive Simulator</div>
+        <h2>Complete Transformer X-Ray &amp; Sampling / KV-Cache Workbench</h2>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Transformer X-Ray Tabs">
+            <button type="button" class="sim-tab-btn active" data-tab="xray" role="tab">Tab 1 · End-to-End Pipeline X-Ray</button>
+            <button type="button" class="sim-tab-btn" data-tab="gen" role="tab">Tab 2 · Sampling &amp; KV-Cache Workbench</button>
+          </div>
+
+          <!-- TAB 1: End-to-End Pipeline X-Ray -->
+          <div class="sim-tab-pane active" id="pane-xray">
+            <div class="sim-toolbar">
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn active" data-stage="0">1. Embed + Pos</button>
+                <button type="button" class="sim-btn" data-stage="1">2. Pre-LN</button>
+                <button type="button" class="sim-btn" data-stage="2">3. Causal MHA</button>
+                <button type="button" class="sim-btn" data-stage="3">4. Residual + FFN</button>
+                <button type="button" class="sim-btn" data-stage="4">5. Logits &amp; Loss</button>
+              </div>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="xray-canvas" width="760" height="330"></canvas>
+            </div>
+            <p class="sim-hint" id="xray-readout"></p>
+          </div>
+
+          <!-- TAB 2: Sampling & KV-Cache Workbench -->
+          <div class="sim-tab-pane" id="pane-gen">
+            <div class="sim-toolbar">
+              <div class="sim-control-group">
+                <label class="sim-label" for="samp-tau">Temp $\tau$: <strong id="samp-tau-val">1.00</strong></label>
+                <div class="slider-row"><input type="range" id="samp-tau" min="0.10" max="2.00" step="0.05" value="1.00" /></div>
+              </div>
+              <div class="sim-control-group">
+                <label class="sim-label" for="samp-k">Top-$k$: <strong id="samp-k-val">8</strong></label>
+                <div class="slider-row"><input type="range" id="samp-k" min="1" max="8" step="1" value="8" /></div>
+              </div>
+              <div class="sim-control-group">
+                <label class="sim-label" for="samp-p">Top-$p$: <strong id="samp-p-val">0.90</strong></label>
+                <div class="slider-row"><input type="range" id="samp-p" min="0.20" max="1.00" step="0.05" value="0.90" /></div>
+              </div>
+              <div class="sim-control-group">
+                <label class="sim-label" for="kv-step">Decode Step $T$: <strong id="kv-step-val">256</strong></label>
+                <div class="slider-row"><input type="range" id="kv-step" min="16" max="1024" step="16" value="256" /></div>
+              </div>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="gen-canvas" width="760" height="330"></canvas>
+            </div>
+            <div class="sim-readout-grid" id="gen-readout"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           LAYER 6: COMPLETE FROM-SCRATCH PYTORCH LM + 8 VIVA CHECKPOINTS
+           =================================================================== -->
+      <section class="chapter-section" id="layer-6">
+        <div class="layer-badge">Layer 6 · Complete Implementation &amp; Mastery</div>
+        <h2>Complete Self-Contained PyTorch Transformer LM &amp; 8 Viva Checkpoints</h2>
+
+        <p>
+          Everything in this monograph—<code>RMSNorm</code>, <code>CausalSelfAttention</code> with incremental
+          <code>kv_cache</code>, <code>SwiGLUFFN</code>, $1/\sqrt{2L}$ residual initialization, weight tying, shifted
+          cross-entropy loss, temperature/top-$k$/top-$p$ <code>generate()</code>, and an Encoder–Decoder
+          <code>CrossAttentionBlock</code>—compiled into one clean, runnable PyTorch file:
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">transformer_from_scratch.py — Complete End-to-End TransformerLM + CrossAttention</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class RMSNorm(nn.Module):
+    """Eq. (2): Root Mean Square Pre-Normalization."""
+    def __init__(self, d_model: int, eps: float = 1e-6):
+        super().__init__()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(d_model))                  # [D]
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        rms = torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+        return x * rms * self.weight                                     # [B, T, D]
+
+
+class CausalSelfAttention(nn.Module):
+    """Eq. (3)-(4) & Eq. (9): Multi-Head Causal Self-Attention with KV-Cache."""
+    def __init__(self, d_model: int, n_heads: int):
+        super().__init__()
+        assert d_model % n_heads == 0
+        self.n_heads = n_heads
+        self.d_k = d_model // n_heads
+        self.qkv = nn.Linear(d_model, 3 * d_model, bias=False)           # [D, 3D]
+        self.wo = nn.Linear(d_model, d_model, bias=False)                # [D, D]
+
+    def forward(self, x: torch.Tensor, kv_cache=None):
+        B, T, D = x.shape
+        q, k, v = self.qkv(x).chunk(3, dim=-1)                           # each: [B, T, D]
+        q = q.view(B, T, self.n_heads, self.d_k).transpose(1, 2)         # [B, h, T, d_k]
+        k = k.view(B, T, self.n_heads, self.d_k).transpose(1, 2)
+        v = v.view(B, T, self.n_heads, self.d_k).transpose(1, 2)
+
+        if kv_cache is not None:                                         # Eq. (9): Append to KV-Cache
+            k = torch.cat([kv_cache[0], k], dim=2)                       # [B, h, T_total, d_k]
+            v = torch.cat([kv_cache[1], v], dim=2)
+        new_cache = (k, v)
+
+        # Eq. (3): Scaled Dot-Product + Causal Mask (when T > 1)
+        scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.d_k)         # [B, h, T, T_total]
+        if T > 1:
+            t_tot = k.shape[2]
+            mask = torch.triu(torch.ones(T, t_tot, device=x.device, dtype=torch.bool), diagonal=t_tot - T + 1)
+            scores = scores.masked_fill(mask, float("-inf"))
+        attn = F.softmax(scores, dim=-1)                                 # [B, h, T, T_total]
+        out = (attn @ v).transpose(1, 2).contiguous().view(B, T, D)      # Eq. (4): [B, T, D]
+        return self.wo(out), new_cache
+
+
+class SwiGLUFFN(nn.Module):
+    """Eq. (5): Modern SwiGLU Feed-Forward Network (8/3 d_model hidden width)."""
+    def __init__(self, d_model: int):
+        super().__init__()
+        d_ff = int((8 * d_model) / 3)
+        self.w1 = nn.Linear(d_model, d_ff, bias=False)
+        self.w3 = nn.Linear(d_model, d_ff, bias=False)
+        self.w2 = nn.Linear(d_ff, d_model, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.w2(F.silu(self.w1(x)) * self.w3(x))                  # [B, T, D]
+
+
+class TransformerBlock(nn.Module):
+    """Eq. (2)-(5): Pre-LN Residual Stream Block (Token Mixing + Channel Mixing)."""
+    def __init__(self, d_model: int, n_heads: int):
+        super().__init__()
+        self.norm1 = RMSNorm(d_model)
+        self.attn = CausalSelfAttention(d_model, n_heads)
+        self.norm2 = RMSNorm(d_model)
+        self.ffn = SwiGLUFFN(d_model)
+
+    def forward(self, x: torch.Tensor, kv_cache=None):
+        h, new_cache = self.attn(self.norm1(x), kv_cache=kv_cache)
+        x = x + h                                                        # Residual 1
+        x = x + self.ffn(self.norm2(x))                                  # Residual 2
+        return x, new_cache
+
+
+class CrossAttentionBlock(nn.Module):
+    """Eq. (3): Encoder-Decoder Cross-Attention (Decoder Q queries Encoder K, V)."""
+    def __init__(self, d_model: int, n_heads: int):
+        super().__init__()
+        self.n_heads, self.d_k = n_heads, d_model // n_heads
+        self.wq = nn.Linear(d_model, d_model, bias=False)
+        self.wk = nn.Linear(d_model, d_model, bias=False)
+        self.wv = nn.Linear(d_model, d_model, bias=False)
+        self.wo = nn.Linear(d_model, d_model, bias=False)
+
+    def forward(self, x_dec: torch.Tensor, x_enc: torch.Tensor) -> torch.Tensor:
+        B, Td, D = x_dec.shape
+        Te = x_enc.shape[1]
+        q = self.wq(x_dec).view(B, Td, self.n_heads, self.d_k).transpose(1, 2)
+        k = self.wk(x_enc).view(B, Te, self.n_heads, self.d_k).transpose(1, 2)
+        v = self.wv(x_enc).view(B, Te, self.n_heads, self.d_k).transpose(1, 2)
+        scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.d_k)         # [B, h, Td, Te]
+        out = (F.softmax(scores, dim=-1) @ v).transpose(1, 2).contiguous().view(B, Td, D)
+        return self.wo(out)
+
+
+class TransformerLM(nn.Module):
+    """Complete Decoder-Only Transformer LM with Weight Tying, 1/sqrt(2L) Init & Generation."""
+    def __init__(self, vocab_size: int, d_model: int, n_heads: int, n_layers: int, max_len: int = 512):
+        super().__init__()
+        self.w_e = nn.Embedding(vocab_size, d_model)                     # Eq. (1): [|V|, D]
+        self.pos_emb = nn.Embedding(max_len, d_model)                    # [max_len, D]
+        self.blocks = nn.ModuleList([TransformerBlock(d_model, n_heads) for _ in range(n_layers)])
+        self.final_norm = RMSNorm(d_model)
+        self.lm_head = nn.Linear(d_model, vocab_size, bias=False)        # [D, |V|]
+        self.lm_head.weight = self.w_e.weight                            # Eq. (1): Weight Tying
+
+        # Eq. (7): GPT-2 1/sqrt(2L) residual projection scaling
+        std = 0.02 / math.sqrt(2.0 * n_layers)
+        for blk in self.blocks:
+            nn.init.normal_(blk.attn.wo.weight, mean=0.0, std=std)
+            nn.init.normal_(blk.ffn.w2.weight, mean=0.0, std=std)
+
+    def forward(self, idx: torch.Tensor, targets=None, kv_caches=None):
+        B, T = idx.shape
+        start = 0 if kv_caches is None else kv_caches[0][0].shape[2]
+        pos = torch.arange(start, start + T, device=idx.device)
+        x = self.w_e(idx) + self.pos_emb(pos)[None, :, :]                # Eq. (1): [B, T, D]
+
+        new_caches = []
+        for i, blk in enumerate(self.blocks):
+            c = None if kv_caches is None else kv_caches[i]
+            x, nc = blk(x, kv_cache=c)
+            new_caches.append(nc)
+
+        logits = self.lm_head(self.final_norm(x))                        # [B, T, |V|]
+        loss = None
+        if targets is not None:                                          # Eq. (6): Shifted CE Loss
+            loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1))
+        return logits, loss, new_caches
+
+    @torch.no_grad()
+    def generate(self, idx: torch.Tensor, max_new: int, temp: float = 1.0, top_k: int = 0, top_p: float = 1.0):
+        """Eq. (9)-(10): KV-Cached Autoregressive Generation with Temp, Top-k & Top-p."""
+        logits, _, caches = self(idx)                                    # Phase 1: Prefill
+        for _ in range(max_new):
+            step_logits = logits[:, -1, :] / max(temp, 1e-5)             # Eq. (10): Temperature
+            if top_k > 0:
+                v, _ = torch.topk(step_logits, min(top_k, step_logits.size(-1)))
+                step_logits = step_logits.masked_fill(step_logits < v[:, [-1]], float("-inf"))
+            probs = F.softmax(step_logits, dim=-1)
+            if top_p < 1.0:                                              # Eq. (10): Nucleus Top-p
+                s_probs, s_idx = torch.sort(probs, descending=True, dim=-1)
+                cum = torch.cumsum(s_probs, dim=-1)
+                drop = (cum - s_probs) > top_p
+                s_probs = s_probs.masked_fill(drop, 0.0)
+                s_probs = s_probs / s_probs.sum(dim=-1, keepdim=True)
+                next_tok = s_idx.gather(-1, torch.multinomial(s_probs, 1))
+            else:
+                next_tok = torch.multinomial(probs, 1)
+            idx = torch.cat([idx, next_tok], dim=1)
+            logits, _, caches = self(next_tok, kv_caches=caches)         # Phase 2: 1-token Decode
+        return idx
+
+
+if __name__ == "__main__":
+    lm = TransformerLM(vocab_size=64, d_model=32, n_heads=4, n_layers=2)
+    x = torch.randint(0, 64, (2, 10))
+    logits, loss, _ = lm(x[:, :-1], targets=x[:, 1:])
+    gen = lm.generate(x[:1, :4], max_new=6, temp=0.8, top_k=10, top_p=0.9)
+    xattn = CrossAttentionBlock(d_model=32, n_heads=4)
+    assert logits.shape == (2, 9, 64) and loss.item() > 0
+    assert gen.shape == (1, 10) and xattn(torch.randn(2, 5, 32), torch.randn(2, 8, 32)).shape == (2, 5, 32)</code></pre>
+        </div>
+
+        <h3>Graduate Viva Checkpoints (8 Deep Mastery Questions)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q1.</span> Explain the Residual Stream + QK/OV Circuit perspective: why do attention heads NOT overwrite each other?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Because $\operatorname{Concat}(O_1,\dots,O_h)\mathbf{W}_O = \sum_{r=1}^h \mathbf{A}^{(r)}\mathbf{U}(\mathbf{W}_V^{(r)}\mathbf{W}_O^{(r)})$ (Eq. 4), every head acts as an independent low-rank ($\le d_k$) additive writer onto the shared $d$-dimensional residual stream. Different heads can read from and write to nearly orthogonal subspaces of $\mathbb{R}^d$ without destroying earlier layers' information.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q2.</span> Why does GPT-2 scale the initialization of $\mathbf{W}_O$ and $\mathbf{W}_2$ by $1/\sqrt{2L}$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              A depth-$L$ Transformer adds $2L$ residual deltas (1 MHA + 1 FFN per layer) onto $\mathbf{x}^{(0)}$. Without scaling, the residual stream variance grows linearly as $(1 + 2L)\sigma^2$ (Eq. 7). Scaling output projections by $1/\sqrt{2L}$ makes each delta variance $\sigma^2/(2L)$, keeping total residual variance bounded at $2\sigma^2 = O(1)$ regardless of depth!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q3.</span> Why is training compute $\approx 6ND$ FLOPs while forward inference is only $\approx 2N$ FLOPs per token?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Every weight participates in 1 multiply + 1 add ($2$ FLOPs) during the forward pass ($2N$). Backpropagation requires TWO matrix multiplications per linear layer—one to compute the activation gradient $\partial\mathcal{L}/\partial\mathbf{x}$ ($2N$) and one to compute the weight gradient $\partial\mathcal{L}/\partial\mathbf{W}$ ($2N$)—totaling $2N + 4N = 6N$ FLOPs per training token (or $6ND$ over $D$ tokens).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q4.</span> Why is Prefill compute-bound (GEMM) whereas autoregressive Decode is memory-bandwidth-bound (GEMV)?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              During Prefill, we load each weight matrix from HBM once and reuse it across all $T$ prompt tokens simultaneously (high arithmetic intensity, saturating Tensor Cores). During batch-1 Decode, we load the entire multi-gigabyte weight set and KV-cache from HBM just to process <em>one</em> token vector—so GPU cores sit idle waiting on memory bandwidth.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q5.</span> What are the pros and cons of Weight Tying ($\mathbf{W}_U = \mathbf{W}_E^\top$)?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              <strong>Pros:</strong> Saves $|V|d$ parameters (38.6M in GPT-2 Small—over 30% of the model!) and shares gradient signal between rare input words and output predictions. <strong>Cons:</strong> At frontier scale (70B+ with $|V|=128\text{k}$), embeddings are a tiny fraction of total parameters, and untying $\mathbf{W}_U$ from $\mathbf{W}_E$ gives the model freedom to separate input syntax geometry from output next-token probability geometry (which is why Llama 3 70B unties them!).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q6.</span> Why does Nucleus (Top-$p$) sampling adapt better than fixed Top-$k$ sampling?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              When the distribution is razor-sharp (e.g., <code>"The capital of France is ___"</code> where <code>"Paris"</code> has 98% mass), Top-$k=50$ still allows 49 nonsensical words into the pool; Top-$p=0.90$ shrinks the pool to just 1 word! Conversely, on an open-ended creative prompt where 40 words are genuinely plausible, Top-$k=5$ cuts off valid diversity while Top-$p=0.90$ naturally expands to include them.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q7.</span> Why does the Position-Wise FFN hold ~66.7% (2/3) of every Transformer block's parameters?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Multi-Head Attention uses four $d \times d$ matrices ($\mathbf{W}_Q, \mathbf{W}_K, \mathbf{W}_V, \mathbf{W}_O \implies 4d^2$ params). The FFN expands $d \to 4d \to d$ (or $3 \times \frac{8}{3}d^2$ in SwiGLU), costing $8d^2$ parameters. Thus $8d^2 / (4d^2 + 8d^2) = 2/3 \approx 66.7\%$. Under Geva et al.'s Key–Value Memory view, these FFN parameters store the bulk of the model's factual world knowledge.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q8.</span> What goes wrong if you apply the causal mask AFTER Softmax (by zeroing upper-triangle probabilities) instead of adding $-\infty$ BEFORE Softmax?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Two fatal bugs occur: (1) The remaining causal probabilities no longer sum to $1$ because the Softmax denominator $\sum_{j=1}^T e^{s_{ij}}$ still included future tokens $j &gt; i$; and (2) worse, future tokens <strong>still leak through that denominator</strong> into both the forward probabilities and the backward gradients! Adding $-\infty$ <em>before</em> Softmax guarantees exact zero probability and exact zero gradient leakage.
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Track A · Chapter 05 (Capstone Monograph) — Transformers From Scratch to Full Depth · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Classical Lineage Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // Tabs
+      const tabBtns = Array.from(document.querySelectorAll('.sim-tab-btn'));
+      const panes = { xray: document.getElementById('pane-xray'), gen: document.getElementById('pane-gen') };
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-tab');
+          tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          Object.keys(panes).forEach((k) => panes[k].classList.toggle('active', k === t));
+          if (t === 'xray') drawXRay();
+          else drawGen();
+        });
+      });
+
+      // --- TAB 1: End-to-End Pipeline X-Ray (Python-verified tensors) ---
+      const xrayCanvas = document.getElementById('xray-canvas');
+      const xCtx = xrayCanvas.getContext('2d');
+      const xrayReadout = document.getElementById('xray-readout');
+      const toks = ['<bos>', 'the', 'cat'];
+      const vocab = ['<bos>', 'the', 'cat', 'sat'];
+      let activeStage = 0;
+
+      const STAGES = [
+        {
+          title: 'Stage 1 · Input Residual Stream X^(0) = W_E[t] + P  [3 × 4]',
+          mat: [[1.00, 0.20, -0.50, 0.60], [0.20, 1.00, 0.40, -0.50], [-0.60, 0.60, 1.20, -0.20]],
+          cols: ['d0', 'd1', 'd2', 'd3'],
+          norms: [1.28, 1.20, 1.48],
+          hint: 'Each token ID looks up its semantic vector in W_E and adds positional vector P. Residual norms start around ~1.2–1.5.'
+        },
+        {
+          title: 'Stage 2 · Pre-LayerNorm U_1 = LN(X^(0))  [3 × 4]',
+          mat: [[1.22, -0.23, -1.49, 0.50], [-0.14, 1.35, 0.23, -1.45], [-1.22, 0.50, 1.36, -0.64]],
+          cols: ['d0', 'd1', 'd2', 'd3'],
+          norms: [2.00, 2.00, 2.00],
+          hint: 'Every token row is standardized to mean 0 and variance 1 (L2 norm = √4 = 2.00) before entering Attention.'
+        },
+        {
+          title: 'Stage 3 · Causal Self-Attention A^(1) (Left) & A^(2) (Right)  [3 × 3]',
+          attn1: [[1.000, 0, 0], [0.514, 0.486, 0], [0.323, 0.335, 0.343]],
+          attn2: [[1.000, 0, 0], [0.389, 0.611, 0], [0.381, 0.320, 0.299]],
+          norms: [1.56, 1.26, 1.66],
+          hint: 'Upper-triangle entries are strictly 0.000 due to the causal mask (-∞ before Softmax). Head 1 & Head 2 attend differently and write additively to X_mid!'
+        },
+        {
+          title: 'Stage 4 · Post-FFN Residual Stream X^(1) = X_mid + FFN(LN(X_mid))  [3 × 4]',
+          mat: [[1.70, 0.04, -0.34, 0.98], [0.38, 1.23, 0.88, -0.33], [-0.70, 1.24, 1.28, 0.02]],
+          cols: ['d0', 'd1', 'd2', 'd3'],
+          norms: [1.99, 1.60, 1.91],
+          hint: 'Channel mixing (4 → 8 → 4 ReLU FFN) writes nonlinear feature deltas onto the residual stream. Notice norms gently grow from ~1.3 → ~1.9.'
+        },
+        {
+          title: 'Stage 5 · Weight-Tied Next-Token Probabilities P = Softmax(LN(X^(1)) W_E^T)  [3 × 4]',
+          probs: [[0.650, 0.016, 0.008, 0.326], [0.021, 0.693, 0.278, 0.008], [0.008, 0.380, 0.598, 0.013]],
+          targets: [1, 2, 3],
+          norms: [2.00, 2.00, 2.00],
+          hint: 'Shifted targets ["the", "cat", "sat"] yield per-step CE losses [4.16, 1.28, 4.32] → Mean Loss L = 3.2544 nats, Perplexity PPL = 25.90.'
+        }
+      ];
+
+      function heatColor(v, isProb) {
+        if (isProb) {
+          const a = Math.max(0.05, Math.min(0.95, v));
+          return 'rgba(2, 132, 199, ' + a.toFixed(2) + ')';
+        }
+        const t = Math.max(-1, Math.min(1, v / 1.6));
+        return t >= 0
+          ? 'rgba(13, 148, 136, ' + (0.12 + 0.72 * t).toFixed(2) + ')'
+          : 'rgba(225, 29, 72, ' + (0.12 + 0.72 * (-t)).toFixed(2) + ')';
+      }
+
+      function drawMatrix(ctx, mat, rowLabels, colLabels, ox, oy, cw, ch, isProb, targets) {
+        ctx.font = '700 10.5px ui-monospace, monospace';
+        colLabels.forEach((cl, j) => {
+          ctx.fillStyle = '#475569';
+          ctx.textAlign = 'center';
+          ctx.fillText(cl, ox + j * cw + cw / 2, oy - 8);
+        });
+        mat.forEach((row, i) => {
+          ctx.fillStyle = '#0f172a';
+          ctx.textAlign = 'right';
+          ctx.fillText(rowLabels[i], ox - 10, oy + i * ch + ch / 2 + 4);
+          row.forEach((val, j) => {
+            const x = ox + j * cw, y = oy + i * ch;
+            ctx.fillStyle = heatColor(val, isProb);
+            ctx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+            if (targets && targets[i] === j) {
+              ctx.strokeStyle = '#d97706';
+              ctx.lineWidth = 2.6;
+              ctx.strokeRect(x + 2, y + 2, cw - 4, ch - 4);
+            }
+            ctx.fillStyle = (isProb ? val > 0.45 : Math.abs(val) > 0.9) ? '#ffffff' : '#0f172a';
+            ctx.textAlign = 'center';
+            ctx.fillText(val.toFixed(isProb ? 3 : 2), x + cw / 2, y + ch / 2 + 4);
+          });
+        });
+      }
+
+      function drawXRay() {
+        const st = STAGES[activeStage];
+        const W = xrayCanvas.width, H = xrayCanvas.height;
+        xCtx.clearRect(0, 0, W, H);
+        xCtx.fillStyle = '#ffffff';
+        xCtx.fillRect(0, 0, W, H);
+
+        xCtx.fillStyle = '#0f172a';
+        xCtx.font = '800 13px system-ui, sans-serif';
+        xCtx.textAlign = 'center';
+        xCtx.fillText(st.title, W / 2, 26);
+
+        if (activeStage === 2) {
+          drawMatrix(xCtx, st.attn1, toks, toks, 84, 78, 72, 46, true, null);
+          drawMatrix(xCtx, st.attn2, toks, toks, 420, 78, 72, 46, true, null);
+          xCtx.fillStyle = '#0369a1';
+          xCtx.font = '800 11px ui-monospace, monospace';
+          xCtx.textAlign = 'center';
+          xCtx.fillText('Head 1 Causal Weights', 84 + 108, 240);
+          xCtx.fillText('Head 2 Causal Weights', 420 + 108, 240);
+        } else if (activeStage === 4) {
+          drawMatrix(xCtx, st.probs, toks, vocab, 86, 78, 84, 48, true, st.targets);
+          xCtx.fillStyle = '#b45309';
+          xCtx.font = '700 10.5px system-ui, sans-serif';
+          xCtx.textAlign = 'left';
+          xCtx.fillText('Gold border = true shifted target', 86, 244);
+
+          // Right summary box
+          xCtx.fillStyle = '#fffbeb';
+          xCtx.strokeStyle = '#fbbf24';
+          xCtx.lineWidth = 1.6;
+          xCtx.fillRect(468, 74, 260, 152);
+          xCtx.strokeRect(468, 74, 260, 152);
+          xCtx.fillStyle = '#92400e';
+          xCtx.font = '800 12px system-ui, sans-serif';
+          xCtx.fillText('Shifted Next-Token Loss', 484, 98);
+          xCtx.font = '600 11px ui-monospace, monospace';
+          xCtx.fillStyle = '#0f172a';
+          xCtx.fillText('<bos> → "the" : -ln(0.016) = 4.16', 484, 126);
+          xCtx.fillText('"the" → "cat" : -ln(0.278) = 1.28', 484, 148);
+          xCtx.fillText('"cat" → "sat" : -ln(0.013) = 4.32', 484, 170);
+          xCtx.fillStyle = '#be123c';
+          xCtx.font = '800 12px ui-monospace, monospace';
+          xCtx.fillText('Mean L = 3.2544 | PPL = 25.90', 484, 204);
+        } else {
+          drawMatrix(xCtx, st.mat, toks, st.cols, 96, 78, 86, 48, false, null);
+          // Right: Residual L2 Norm bars
+          xCtx.fillStyle = '#0f172a';
+          xCtx.font = '800 11.5px system-ui, sans-serif';
+          xCtx.textAlign = 'left';
+          xCtx.fillText('Residual Stream ||x_t||_2 Norms', 488, 76);
+          st.norms.forEach((nm, i) => {
+            const y = 96 + i * 48;
+            xCtx.fillStyle = '#475569';
+            xCtx.font = '700 10.5px ui-monospace, monospace';
+            xCtx.fillText(toks[i], 488, y + 18);
+            xCtx.fillStyle = '#e2e8f0';
+            xCtx.fillRect(544, y + 4, 160, 20);
+            xCtx.fillStyle = '#2563eb';
+            xCtx.fillRect(544, y + 4, Math.min(160, (nm / 2.4) * 160), 20);
+            xCtx.fillStyle = '#0f172a';
+            xCtx.fillText(nm.toFixed(2), 712, y + 18);
+          });
+        }
+
+        xrayReadout.textContent = st.hint;
+      }
+
+      document.querySelectorAll('[data-stage]').forEach((b) => {
+        b.addEventListener('click', () => {
+          activeStage = Number(b.getAttribute('data-stage'));
+          document.querySelectorAll('[data-stage]').forEach((x) => x.classList.toggle('active', x === b));
+          drawXRay();
+        });
+      });
+
+      // --- TAB 2: Sampling & KV-Cache Workbench ---
+      const genCanvas = document.getElementById('gen-canvas');
+      const gCtx = genCanvas.getContext('2d');
+      const tauS = document.getElementById('samp-tau');
+      const kS = document.getElementById('samp-k');
+      const pS = document.getElementById('samp-p');
+      const kvS = document.getElementById('kv-step');
+      const genReadout = document.getElementById('gen-readout');
+
+      const words = ['mat', 'rug', 'floor', 'sofa', 'chair', 'roof', 'moon', 'zebra'];
+      const baseLogits = [3.6, 2.7, 2.2, 1.5, 1.0, 0.2, -0.6, -1.5];
+
+      function drawGen() {
+        const tau = Number(tauS.value);
+        const topK = Number(kS.value);
+        const topP = Number(pS.value);
+        const T = Number(kvS.value);
+
+        document.getElementById('samp-tau-val').textContent = tau.toFixed(2);
+        document.getElementById('samp-k-val').textContent = String(topK);
+        document.getElementById('samp-p-val').textContent = topP.toFixed(2);
+        document.getElementById('kv-step-val').textContent = String(T);
+
+        // Temperature Softmax
+        const scaled = baseLogits.map((z) => z / tau);
+        const mx = Math.max.apply(null, scaled);
+        const ex = scaled.map((z) => Math.exp(z - mx));
+        const sumEx = ex.reduce((a, b) => a + b, 0);
+        const rawP = ex.map((e) => e / sumEx);
+
+        // Apply Top-k and Top-p
+        let cum = 0;
+        const kept = rawP.map((p, i) => {
+          const inK = i < topK;
+          const inP = (cum < topP) || i === 0;
+          cum += p;
+          return inK && inP;
+        });
+        const keptSum = rawP.reduce((acc, p, i) => acc + (kept[i] ? p : 0), 0);
+        const finalP = rawP.map((p, i) => (kept[i] ? p / keptSum : 0));
+
+        // Entropy in bits
+        let ent = 0;
+        finalP.forEach((p) => { if (p > 1e-9) ent -= p * Math.log2(p); });
+        const nKept = kept.filter(Boolean).length;
+
+        // Naive vs KV-Cached relative attention FLOPs (d=768, L=12)
+        const d = 768, L = 12;
+        const flopsNaive = (L * d * T * (T + 1) * (2 * T + 1)) / 6; // sum t^2
+        const flopsCached = (L * d * T * (T + 1)) / 2;              // sum t
+        const speedup = flopsNaive / flopsCached;
+
+        const W = genCanvas.width, H = genCanvas.height;
+        gCtx.clearRect(0, 0, W, H);
+        gCtx.fillStyle = '#ffffff';
+        gCtx.fillRect(0, 0, W, H);
+
+        // Left: Vocabulary Sampling Bar Chart
+        gCtx.fillStyle = '#0f172a';
+        gCtx.font = '800 12.5px system-ui, sans-serif';
+        gCtx.textAlign = 'center';
+        gCtx.fillText('Next-Token Distribution ("The cat sat on the ___")', 235, 24);
+
+        const bx = 66, by = 48, maxBar = 290;
+        words.forEach((w, i) => {
+          const y = by + i * 32;
+          gCtx.fillStyle = kept[i] ? '#0f172a' : '#94a3b8';
+          gCtx.font = '700 11px ui-monospace, monospace';
+          gCtx.textAlign = 'right';
+          gCtx.fillText(w, bx - 8, y + 15);
+
+          gCtx.fillStyle = '#f1f5f9';
+          gCtx.fillRect(bx, y + 2, maxBar, 18);
+
+          const p = finalP[i];
+          gCtx.fillStyle = kept[i] ? '#0284c7' : '#cbd5e1';
+          gCtx.fillRect(bx, y + 2, (kept[i] ? p : rawP[i]) * maxBar, 18);
+
+          gCtx.fillStyle = kept[i] ? '#0369a1' : '#94a3b8';
+          gCtx.textAlign = 'left';
+          gCtx.fillText(kept[i] ? (p * 100).toFixed(1) + '%' : 'pruned', bx + maxBar + 8, y + 15);
+        });
+
+        // Right: Naive vs KV-Cache Decode Work Comparison
+        const rx = 472;
+        gCtx.fillStyle = '#f8fafc';
+        gCtx.strokeStyle = '#cbd5e1';
+        gCtx.lineWidth = 1.4;
+        gCtx.fillRect(rx, 42, 266, 252);
+        gCtx.strokeRect(rx, 42, 266, 252);
+
+        gCtx.fillStyle = '#0f172a';
+        gCtx.font = '800 12px system-ui, sans-serif';
+        gCtx.textAlign = 'center';
+        gCtx.fillText('KV-Cache FLOP Savings (T = ' + T + ')', rx + 133, 66);
+
+        const barHMax = 148;
+        const hNaive = barHMax;
+        const hCached = Math.max(4, barHMax / speedup);
+
+        gCtx.fillStyle = '#e11d48';
+        gCtx.fillRect(rx + 46, 236 - hNaive, 56, hNaive);
+        gCtx.fillStyle = '#059669';
+        gCtx.fillRect(rx + 164, 236 - hCached, 56, hCached);
+
+        gCtx.font = '700 10.5px ui-monospace, monospace';
+        gCtx.fillStyle = '#be123c';
+        gCtx.fillText('Naive O(T³)', rx + 74, 254);
+        gCtx.fillText((flopsNaive / 1e9).toFixed(1) + ' G', rx + 74, 268);
+
+        gCtx.fillStyle = '#047857';
+        gCtx.fillText('Cached O(T²)', rx + 192, 254);
+        gCtx.fillText((flopsCached / 1e9).toFixed(2) + ' G', rx + 192, 268);
+
+        gCtx.fillStyle = '#0f766e';
+        gCtx.font = '800 12px ui-monospace, monospace';
+        gCtx.fillText(speedup.toFixed(0) + '× Less Compute!', rx + 133, 286);
+
+        genReadout.innerHTML =
+          '<div class="sim-mini-stat"><span>Active Candidates</span><strong>' + nKept + ' / 8</strong></div>' +
+          '<div class="sim-mini-stat"><span>Entropy</span><strong>' + ent.toFixed(2) + ' bits</strong></div>' +
+          '<div class="sim-mini-stat"><span>Top Word Prob</span><strong>' + (finalP[0] * 100).toFixed(1) + '%</strong></div>' +
+          '<div class="sim-mini-stat"><span>KV-Cache Speedup</span><strong>' + speedup.toFixed(0) + '×</strong></div>';
+      }
+
+      tauS.addEventListener('input', drawGen);
+      kS.addEventListener('input', drawGen);
+      pS.addEventListener('input', drawGen);
+      kvS.addEventListener('input', drawGen);
+
+      drawXRay();
+      drawGen();
+    })();
+  </script>
+</body>
+</html>
