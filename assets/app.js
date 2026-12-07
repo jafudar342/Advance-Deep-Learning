@@ -61,7 +61,7 @@
     // Unit 2
     { title: 'Attention From Scratch: Scaled Dot-Product, Multi-Head & Positional Encoding', unit: 'Unit 02 · Ch 2.1', path: 'unit2/01-attention-from-scratch.html', status: 'live', tags: 'attention scaled dot-product multi-head positional encoding variance softmax jacobian permutation equivariance causal mask' },
     { title: 'Encoder-Decoder Transformers, Vision Transformers (ViT) & Fine-Tuning', unit: 'Unit 02 · Ch 2.2', path: 'unit2/02-transformers-and-vit.html', status: 'live', tags: 'transformer vit vision encoder decoder cross-attention pre-ln post-ln layernorm patch embedding cls token fine-tuning sft lora llm' },
-    { title: 'Modern LLM Frontier: RoPE, GQA/MLA, FlashAttention, MoE & Mamba', unit: 'Unit 02 · Ch 2.3', path: 'unit2/03-modern-llms-frontier.html', status: 'planned', tags: 'rope gqa mla flashattention moe mamba ssm frontier' },
+    { title: 'Modern LLM Frontier: RoPE, GQA/MLA, FlashAttention, MoE & Mamba', unit: 'Unit 02 · Ch 2.3', path: 'unit2/03-modern-llms-frontier.html', status: 'live', tags: 'rope gqa mla kv-cache flashattention online softmax rmsnorm swiglu moe load-balancing mamba ssm zoh selective scan frontier' },
     // Unit 3
     { title: 'GAN Theory & Math: Minimax Game, D*(x) Proof & Jensen–Shannon Divergence', unit: 'Unit 03 · Ch 3.1', path: 'unit3/01-gan-theory-and-math.html', status: 'planned', tags: 'gan minimax jensen-shannon divergence mode collapse' },
     { title: 'The GAN Zoo & Evaluation Metrics: StyleGAN, CycleGAN, IS & FID', unit: 'Unit 03 · Ch 3.2', path: 'unit3/02-gan-zoo-and-metrics.html', status: 'planned', tags: 'dcgan cgan infogan cyclegan stylegan biggan fid is' },
