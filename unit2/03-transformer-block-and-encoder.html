@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02 · Lesson 2.3: Inside the Transformer Block &amp; Encoder — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.46rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+  </style>
+</head>
+<body class="theme-unit2" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Unit 02</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 2.3 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Big Picture &amp; Encoder Map</a></li>
+        <li><a href="#step-2">2. Embeddings &amp; √D Scaling</a></li>
+        <li><a href="#step-3">3. Mean, Variance &amp; LayerNorm</a></li>
+        <li><a href="#step-4">4. Residuals &amp; Pre-LN vs. Post-LN</a></li>
+        <li><a href="#step-5">5. Position-Wise FFN &amp; ReLU</a></li>
+        <li><a href="#step-6">6. Complete Encoder &amp; &lt;PAD&gt; Masks</a></li>
+        <li><a href="#step-7">7. Interactive Lab, Code &amp; Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 02 · Lesson 2.3</span>
+          <span class="meta-pill secondary">Slow-Tutor Edition</span>
+          <span class="meta-pill secondary">Part II · Encoder (§16–§25)</span>
+        </div>
+        <h1>Inside the Transformer Block &amp; Encoder</h1>
+        <p class="chapter-abstract">
+          Attention alone cannot build a deep Transformer. In seven calm stepping stones, we wrap Multi-Head Attention into
+          a complete, stackable <strong>Encoder Block</strong>—discovering why raw token IDs fail, why we scale embeddings
+          by $\sqrt{D}$, how LayerNorm keeps activations sane without BatchNorm's batch bugs, why Residual connections
+          save deep gradients, why a nonlinear Position-Wise FFN holds 2/3 of the weights, and how $-\infty$ Padding Masks
+          protect variable-length batches.
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Term Used in Lesson 2.3 (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Encoder &amp; Normalization Symbols</h4>
+            <ul class="warmup-list">
+              <li><code>$T_{\text{src}}, D, N_{\text{vocab}}$</code> — Source sentence length, model embedding width (e.g., 512), and vocabulary size.</li>
+              <li><code>&lt;BOS&gt;, &lt;EOS&gt;, &lt;PAD&gt;</code> — Special markers for Beginning-of-Sentence, End-of-Sentence, and blank Padding slots in batches.</li>
+              <li><code>$\mu, \sigma^2, \gamma, \beta$</code> — Row mean, row variance, and LayerNorm's learned per-channel scale ($\gamma$) and shift ($\beta$).</li>
+              <li><code>$M_{\text{enc}} \in \mathbb{R}^{T_{\text{src}} \times D}$</code> — Final Encoder output memory: one rich contextual vector per source word.</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Block, FFN &amp; Masking Terms</h4>
+            <ul class="warmup-list">
+              <li><code>Residual Connection ($x + F(x)$)</code> — Skip highway adding the layer's input directly to its output so gradients never vanish across depth.</li>
+              <li><code>Post-LN vs. Pre-LN</code> — Post-LN normalizes <em>after</em> adding the skip (2017); Pre-LN normalizes <em>inside</em> the branch (modern GPT/Llama).</li>
+              <li><code>$d_{\text{ff}}$ &amp; ReLU</code> — FFN hidden width (usually $4D = 2048$) and $\operatorname{ReLU}(z) = \max(0, z)$ nonlinearity preventing matrix collapse.</li>
+              <li><code>Padding Mask ($-\infty$)</code> — Added to attention scores on <code>&lt;PAD&gt;</code> columns <em>before</em> Softmax so blank tokens receive exact <code>0.0</code> weight.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <!-- Consistent Unit 02 Role Color Key -->
+      <div class="step-card" style="margin-top:1.1rem;">
+        <div class="step-header">
+          <span class="step-num">🎨</span>
+          <strong>Unit 02 Role Color Key (Same Colors Across All 9 Lessons)</strong>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.55rem;margin-top:0.4rem;">
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(59,130,246,0.14);border:1px solid #3b82f6;color:#60a5fa;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#3b82f6;"></span>Encoder</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(217,119,6,0.14);border:1px solid #d97706;color:#fbbf24;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#d97706;"></span>FFN</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(124,58,237,0.14);border:1px solid #7c3aed;color:#c084fc;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#7c3aed;"></span>Decoder / Weights</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(148,163,184,0.14);border:1px solid #64748b;color:#cbd5e1;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#64748b;"></span>Masked (-∞)</span>
+        </div>
+      </div>
+
+      <!-- ===================================================================
+           STEP 1: BIG PICTURE MAP
+           =================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <div class="layer-badge">Step 1 · Big Picture Map (§16)</div>
+        <h2>What Are We Building? The Complete Encoder Half</h2>
+
+        <p>
+          In <a href="02-multi-head-and-positional-encoding.html">Lesson 2.2</a>, we finished Part I: Multi-Head Attention
+          lets words talk to each other in parallel, and Positional Encoding stamps every word with its order. Now let's
+          step back and see where we are inside the full translation machine turning English <strong>"I eat"</strong> into
+          French <strong>"Je mange"</strong>.
+        </p>
+
+        <!-- Figure 1 SVG: Complete Encoder-Decoder Roadmap (Encoder lit, Decoder dimmed) -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Complete Encoder-Decoder roadmap highlighting the Encoder in Steel Blue">
+            <rect width="880" height="240" rx="14" fill="#f8fafc" />
+            <text x="440" y="25" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">
+              Figure 1 — The Complete Transformer Roadmap (Lesson 2.3 Builds the Left Half: Encoder)
+            </text>
+
+            <!-- Encoder Active Panel (Steel Blue #3b82f6) -->
+            <rect x="24" y="44" width="420" height="176" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="2.2" />
+            <rect x="40" y="54" width="186" height="22" rx="11" fill="#3b82f6" />
+            <text x="133" y="69" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#ffffff">ENCODER (This Lesson!)</text>
+
+            <rect x="40" y="92" width="102" height="50" rx="8" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5" />
+            <text x="91" y="113" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#1e3a8a">"I eat"</text>
+            <text x="91" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#475569">√D·E + PE</text>
+
+            <line x1="142" y1="117" x2="164" y2="117" stroke="#3b82f6" stroke-width="2" />
+            <polygon points="164,112 172,117 164,122" fill="#3b82f6" />
+
+            <rect x="172" y="84" width="144" height="66" rx="8" fill="#3b82f6" />
+            <text x="244" y="106" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#ffffff">N × Encoder Block</text>
+            <text x="244" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#dbeafe">MHA + LN + Skip</text>
+            <text x="244" y="138" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#fde68a">+ FFN (Amber)</text>
+
+            <line x1="316" y1="117" x2="338" y2="117" stroke="#3b82f6" stroke-width="2" />
+            <polygon points="338,112 346,117 338,122" fill="#3b82f6" />
+
+            <rect x="346" y="92" width="84" height="50" rx="8" fill="#0f172a" />
+            <text x="388" y="113" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#38bdf8">M_enc</text>
+            <text x="388" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#94a3b8">[T_src × D]</text>
+
+            <text x="234" y="182" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.8" font-weight="700" fill="#1d4ed8">Golden Invariant: Every layer takes (T_src × D) and outputs (T_src × D)!</text>
+            <text x="234" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.2" fill="#475569">Runs ONCE to build rich contextual memory M_enc — does NOT output French yet.</text>
+
+            <!-- Bridge arrow to Decoder -->
+            <line x1="444" y1="117" x2="484" y2="117" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4" />
+            <polygon points="484,112 492,117 484,122" fill="#94a3b8" />
+
+            <!-- Decoder Dimmed Panel (Lesson 2.4) -->
+            <rect x="492" y="44" width="364" height="176" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="6 4" />
+            <rect x="508" y="54" width="196" height="22" rx="11" fill="#94a3b8" />
+            <text x="606" y="69" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#ffffff">DECODER (Next: Lesson 2.4)</text>
+
+            <rect x="514" y="92" width="166" height="50" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+            <text x="597" y="113" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#64748b">Causal MHA + Cross-Attn</text>
+            <text x="597" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#94a3b8">Reads M_enc + FFN</text>
+
+            <line x1="680" y1="117" x2="704" y2="117" stroke="#94a3b8" stroke-width="1.8" />
+
+            <rect x="704" y="92" width="134" height="50" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+            <text x="771" y="113" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#64748b">Linear + Softmax</text>
+            <text x="771" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#7c3aed">"Je mange &lt;EOS&gt;"</text>
+
+            <text x="674" y="182" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.6" fill="#64748b">Generates one French word at a time using M_enc.</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1:</strong> Lesson 2.3 builds every piece inside the Steel Blue <strong>Encoder</strong>. Once we
+            build contextual memory $M_{\text{enc}}$, Lesson 2.4 unlocks the Violet Decoder on the right.
+          </figcaption>
+        </figure>
+
+        <p>Keep two <strong>Golden Invariants</strong> in mind as we build every piece below:</p>
+        <ol>
+          <li><strong>Shape Invariance:</strong> Every sublayer and every Encoder block takes a matrix of shape <code>(T_src × D)</code> and outputs the <em>exact same shape</em> <code>(T_src × D)</code>—that is why you can stack 6, 12, or 96 identical layers like Lego bricks!</li>
+          <li><strong>Memory, Not Words:</strong> The Encoder runs <em>once</em> on the English sentence and outputs a <span class="glossary-term" data-def="Encoder Memory (M_enc ∈ R^{T_src × D}): the final contextualized representations of every source word, stored once and queried repeatedly by the Decoder's Cross-Attention.">contextual memory</span> table $M_{\text{enc}} \in \mathbb{R}^{T_{\text{src}} \times D}$. It never outputs French words directly.</li>
+        </ol>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            The Encoder is a stack of $N$ shape-preserving <code>(T_src × D)</code> blocks that reads the whole English
+            sentence once and turns it into a rich memory table $M_{\text{enc}}$ ready for the Decoder.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 2: EMBEDDINGS & SQRT(D) SCALING
+           =================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <div class="layer-badge">Step 2 · From Text to Vectors (§17)</div>
+        <h2>Embeddings &amp; Why We Multiply by $\sqrt{D}$</h2>
+
+        <p>
+          <strong>Break the Naive Idea First:</strong> Every word in our dictionary gets an integer ID—say
+          <code>"I" = 1</code>, <code>"eat" = 2</code>, <code>"apples" = 3</code>, <code>"you" = 4</code>.
+          Why can't we feed <code>[1, 2]</code> straight into Attention? Because arithmetic on raw IDs invents fake
+          relationships: the model would falsely believe <code>"you" (4)</code> is <strong>4× larger</strong> than
+          <code>"I" (1)</code> and <code>"apples" (3)</code> is literally the average of <code>"eat" (2)</code> and
+          <code>"you" (4)</code>!
+        </p>
+
+        <p>
+          Instead, we store a learned <span class="glossary-term" data-def="Embedding Table (E ∈ R^{N_vocab × D}): a trainable lookup matrix where row k holds the D-dimensional meaning vector of token ID k. Equivalent to multiplying a one-hot vector by E.">Embedding Table</span>
+          $E \in \mathbb{R}^{N_{\text{vocab}} \times D}$ where row $k$ holds a rich $D$-dim meaning vector for token $k$,
+          alongside three special control tokens:
+          <span class="glossary-term" data-def="Special Tokens: <BOS> marks sentence start, <EOS> tells the decoder to stop generating, and <PAD> fills empty slots so short and long sentences fit inside one rectangular batch."><code>&lt;BOS&gt;</code>, <code>&lt;EOS&gt;</code>, and <code>&lt;PAD&gt;</code></span>.
+        </p>
+
+        <p>
+          <strong>Why the $\sqrt{D}$ Multiplier?</strong> At initialization, random embedding entries are intentionally tiny
+          (variance $\approx 1/D$, so entries hover around $\pm 1/\sqrt{D}$). Meanwhile, Sinusoidal Positional Encoding
+          values live in $[-1, +1]$! At $D = 512$, embedding entries are $\approx \pm 0.04$—without multiplying $E[\text{ids}]$
+          by $\sqrt{D}$, the positional sine waves would be <strong>20× louder</strong> than the actual words!
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Scaled Token Embeddings + Positional Encoding</span>
+            <span class="eq-num-badge">Eq. (1) · Encoder Entry</span>
+          </div>
+          <div class="eq-card-body">
+            $$X = \sqrt{D}\;E[\text{ids}] + PE \in \mathbb{R}^{T_{\text{src}} \times D}$$
+            <div class="plain-english">
+              <strong>In words:</strong> Look up each token's row in $E$, amplify it by $\sqrt{D}$ so word meaning is on the
+              same scale as the $[-1, +1]$ position waves, and add $PE$.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Numerical Check ($D=4$)</td><td><code>E["I"] = [0.5, -0.5, 0, 0.5]</code> $\xrightarrow{\times\sqrt{4}=2}$ <code>[1, -1, 0, 1]</code> $+ PE(0)$ <code>[0, 1, 0, 1]</code> $= \mathbf{[1, 0, 0, 2]}$.</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td><code>ids</code>: $(T_{\text{src}})$ → $E[\text{ids}]$: $(T_{\text{src}} \times D)$ + $PE$: $(T_{\text{src}} \times D)$ → $X$: $\mathbf{(T_{\text{src}} \times D)}$.</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>Balanced word and position scales prevent early training from memorizing positions while ignoring actual vocabulary meaning.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Raw integer IDs invent nonsense ordering; the Embedding Table maps each ID to a learned $D$-dim row, and
+            multiplying by $\sqrt{D}$ keeps word meaning loud enough not to be drowned out by Positional Encoding.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 3: MEAN, VARIANCE & LAYERNORM VS BATCHNORM
+           =================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <div class="layer-badge">Step 3 · Keeping Numbers Sane (§18–§19)</div>
+        <h2>Mean, Variance &amp; Layer Normalization (vs. BatchNorm)</h2>
+
+        <p>
+          <strong>Break the Naive Idea First:</strong> Pass a vector through 6–12 unnormalized layers of matrix multiplies
+          and additions, and its entries drift wildly—shrinking to <code>0.001</code> or exploding to <code>10,000</code>.
+          Huge numbers saturate Softmax; tiny numbers starve gradients. We need a stabilizer that resets every token's scale
+          back to a clean range!
+        </p>
+
+        <p>
+          Two elementary statistics do the job on a single token vector $\mathbf{x} = [x_1, \dots, x_D]$:
+          the <span class="glossary-term" data-def="Mean (μ = (1/D) Σ x_i): the average value of a token's D feature coordinates—its center of gravity.">mean</span>
+          $\mu = \frac{1}{D}\sum_{i=1}^D x_i$ (its center) and the
+          <span class="glossary-term" data-def="Variance (σ² = (1/D) Σ (x_i - μ)²): average squared distance from the mean—measures how spread out the token's D numbers are. Its square root σ is the standard deviation.">variance</span>
+          $\sigma^2 = \frac{1}{D}\sum_{i=1}^D (x_i - \mu)^2$ (its spread). Subtracting $\mu$ and dividing by $\sigma$
+          centers every token to mean `0` and variance `1`. Then
+          <span class="glossary-term" data-def="Layer Normalization (LayerNorm): standardizes each individual token's D features to mean 0 and variance 1, then applies learned scale γ and shift β so the network can restore any range it needs.">Layer Normalization</span>
+          applies two learned knobs—scale $\boldsymbol{\gamma}$ and shift $\boldsymbol{\beta}$—so the network can still
+          express any magnitude it actually wants!
+        </p>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">✓</span>
+            <strong>Hand Calculation First: LayerNorm on <code>x = [1, 2, 3, 6]</code> ($D = 4$)</strong>
+          </div>
+          <ol>
+            <li><strong>Mean:</strong> $\mu = (1 + 2 + 3 + 6)/4 = \mathbf{3.0}$.</li>
+            <li><strong>Variance &amp; Std:</strong> $\sigma^2 = [(-2)^2 + (-1)^2 + 0^2 + 3^2]/4 = 14/4 = \mathbf{3.5} \implies \sigma = \sqrt{3.5} = \mathbf{1.8708}$.</li>
+            <li><strong>Standardize ($z = (x-\mu)/\sigma$):</strong> $\mathbf{[-1.069,\; -0.535,\; 0.000,\; 1.604]}$ (check: mean $= 0.0$, var $= 1.0$ ✓).</li>
+            <li><strong>Apply $\gamma = [1.5, 0.5, 1, 1],\; \beta = [0, 0, 0, 0.1]$:</strong> $\operatorname{LN}(x) = \mathbf{[-1.604,\; -0.267,\; 0.000,\; 1.704]}$ ✓</li>
+          </ol>
+        </div>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Layer Normalization</span>
+            <span class="eq-num-badge">Eq. (2) · Per-Token Stabilizer</span>
+          </div>
+          <div class="eq-card-body">
+            $$\operatorname{LN}(\mathbf{x}) = \boldsymbol{\gamma} \odot \frac{\mathbf{x} - \mu}{\sqrt{\sigma^2 + \epsilon}} + \boldsymbol{\beta}$$
+            <div class="plain-english">
+              <strong>In words:</strong> Center one token's $D$ numbers to mean 0, scale them to spread 1 (adding tiny
+              $\epsilon \approx 10^{-5}$ to avoid dividing by zero), then apply learned gain $\boldsymbol{\gamma}$ and offset $\boldsymbol{\beta}$.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Numerical Check</td><td><code>[1, 2, 3, 6]</code> → $z = [-1.069, -0.535, 0, 1.604]$ → $\operatorname{LN}(x) = [-1.604, -0.267, 0, 1.704]$</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td>Input $(B, T, D)$ → $\mu, \sigma^2$: $(B, T, 1)$ → Output $\mathbf{(B, T, D)}$ (exact same shape!)</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>Normalizing each token keeps every downstream weight matrix seeing well-scaled inputs regardless of sequence length or batch size!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Figure 2 SVG: LayerNorm vs BatchNorm -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LayerNorm normalizes across one token's D features while BatchNorm mixes across sentences in a batch">
+            <rect width="880" height="210" rx="14" fill="#f8fafc" />
+            <text x="440" y="25" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0f172a">
+              Figure 2 — Why Transformers Use LayerNorm (Row-Wise) Instead of BatchNorm (Batch-Wise)
+            </text>
+
+            <!-- Left: LayerNorm -->
+            <g transform="translate(36, 46)">
+              <rect x="0" y="0" width="380" height="146" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1.8" />
+              <text x="190" y="22" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#1d4ed8">LayerNorm ✓ (Normalize ONE Token's D Features)</text>
+              <text x="20" y="54" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Sent 1, Tok 1:</text>
+              <rect x="116" y="40" width="244" height="22" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" />
+              <text x="238" y="55" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="800" fill="#1e3a8a">[ d1  |  d2  |  d3  |  d4 ] → μ, σ²</text>
+
+              <text x="20" y="84" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Sent 2, Tok 1:</text>
+              <rect x="116" y="70" width="244" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1" />
+              <text x="238" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#64748b">[ d1  |  d2  |  d3  |  d4 ] (independent)</text>
+
+              <text x="190" y="118" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.8" font-weight="700" fill="#047857">Works at batch size B=1! Never corrupted by &lt;PAD&gt; tokens!</text>
+              <text x="190" y="134" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.2" fill="#475569">Identical behavior during training and 1-sentence inference.</text>
+            </g>
+
+            <!-- Right: BatchNorm -->
+            <g transform="translate(464, 46)">
+              <rect x="0" y="0" width="380" height="146" rx="10" fill="#ffffff" stroke="#e11d48" stroke-width="1.6" />
+              <text x="190" y="22" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#be123c">BatchNorm ✗ (Mixes Across Sentences in Batch)</text>
+
+              <rect x="116" y="40" width="58" height="54" rx="5" fill="#ffe4e6" stroke="#e11d48" stroke-width="1.6" />
+              <text x="20" y="54" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Sent 1, Tok 4:</text>
+              <text x="238" y="55" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0f172a">  d1  |  d2  |  d3  |  d4</text>
+
+              <text x="20" y="84" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Sent 2, Tok 4:</text>
+              <text x="238" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#be123c"> &lt;PAD&gt; | &lt;PAD&gt; | &lt;PAD&gt; | &lt;PAD&gt;</text>
+
+              <text x="190" y="118" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.8" font-weight="700" fill="#be123c">Breaks on variable lengths &amp; B=1 inference!</text>
+              <text x="190" y="134" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.2" fill="#475569">Blank &lt;PAD&gt; slots pollute the batch statistics of real words.</text>
+            </g>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 2:</strong> LayerNorm normalizes each token's own row independently—immune to variable sentence
+            lengths, <code>&lt;PAD&gt;</code> tokens, and single-prompt inference ($B=1$).
+          </figcaption>
+        </figure>
+
+        <!-- Trap-Buster #1 -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">🚨 Trap-Buster #1 ("Don't Fall For This!"): Why $D = 2$ Hides What LayerNorm Does!</div>
+          <p>
+            Try standardizing <em>any</em> 2D vector <code>[a, b]</code> with $a &gt; b$ (with $\gamma=1, \beta=0$):
+            <code>[100, 99]</code> has $\mu = 99.5, \sigma = 0.5 \implies \mathbf{[+1.0,\; -1.0]}$.
+            <code>[5, -20]</code> has $\mu = -7.5, \sigma = 12.5 \implies \mathbf{[+1.0,\; -1.0]}$!
+            In 2D, standardization collapses <em>every</em> vector to just <code>[+1, -1]</code> or <code>[-1, +1]</code>!
+            That is why real LayerNorm demonstrations always use $D \ge 4$.
+          </p>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            LayerNorm keeps every token's vector centered and bounded by normalizing across its own $D$ coordinates—never
+            mixing across sentences—and uses learned $\gamma, \beta$ so it never limits expressivity.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 4: RESIDUAL CONNECTIONS & POST-LN VS PRE-LN
+           =================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <div class="layer-badge">Step 4 · The Gradient Superhighway (§20–§21)</div>
+        <h2>Residual Connections &amp; Post-LN vs. Pre-LN</h2>
+
+        <p>
+          <strong>Break the Naive Idea First:</strong> Backpropagation uses the
+          <span class="glossary-term" data-def="Chain Rule: the derivative of composed functions multiplies each layer's local slope together backward from loss to input—causing gradients to vanish if slopes < 1 or explode if slopes > 1.">Chain Rule</span>—gradients
+          multiply backward through every layer you stack. Suppose each layer scales the gradient by <code>0.1</code>:
+        </p>
+        <ul>
+          <li>After <strong>6 plain layers</strong>: $0.1^6 = \mathbf{0.000001}$ (one-millionth! Layer 1 receives zero signal and freezes!).</li>
+          <li>Now add a <span class="glossary-term" data-def="Residual (Skip) Connection (y = x + F(x)): adds a layer's input x directly to its transformed output F(x), so the layer only learns a correction delta and backpropagation always has a direct +1 gradient highway.">Residual (Skip) Connection</span> $y = x + F(x)$: the derivative becomes $1 + F'(x) = 1.1$, so after 6 layers it is $1.1^6 = \mathbf{1.7716}$—strong, healthy learning all the way back to Layer 1!</li>
+        </ul>
+
+        <p>
+          Notice the hidden constraint: because we compute $x + F(x)$ element-by-element, $F(x)$ <strong>must have the exact
+          same shape <code>(T × D)</code> as $x$</strong>—that is why Golden Invariant #1 exists! Also notice there are two
+          ways to wire LayerNorm with a skip connection:
+          <span class="glossary-term" data-def="Post-LN (Vaswani et al., 2017): applies LayerNorm AFTER adding the residual skip: LN(X + Sublayer(X)). Requires careful LR warmup in deep networks.">Post-LN</span>
+          and
+          <span class="glossary-term" data-def="Pre-LN (Modern GPT/Llama): applies LayerNorm INSIDE the sublayer branch: X + Sublayer(LN(X)), keeping an unobstructed identity gradient highway across depth.">Pre-LN</span>:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Post-LN (2017 Vaswani) vs. Pre-LN (Modern GPT / Llama)</span>
+            <span class="eq-num-badge">Eq. (3) · Wrapping Any Sublayer</span>
+          </div>
+          <div class="eq-card-body">
+            $$\text{Post-LN (2017): } Y = \operatorname{LN}\!\big(X + \operatorname{Sublayer}(X)\big)
+            \qquad\text{vs.}\qquad
+            \text{Pre-LN (Modern): } Y = X + \operatorname{Sublayer}\!\big(\operatorname{LN}(X)\big)$$
+            <div class="plain-english">
+              <strong>In words:</strong> Post-LN puts LayerNorm directly <em>on</em> the skip highway; Pre-LN moves
+              LayerNorm <em>inside</em> the side branch, leaving an untouched identity superhighway from input to output.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Numerical Check</td><td>6-layer plain gradient $0.1^6 = 10^{-6}$ (dead) vs. Residual $(1 + 0.1)^6 = 1.7716$ (alive!)</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td>$X: (T \times D)$, $\operatorname{Sublayer}(X): (T \times D) \implies Y: \mathbf{(T \times D)}$</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>Pre-LN trains 48–96 layers stably even with minimal LR warmup, whereas Post-LN needs careful warmup to avoid early divergence!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Figure 3 SVG: Post-LN vs Pre-LN -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Post-LN vs Pre-LN residual connection wiring">
+            <rect width="880" height="190" rx="14" fill="#f8fafc" />
+            <text x="440" y="24" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0f172a">
+              Figure 3 — Post-LN (2017) vs. Pre-LN (Modern): Notice the Unblocked Skip Highway on the Right!
+            </text>
+
+            <!-- Left: Post-LN -->
+            <g transform="translate(26, 42)">
+              <rect x="0" y="0" width="400" height="130" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+              <text x="200" y="20" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#b45309">Post-LN (2017): LN Sits ON the Skip Highway</text>
+              <line x1="22" y1="62" x2="256" y2="62" stroke="#94a3b8" stroke-width="2.2" />
+              <path d="M 64 62 L 64 102 L 94 102" fill="none" stroke="#3b82f6" stroke-width="1.8" />
+              <rect x="94" y="84" width="112" height="34" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+              <text x="150" y="105" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#1d4ed8">Sublayer(X)</text>
+              <path d="M 206 102 L 234 102 L 234 74" fill="none" stroke="#3b82f6" stroke-width="1.8" />
+              <circle cx="234" cy="62" r="12" fill="#0f172a" /><text x="234" y="67" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#ffffff">+</text>
+              <line x1="246" y1="62" x2="274" y2="62" stroke="#d97706" stroke-width="2.2" />
+              <rect x="274" y="44" width="76" height="36" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+              <text x="312" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#92400e">LN</text>
+              <line x1="350" y1="62" x2="384" y2="62" stroke="#d97706" stroke-width="2.2" />
+              <text x="32" y="54" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f172a">X</text>
+              <text x="372" y="54" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f172a">Y</text>
+            </g>
+
+            <!-- Right: Pre-LN -->
+            <g transform="translate(454, 42)">
+              <rect x="0" y="0" width="400" height="130" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.8" />
+              <text x="200" y="20" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#047857">Pre-LN (Modern): Clean Unbroken Identity Highway ✓</text>
+              <line x1="22" y1="58" x2="382" y2="58" stroke="#059669" stroke-width="3" />
+              <path d="M 64 58 L 64 102 L 88 102" fill="none" stroke="#3b82f6" stroke-width="1.8" />
+              <rect x="88" y="84" width="60" height="34" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+              <text x="118" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="#92400e">LN</text>
+              <line x1="148" y1="102" x2="174" y2="102" stroke="#3b82f6" stroke-width="1.8" />
+              <rect x="174" y="84" width="118" height="34" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+              <text x="233" y="105" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#1d4ed8">Sublayer(·)</text>
+              <path d="M 292 102 L 326 102 L 326 70" fill="none" stroke="#3b82f6" stroke-width="1.8" />
+              <circle cx="326" cy="58" r="12" fill="#059669" /><text x="326" y="63" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#ffffff">+</text>
+              <text x="32" y="50" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f172a">X</text>
+              <text x="372" y="50" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f172a">Y</text>
+            </g>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 3:</strong> In Pre-LN (right), the green skip line goes straight from $X$ to $Y$ without passing
+            through LayerNorm—giving gradients an unobstructed express lane across dozens of layers.
+          </figcaption>
+        </figure>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: Multi-Layer Pre-LN Gradient Highway Expansion</summary>
+          <div class="proof-body">
+            Unrolling $L$ Pre-LN layers $X_L = X_0 + \sum_{\ell=1}^L F_\ell(\operatorname{LN}(X_{\ell-1}))$ and differentiating
+            the loss $\mathcal{L}$ with respect to $X_0$ yields:
+            $$\frac{\partial \mathcal{L}}{\partial X_0} = \frac{\partial \mathcal{L}}{\partial X_L}\!\left(\mathbf{I} + \sum_{\ell=1}^{L}\frac{\partial F_\ell(\operatorname{LN}(X_{\ell-1}))}{\partial X_0}\right)$$
+            Even if every sublayer derivative is tiny at initialization, the untouched identity term $\mathbf{I}$ delivers
+            $\partial \mathcal{L}/\partial X_L$ directly to Layer 1 with zero shrinkage!
+            <div class="proof-qed">∎</div>
+          </div>
+        </details>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Residual connections ($x + F(x)$) turn a deep network into small additive updates on top of an express gradient
+            highway, and Pre-LN keeps that highway completely clear of LayerNorm bottlenecks.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 5: POSITION-WISE FFN & RELU
+           =================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <div class="layer-badge">Step 5 · Channel Mixing &amp; Nonlinearity (§22–§23)</div>
+        <h2>Position-Wise FFN: Why Attention Alone Isn't Enough</h2>
+
+        <p>
+          <strong>Break Two Naive Ideas First:</strong>
+        </p>
+        <ol>
+          <li>
+            <strong>Why Attention alone isn't enough:</strong> Self-Attention only computes <em>weighted averages across
+            tokens</em> (vertical mixing across rows). It never lets a single token nonlinearly combine its own features to
+            "think" (e.g., <em>"if feature 1 AND feature 3 are high, fire feature 2"</em>).
+          </li>
+          <li>
+            <strong>Why we MUST put a nonlinearity between two linear layers:</strong> Without an activation function,
+            stacking two matrices collapses into ONE matrix: $(x W_1) W_2 = x (W_1 W_2)$! Quick check:
+            for $x=[2, -1]$, $W_1=\begin{pmatrix}1&amp;2\\0&amp;1\end{pmatrix}$, $W_2=\begin{pmatrix}3&amp;0\\1&amp;-1\end{pmatrix}$,
+            both $(xW_1)W_2$ and $x(W_1 W_2)$ equal <code>[9, -3]</code>—the extra layer accomplished nothing!
+          </li>
+        </ol>
+
+        <p>
+          Putting <span class="glossary-term" data-def="ReLU (Rectified Linear Unit): ReLU(z) = max(0, z). Keeps positive numbers unchanged and clamps negative numbers to 0, breaking linearity so stacked layers can compute complex nonlinear functions.">ReLU</span>
+          ($\max(0, z)$) between an expansion matrix $W_1$ ($D \to d_{\text{ff}}$) and a contraction matrix $W_2$
+          ($d_{\text{ff}} \to D$) creates the
+          <span class="glossary-term" data-def="Position-Wise Feed-Forward Network (FFN): applies the exact same 2-layer MLP independently to every token vector (mixing horizontally across its D channels), accounting for ~2/3 of each block's parameters.">Position-Wise Feed-Forward Network</span>:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Position-Wise Feed-Forward Network (FFN)</span>
+            <span class="eq-num-badge">Eq. (4) · Channel Mixing (Amber)</span>
+          </div>
+          <div class="eq-card-body">
+            $$\operatorname{FFN}(\mathbf{x}) = \operatorname{ReLU}(\mathbf{x} W_1 + \mathbf{b}_1)\,W_2 + \mathbf{b}_2$$
+            <div class="plain-english">
+              <strong>In words:</strong> Independently for each token, expand its $D$ features into a wider $d_{\text{ff}}$
+              workspace (typically $4D$), zero out negative entries with ReLU, and project back down to $D$.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Hand-Checkable Toy FFN ($|x|$!)</td><td>Set $D=4, d_{\text{ff}}=8$, $W_1 = [I \mid -I]$, $W_2 = [I; I]$. On <code>x = [1, -2, 0.5, 0]</code>: $xW_1 = [1, -2, 0.5, 0, -1, 2, -0.5, 0]$ $\xrightarrow{\text{ReLU}}$ $[1, 0, 0.5, 0, 0, 2, 0, 0]$ $\xrightarrow{\times W_2}$ $\mathbf{[1,\; 2,\; 0.5,\; 0] = |x|}$! A genuinely nonlinear function!</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td>$(T \times D) \xrightarrow{W_1 (D \times d_{\text{ff}})} (T \times d_{\text{ff}}) \xrightarrow{\text{ReLU}} (T \times d_{\text{ff}}) \xrightarrow{W_2 (d_{\text{ff}} \times D)} \mathbf{(T \times D)}$</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>The $4\times$ hidden expansion gives each token a huge bank of specialized neurons (~66.7% of block params: 2.10M FFN vs. 1.05M MHA at $D=512, d_{\text{ff}}=2048$)!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Figure 4 SVG: Token Mixing vs Channel Mixing -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Token Mixing in Attention mixes across rows while Channel Mixing in FFN mixes across columns within each row">
+            <rect width="880" height="180" rx="14" fill="#f8fafc" />
+            <text x="440" y="24" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0f172a">
+              Figure 4 — The Two Halves of Every Block: Token Mixing (Vertical) + Channel Mixing (Horizontal)
+            </text>
+
+            <!-- Left: Token Mixing (Attention) -->
+            <g transform="translate(40, 42)">
+              <rect x="0" y="0" width="376" height="118" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.8" />
+              <text x="188" y="22" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#1d4ed8">1. Multi-Head Attention = Token Mixing (Vertical ↕)</text>
+              <rect x="52" y="34" width="272" height="20" rx="4" fill="#dbeafe" /><text x="188" y="48" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1e3a8a">Row 1 ("I")      :  [ d1, d2, d3, d4 ]</text>
+              <rect x="52" y="60" width="272" height="20" rx="4" fill="#dbeafe" /><text x="188" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1e3a8a">Row 2 ("eat")    :  [ d1, d2, d3, d4 ]</text>
+              <line x1="34" y1="38" x2="34" y2="76" stroke="#2563eb" stroke-width="2.6" />
+              <text x="188" y="104" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">Words talk ACROSS rows to gather context (~1/3 of params).</text>
+            </g>
+
+            <!-- Right: Channel Mixing (FFN) -->
+            <g transform="translate(464, 42)">
+              <rect x="0" y="0" width="376" height="118" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.8" />
+              <text x="188" y="22" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#b45309">2. Position-Wise FFN = Channel Mixing (Horizontal ↔)</text>
+              <rect x="52" y="34" width="272" height="20" rx="4" fill="#fef3c7" stroke="#d97706" /><text x="188" y="48" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#92400e">Row 1 ("I")      :  [ d1 ↔ d2 ↔ d3 ↔ d4 ]</text>
+              <rect x="52" y="60" width="272" height="20" rx="4" fill="#fef3c7" stroke="#d97706" /><text x="188" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#92400e">Row 2 ("eat")    :  [ d1 ↔ d2 ↔ d3 ↔ d4 ]</text>
+              <text x="188" y="104" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">Each token thinks PRIVATELY across its own D features (~2/3 of params).</text>
+            </g>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 4:</strong> Attention mixes information vertically across words; the FFN mixes information
+            horizontally across features inside each word independently.
+          </figcaption>
+        </figure>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Attention lets tokens talk to each other; the Position-Wise FFN lets each token process its own features
+            nonlinearly via $D \to 4D \to D$ + ReLU—holding two-thirds of every layer's parameters!
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 6: COMPLETE ENCODER LAYER & PADDING MASKS (<PAD>)
+           =================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <div class="layer-badge">Step 6 · Assembly &amp; Padding Masks (§24–§25)</div>
+        <h2>Assembling the Complete Encoder Layer &amp; Padding Masks (<code>&lt;PAD&gt;</code>)</h2>
+
+        <p>
+          Snap the two wrapped sublayers together and you have one complete <strong>Encoder Layer</strong>! Stack $N$ copies
+          (e.g., $N=6$ in the 2017 base Transformer) on <code>"The cat is sleeping"</code> (`4 × 512`), and the output of
+          Layer $N$ is the final Encoder memory $M_{\text{enc}} \in \mathbb{R}^{4 \times 512}$:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Complete Encoder Layer (Pre-LN Form)</span>
+            <span class="eq-num-badge">Eq. (5) · Stack × N → M_enc</span>
+          </div>
+          <div class="eq-card-body">
+            $$\begin{aligned}
+            H &= X + \operatorname{MHA}\!\big(\operatorname{LN}(X),\; \text{pad\_mask}\big) \\
+            Y &= H + \operatorname{FFN}\!\big(\operatorname{LN}(H)\big)
+            \end{aligned}$$
+            <div class="plain-english">
+              <strong>In words:</strong> Normalize → Self-Attention → Add Skip, then Normalize → FFN → Add Skip. Repeat $N$
+              times to produce contextual memory $M_{\text{enc}}$.
+            </div>
+          </div>
+        </div>
+
+        <p>
+          <strong>One Crucial Real-World Detail — <span class="glossary-term" data-def="Padding Mask: sets attention scores on blank <PAD> key columns to -∞ BEFORE Softmax so real words assign exact 0.0 attention weight to artificial padding slots.">Padding Masks (<code>&lt;PAD&gt;</code>)</span>:</strong>
+          GPUs process sentences in rectangular batches. If Sentence 1 is <code>"I eat apples now"</code> (4 words) and
+          Sentence 2 is <code>"I eat &lt;PAD&gt; &lt;PAD&gt;"</code> (2 words + 2 blanks), we MUST stop <code>"I"</code>
+          and <code>"eat"</code> from paying attention to the meaningless <code>&lt;PAD&gt;</code> columns!
+        </p>
+
+        <!-- Trap-Buster #2 -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">🚨 Trap-Buster #2 ("Don't Fall For This!"): Never Mask <code>&lt;PAD&gt;</code> With <code>0</code> Before Softmax — And Never Zero After Softmax!</div>
+          <p>
+            Suppose <code>"eat"</code> has raw scores <code>[2.0, 1.0, PAD]</code> against <code>["I", "eat", "&lt;PAD&gt;"]</code>:
+          </p>
+          <ul>
+            <li><strong>Bug A — Put <code>0</code> before Softmax (<code>[2, 1, 0]</code>):</strong> Since $e^0 = 1 \neq 0$, Softmax gives <code>[66.5%, 24.5%, 9.0%]</code>—the blank <code>&lt;PAD&gt;</code> token just stole <strong>9.0%</strong> of your attention!</li>
+            <li><strong>Bug B — Zero out <code>&lt;PAD&gt;</code> <em>after</em> Softmax:</strong> You get <code>[0.665, 0.245, 0.0]</code>—which only sums to <strong><code>0.910</code></strong> instead of <code>1.000</code>, shrinking the output vector!</li>
+            <li><strong>The Exact Fix — Add <code>−∞</code> <em>before</em> Softmax (<code>[2, 1, −∞]</code>):</strong> Since $e^{-\infty} = 0$, Softmax automatically outputs <strong><code>[73.1%, 26.9%, 0.0%]</code></strong>—exact zero on <code>&lt;PAD&gt;</code> AND exact sum <code>1.000</code>!</li>
+          </ul>
+        </div>
+
+        <!-- Trap-Buster #3 -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">🚨 Trap-Buster #3: Encoder Output $M_{\text{enc}}$ Is NOT the French Translation!</div>
+          <p>
+            A very common exam misconception is thinking the Encoder outputs the translated words. It does <strong>not</strong>!
+            $M_{\text{enc}} \in \mathbb{R}^{T_{\text{src}} \times D}$ is purely a contextualized English memory bank. In
+            <strong>Lesson 2.4</strong>, the Decoder will query $M_{\text{enc}}$ via Cross-Attention to write
+            <code>"Je mange"</code> one word at a time.
+          </p>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            One Encoder block = <code>(Pre-LN + MHA + Skip)</code> followed by <code>(Pre-LN + FFN + Skip)</code>. Always
+            block <code>&lt;PAD&gt;</code> keys with $-\infty$ <em>before</em> Softmax so real words sum to 100% cleanly.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 7: INTERACTIVE LAB + PYTORCH CODE + 6 CONCEPT CHECKS
+           =================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <div class="layer-badge">Step 7 · Interactive "Break It Yourself" Lab, Code &amp; Checks</div>
+        <h2>Encoder Block Interactive Lab</h2>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 2.3 Interactive Tabs">
+            <button type="button" class="sim-tab-btn active" data-tab="grad" role="tab">Tab 1 · Deep Gradient &amp; Residual Highway</button>
+            <button type="button" class="sim-tab-btn" data-tab="padffn" role="tab">Tab 2 · &lt;PAD&gt; Mask Bug Lab &amp; |x| FFN</button>
+          </div>
+
+          <!-- TAB 1: Deep Gradient & Residual Highway -->
+          <div class="sim-tab-pane active" id="pane-grad">
+            <div class="sim-toolbar">
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn active" data-gmode="plain">Plain Stack (No Skip!)</button>
+                <button type="button" class="sim-btn" data-gmode="post">Post-LN (2017)</button>
+                <button type="button" class="sim-btn" data-gmode="pre">Pre-LN (Modern ✓)</button>
+              </div>
+              <div class="sim-control-group">
+                <label class="sim-label" for="g-depth">Depth $L$: <strong id="g-depth-val">6</strong></label>
+                <div class="slider-row"><input type="range" id="g-depth" min="1" max="24" step="1" value="6" /></div>
+              </div>
+              <div class="sim-control-group">
+                <label class="sim-label" for="g-slope">Sublayer Slope: <strong id="g-slope-val">0.10</strong></label>
+                <div class="slider-row"><input type="range" id="g-slope" min="0.05" max="0.50" step="0.05" value="0.10" /></div>
+              </div>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="grad-canvas" width="760" height="300"></canvas>
+            </div>
+            <p class="sim-hint" id="grad-readout"></p>
+          </div>
+
+          <!-- TAB 2: <PAD> Mask Bug Lab & |x| FFN Inspector -->
+          <div class="sim-tab-pane" id="pane-padffn">
+            <div class="sim-toolbar">
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn" data-pmask="none">No Mask (2, 1, 1.5)</button>
+                <button type="button" class="sim-btn active" data-pmask="zero_pre">0 Before Softmax (Bug!)</button>
+                <button type="button" class="sim-btn" data-pmask="zero_post">Zero After (Sum ≠ 1!)</button>
+                <button type="button" class="sim-btn" data-pmask="neginf">−∞ Before Softmax ✓</button>
+              </div>
+              <div class="sim-control-group">
+                <label class="sim-label" for="fx2">FFN Input $x_2$: <strong id="fx2-val">-2.0</strong></label>
+                <div class="slider-row"><input type="range" id="fx2" min="-3.0" max="3.0" step="0.5" value="-2.0" /></div>
+              </div>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="padffn-canvas" width="760" height="300"></canvas>
+            </div>
+            <p class="sim-hint" id="padffn-readout"></p>
+          </div>
+        </div>
+
+        <h3>Line-Mapped From-Scratch PyTorch Encoder Layer</h3>
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">encoder_block_from_scratch.py — LayerNorm, PositionWiseFFN &amp; TransformerEncoderLayer</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class LayerNormFromScratch(nn.Module):
+    """Eq. (2): Per-token Layer Normalization across the last dimension D."""
+    def __init__(self, d_model: int, eps: float = 1e-5):
+        super().__init__()
+        self.eps = eps
+        self.gamma = nn.Parameter(torch.ones(d_model))                  # [D]
+        self.beta = nn.Parameter(torch.zeros(d_model))                  # [D]
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: [B, T, D] -> mean, var: [B, T, 1]
+        mu = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, unbiased=False, keepdim=True)
+        return self.gamma * (x - mu) / torch.sqrt(var + self.eps) + self.beta
+
+
+class PositionWiseFFN(nn.Module):
+    """Eq. (4): Channel-mixing 2-layer MLP (D -> d_ff -> D) with ReLU."""
+    def __init__(self, d_model: int, d_ff: int):
+        super().__init__()
+        self.w1 = nn.Linear(d_model, d_ff)                              # [D -> d_ff]
+        self.w2 = nn.Linear(d_ff, d_model)                              # [d_ff -> D]
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.w2(F.relu(self.w1(x)))                              # [B, T, D]
+
+
+class TransformerEncoderLayer(nn.Module):
+    """Eq. (3)-(5): Complete Encoder Block supporting Pre-LN/Post-LN & <PAD> masking."""
+    def __init__(self, d_model: int, n_heads: int, d_ff: int, pre_ln: bool = True):
+        super().__init__()
+        assert d_model % n_heads == 0
+        self.H, self.d_k, self.pre_ln = n_heads, d_model // n_heads, pre_ln
+        self.wq = nn.Linear(d_model, d_model, bias=False)
+        self.wk = nn.Linear(d_model, d_model, bias=False)
+        self.wv = nn.Linear(d_model, d_model, bias=False)
+        self.wo = nn.Linear(d_model, d_model, bias=False)
+        self.norm1 = LayerNormFromScratch(d_model)
+        self.norm2 = LayerNormFromScratch(d_model)
+        self.ffn = PositionWiseFFN(d_model, d_ff)
+
+    def _mha(self, x: torch.Tensor, key_padding_mask=None):
+        B, T, D = x.shape
+        Q = self.wq(x).view(B, T, self.H, self.d_k).transpose(1, 2)     # [B, H, T, d_k]
+        K = self.wk(x).view(B, T, self.H, self.d_k).transpose(1, 2)
+        V = self.wv(x).view(B, T, self.H, self.d_k).transpose(1, 2)
+
+        scores = (Q @ K.transpose(-2, -1)) / math.sqrt(self.d_k)        # [B, H, T, T]
+        if key_padding_mask is not None:                                # True = <PAD> slot
+            scores = scores.masked_fill(key_padding_mask[:, None, None, :], float("-inf"))
+        attn = F.softmax(scores, dim=-1)                                # [B, H, T, T]
+        out = (attn @ V).transpose(1, 2).contiguous().view(B, T, D)     # [B, T, D]
+        return self.wo(out), attn
+
+    def forward(self, x: torch.Tensor, key_padding_mask=None):
+        if self.pre_ln:                                                 # Eq. (5) Pre-LN
+            h, attn = self._mha(self.norm1(x), key_padding_mask)
+            x = x + h
+            x = x + self.ffn(self.norm2(x))
+        else:                                                           # Eq. (3) Post-LN
+            h, attn = self._mha(x, key_padding_mask)
+            x = self.norm1(x + h)
+            x = self.norm2(x + self.ffn(x))
+        return x, attn
+
+
+if __name__ == "__main__":
+    enc = TransformerEncoderLayer(d_model=16, n_heads=4, d_ff=64, pre_ln=True)
+    x = torch.randn(2, 4, 16)
+    pad_mask = torch.tensor([[False, False, False, False], [False, False, True, True]])
+    m_enc, attn = enc(x, key_padding_mask=pad_mask)
+    assert m_enc.shape == (2, 4, 16)
+    # Verify <PAD> columns in sentence 2 get EXACT 0.0 attention weight!
+    assert torch.allclose(attn[1, :, :, 2:], torch.zeros_like(attn[1, :, :, 2:]))</code></pre>
+        </div>
+
+        <h3>Six Calm Concept Checks (Encoder Mastery)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q1.</span> Why can't we feed raw integer token IDs (<code>1, 2, 3, 4</code>) directly into Attention, and why do we multiply embeddings by $\sqrt{D}$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Raw integer IDs impose fake numerical order ("you"=4 is not 4× "I"=1). Embeddings map each ID to a learned $D$-dim vector, and multiplying by $\sqrt{D}$ raises small random embeddings ($\sim \pm 1/\sqrt{D}$) to the same $[-1, +1]$ scale as Sinusoidal PE so positional waves don't drown out word meaning.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q2.</span> Why do Transformers use LayerNorm instead of BatchNorm?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              LayerNorm normalizes each individual token's $D$ features independently, so it works identically at batch size $B=1$ during inference and is never corrupted by variable sentence lengths or <code>&lt;PAD&gt;</code> tokens in a batch.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q3.</span> Why does a 2D vector ($D=2$) hide what LayerNorm actually does?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              For ANY 2D vector <code>[a, b]</code> with $a &gt; b$, subtracting the mean $(a+b)/2$ and dividing by the standard deviation $(a-b)/2$ always produces <code>[+1, -1]</code>! You need $D \ge 4$ to preserve relative distances among features after standardization.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q4.</span> Why must every sublayer output $F(x)$ have the exact same shape <code>(T × D)</code> as its input $x$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Because the Residual Connection computes the element-wise sum $x + F(x)$! Keeping shape <code>(T × D)</code> invariant also lets us stack $N$ identical Encoder blocks seamlessly.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q5.</span> What happens to a Position-Wise FFN if you remove the ReLU activation between $W_1$ and $W_2$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              By matrix associativity, $(x W_1) W_2 = x (W_1 W_2) = x W_{\text{combined}}$—the entire $4\times$ hidden expansion collapses into a single linear matrix, losing all nonlinear feature processing!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q6.</span> Why must <code>&lt;PAD&gt;</code> scores be set to $-\infty$ <em>before</em> Softmax instead of `0` before or `0` after Softmax?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Setting <code>&lt;PAD&gt;</code> to `0` before Softmax gives $e^0 = 1$, letting blank tokens steal attention mass (~9% in our example). Zeroing <em>after</em> Softmax breaks the probability sum (rows sum to `&lt; 1`). Only $-\infty$ before Softmax gives exact `0.0` weight on <code>&lt;PAD&gt;</code> while keeping real tokens cleanly normalized to 100%!
+            </div>
+          </details>
+        </div>
+
+        <div class="intuition-bridge" style="margin-top:1.5rem;">
+          <div class="intuition-bridge-title">➡️ What Comes Next?</div>
+          <p>
+            You have now built the entire <strong>Encoder</strong> and produced contextual memory $M_{\text{enc}}$! Next in
+            <strong>Lesson 2.4 (Decoder, Causal Mask, Cross-Attention, Loss &amp; KV Cache)</strong>, we unlock the Violet
+            Decoder on the right half of Figure 1 and translate <code>"I eat"</code> into <code>"Je mange"</code>!
+            Return to the <a href="index.html">Unit 02 Hub</a> anytime.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Lesson 2.3 — Inside the Transformer Block &amp; Encoder · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Unit 02 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // Tabs
+      const tabBtns = Array.from(document.querySelectorAll('.sim-tab-btn'));
+      const panes = { grad: document.getElementById('pane-grad'), padffn: document.getElementById('pane-padffn') };
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-tab');
+          tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          Object.keys(panes).forEach((k) => panes[k].classList.toggle('active', k === t));
+          if (t === 'grad') drawGrad();
+          else drawPadFFN();
+        });
+      });
+
+      // --- TAB 1: Deep Gradient & Residual Highway ---
+      const gCanvas = document.getElementById('grad-canvas');
+      const gCtx = gCanvas.getContext('2d');
+      const dSlider = document.getElementById('g-depth');
+      const sSlider = document.getElementById('g-slope');
+      const gReadout = document.getElementById('grad-readout');
+      let gMode = 'plain';
+
+      function drawGrad() {
+        const L = Number(dSlider.value);
+        const slope = Number(sSlider.value);
+        document.getElementById('g-depth-val').textContent = String(L);
+        document.getElementById('g-slope-val').textContent = slope.toFixed(2);
+
+        const vals = [];
+        for (let l = 1; l <= L; l++) {
+          const dist = L - l;
+          let g;
+          if (gMode === 'plain') g = Math.pow(slope, dist);
+          else if (gMode === 'post') g = Math.pow(0.86 + 0.10 * slope, dist);
+          else g = Math.pow(1.0 + slope, Math.min(dist, 6)) / Math.pow(1.0 + slope * 0.7, Math.max(0, dist - 6));
+          vals.push(g);
+        }
+
+        const W = gCanvas.width, H = gCanvas.height;
+        gCtx.clearRect(0, 0, W, H);
+        gCtx.fillStyle = '#ffffff';
+        gCtx.fillRect(0, 0, W, H);
+
+        const padL = 62, padR = 24, padT = 36, padB = 42;
+        const pW = W - padL - padR, pH = H - padT - padB;
+        const logMin = -8, logMax = 2;
+        const yOf = (v) => {
+          const lv = Math.max(logMin, Math.min(logMax, Math.log10(Math.max(v, 1e-10))));
+          return padT + pH - ((lv - logMin) / (logMax - logMin)) * pH;
+        };
+
+        [-8, -6, -4, -2, 0, 2].forEach((p) => {
+          const y = yOf(Math.pow(10, p));
+          gCtx.strokeStyle = p === 0 ? '#94a3b8' : '#f1f5f9';
+          gCtx.beginPath(); gCtx.moveTo(padL, y); gCtx.lineTo(padL + pW, y); gCtx.stroke();
+          gCtx.fillStyle = '#64748b';
+          gCtx.font = '600 9.5px ui-monospace, monospace';
+          gCtx.textAlign = 'right';
+          gCtx.fillText('10^' + p, padL - 8, y + 3);
+        });
+
+        gCtx.strokeStyle = '#475569';
+        gCtx.lineWidth = 1.4;
+        gCtx.beginPath(); gCtx.moveTo(padL, padT); gCtx.lineTo(padL, padT + pH); gCtx.lineTo(padL + pW, padT + pH); gCtx.stroke();
+
+        const barW = Math.max(6, (pW / L) * 0.58);
+        const col = gMode === 'pre' ? '#059669' : gMode === 'post' ? '#d97706' : '#e11d48';
+        vals.forEach((v, i) => {
+          const x = padL + ((i + 0.5) / L) * pW;
+          const y = yOf(v);
+          gCtx.fillStyle = col;
+          gCtx.fillRect(x - barW / 2, y, barW, Math.max(2, padT + pH - y));
+        });
+
+        gCtx.fillStyle = '#0f172a';
+        gCtx.font = '800 12.5px system-ui, sans-serif';
+        gCtx.textAlign = 'center';
+        gCtx.fillText('Gradient Reaching Each Layer (Log Scale · Layer 1 Left → Layer ' + L + ' Right)', padL + pW / 2, 20);
+        gCtx.fillStyle = '#475569';
+        gCtx.font = '600 10px ui-monospace, monospace';
+        gCtx.fillText('Layer Index l (Left = Earliest Input Layer 1)', padL + pW / 2, H - 12);
+
+        const g1 = vals[0];
+        const g1Str = g1 < 1e-3 ? g1.toExponential(1) : g1.toFixed(3);
+        gReadout.innerHTML =
+          'Layer 1 Gradient Magnitude = <strong>' + g1Str + '</strong>. ' +
+          (gMode === 'plain'
+            ? 'Without skip connections, multiplying ' + slope.toFixed(2) + ' across ' + L + ' layers crushes early gradients!'
+            : gMode === 'pre'
+              ? 'With Pre-LN Residuals, the untouched +1 identity highway keeps Layer 1 strongly alive at any depth!'
+              : 'Post-LN survives better than Plain, but LayerNorm on the skip line still gradually attenuates deep layers.');
+      }
+
+      document.querySelectorAll('[data-gmode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          gMode = b.getAttribute('data-gmode');
+          document.querySelectorAll('[data-gmode]').forEach((x) => x.classList.toggle('active', x === b));
+          drawGrad();
+        });
+      });
+      dSlider.addEventListener('input', drawGrad);
+      sSlider.addEventListener('input', drawGrad);
+
+      // --- TAB 2: <PAD> Mask Bug Lab & |x| FFN Inspector ---
+      const pCanvas = document.getElementById('padffn-canvas');
+      const pCtx = pCanvas.getContext('2d');
+      const fx2S = document.getElementById('fx2');
+      const pReadout = document.getElementById('padffn-readout');
+      let pMaskMode = 'zero_pre';
+
+      function softmax(arr) {
+        const mx = Math.max.apply(null, arr);
+        const ex = arr.map((v) => Math.exp(v - mx));
+        const s = ex.reduce((a, b) => a + b, 0);
+        return ex.map((e) => e / s);
+      }
+
+      function drawPadFFN() {
+        const x2 = Number(fx2S.value);
+        document.getElementById('fx2-val').textContent = x2.toFixed(1);
+
+        let probs;
+        if (pMaskMode === 'none') probs = softmax([2.0, 1.0, 1.5]);
+        else if (pMaskMode === 'zero_pre') probs = softmax([2.0, 1.0, 0.0]);
+        else if (pMaskMode === 'zero_post') {
+          const p = softmax([2.0, 1.0, 0.0]);
+          probs = [p[0], p[1], 0.0];
+        } else probs = softmax([2.0, 1.0, -1e9]);
+        const sumP = probs.reduce((a, b) => a + b, 0);
+
+        const W = pCanvas.width, H = pCanvas.height;
+        pCtx.clearRect(0, 0, W, H);
+        pCtx.fillStyle = '#ffffff';
+        pCtx.fillRect(0, 0, W, H);
+
+        // LEFT: <PAD> Mask Bug Lab
+        pCtx.fillStyle = '#f8fafc';
+        pCtx.strokeStyle = '#cbd5e1';
+        pCtx.lineWidth = 1.4;
+        pCtx.fillRect(16, 18, 356, 264);
+        pCtx.strokeRect(16, 18, 356, 264);
+
+        pCtx.fillStyle = '#0f172a';
+        pCtx.font = '800 12px system-ui, sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.fillText('<PAD> Attention Weights for "eat"', 194, 42);
+
+        const labels = ['"I" (2.0)', '"eat" (1.0)', '<PAD>'];
+        probs.forEach((p, i) => {
+          const y = 72 + i * 52;
+          pCtx.fillStyle = i === 2 ? '#be123c' : '#0f172a';
+          pCtx.font = '700 11px ui-monospace, monospace';
+          pCtx.textAlign = 'right';
+          pCtx.fillText(labels[i], 112, y + 18);
+
+          pCtx.fillStyle = '#e2e8f0';
+          pCtx.fillRect(122, y + 4, 180, 22);
+          pCtx.fillStyle = i === 2 ? (p > 0.001 ? '#e11d48' : '#64748b') : '#7c3aed';
+          pCtx.fillRect(122, y + 4, p * 180, 22);
+
+          pCtx.fillStyle = '#0f172a';
+          pCtx.textAlign = 'left';
+          pCtx.fillText((p * 100).toFixed(1) + '%', 310, y + 19);
+        });
+
+        const ok = (pMaskMode === 'neginf');
+        pCtx.fillStyle = ok ? '#f0fdf4' : '#fff1f2';
+        pCtx.strokeStyle = ok ? '#059669' : '#e11d48';
+        pCtx.fillRect(32, 230, 324, 38);
+        pCtx.strokeRect(32, 230, 324, 38);
+        pCtx.fillStyle = ok ? '#047857' : '#be123c';
+        pCtx.font = '800 11px ui-monospace, monospace';
+        pCtx.textAlign = 'center';
+        pCtx.fillText('Row Sum = ' + sumP.toFixed(3) + '  |  <PAD> = ' + (probs[2] * 100).toFixed(1) + '%', 194, 253);
+
+        // RIGHT: Live |x| Toy FFN Inspector
+        pCtx.fillStyle = '#f8fafc';
+        pCtx.strokeStyle = '#cbd5e1';
+        pCtx.fillRect(388, 18, 356, 264);
+        pCtx.strokeRect(388, 18, 356, 264);
+
+        pCtx.fillStyle = '#b45309';
+        pCtx.font = '800 12px system-ui, sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.fillText('Live Toy FFN: ReLU([x, -x]) · [I; I] = |x|', 566, 42);
+
+        const xVec = [1.0, x2, 0.5, 0.0];
+        const outVec = xVec.map((v) => Math.abs(v));
+        pCtx.textAlign = 'left';
+        pCtx.font = '700 10.5px ui-monospace, monospace';
+        pCtx.fillStyle = '#0f172a';
+        pCtx.fillText('Input x (D=4):  [' + xVec.map((v) => v.toFixed(1)).join(', ') + ']', 406, 82);
+        pCtx.fillStyle = '#d97706';
+        pCtx.fillText('ReLU(+x)     :  [' + xVec.map((v) => Math.max(0, v).toFixed(1)).join(', ') + ']', 406, 122);
+        pCtx.fillText('ReLU(-x)     :  [' + xVec.map((v) => Math.max(0, -v).toFixed(1)).join(', ') + ']', 406, 154);
+
+        pCtx.fillStyle = '#fef3c7';
+        pCtx.strokeStyle = '#d97706';
+        pCtx.fillRect(404, 184, 324, 52);
+        pCtx.strokeRect(404, 184, 324, 52);
+        pCtx.fillStyle = '#92400e';
+        pCtx.font = '800 12px ui-monospace, monospace';
+        pCtx.textAlign = 'center';
+        pCtx.fillText('Output = [' + outVec.map((v) => v.toFixed(1)).join(', ') + '] = |x|', 566, 215);
+
+        pReadout.innerHTML = ok
+          ? '✓ Exact! <code>−∞</code> before Softmax forces <code>&lt;PAD&gt; = 0.0%</code> while keeping real tokens summing to <strong>1.000</strong>. Slide <strong>x₂</strong> to watch ReLU flip negative values positive!'
+          : '⚠️ Broken mask! Click <strong>−∞ Before Softmax ✓</strong> to eliminate the &lt;PAD&gt; leak and restore row sum = 1.000.';
+      }
+
+      document.querySelectorAll('[data-pmask]').forEach((b) => {
+        b.addEventListener('click', () => {
+          pMaskMode = b.getAttribute('data-pmask');
+          document.querySelectorAll('[data-pmask]').forEach((x) => x.classList.toggle('active', x === b));
+          drawPadFFN();
+        });
+      });
+      fx2S.addEventListener('input', drawPadFFN);
+
+      drawGrad();
+      drawPadFFN();
+    })();
+  </script>
+</body>
+</html>
