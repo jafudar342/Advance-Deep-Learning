@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02 · Lesson 2.2: Multi-Head Attention &amp; Positional Encoding — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.46rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+  </style>
+</head>
+<body class="theme-unit2" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Unit 02</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 2.2 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Why One Head Fails</a></li>
+        <li><a href="#step-2">2. The view → transpose Trick</a></li>
+        <li><a href="#step-3">3. Order Blindness</a></li>
+        <li><a href="#step-4">4. Breaking Naive Positions → Sinusoids</a></li>
+        <li><a href="#step-5">5. Four Positional Methods &amp; RoPE</a></li>
+        <li><a href="#step-6">6. Interactive Break-It Lab</a></li>
+        <li><a href="#step-7">7. PyTorch Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 02 · Lesson 2.2</span>
+          <span class="meta-pill secondary">Slow-Tutor Edition</span>
+          <span class="meta-pill secondary">Part I Complete (§8–§15)</span>
+        </div>
+        <h1>Multi-Head Attention &amp; Positional Encoding</h1>
+        <p class="chapter-abstract">
+          In Lesson 2.1, we built a single self-attention head. Now we break two naive assumptions right in front of you:
+          (1) why ONE attention head blurs multiple relationships into a muddy average—and how splitting into $H$ specialist
+          heads fixes it at <em>zero extra compute</em>—and (2) why pure self-attention is completely blind to word order,
+          leading naturally from broken integer counts to Binary Clocks, Sinusoidal PE, Relative Bias, and RoPE.
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in Lesson 2.2 (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Multi-Head Symbols</h4>
+            <ul class="warmup-list">
+              <li><code>$H$ and $d_k = D / H$</code> — Number of parallel specialist heads (e.g., $H=8$) and the feature slice given to each head (e.g., $d_k = 512 / 8 = 64$).</li>
+              <li><code>Concat &amp; $W_O$</code> — Gluing all $H$ head outputs side-by-side back into width $D$, then multiplying by output mixer $W_O \in \mathbb{R}^{D\times D}$.</li>
+              <li><code>view → transpose</code> — The exact 2-step PyTorch tensor reshape that batches all $H$ heads into one GPU matrix multiply without a slow Python loop.</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Position &amp; Rotation Symbols</h4>
+            <ul class="warmup-list">
+              <li><code>Permutation Equivariance</code> — Shuffling the input words merely shuffles the identical output vectors—attention alone cannot tell word order.</li>
+              <li><code>$PE(\text{pos}, 2i)$</code> — Sinusoidal position wave at index $\text{pos}$ using frequency $\omega_i = 10000^{-2i/D}$ (fast clocks to slow clocks).</li>
+              <li><code>Toeplitz Bias ($b_{i-j}$) &amp; RoPE ($R_{m\theta}$)</code> — Relative bias adds offset score $b_{i-j}$; RoPE rotates $Q_m, K_n$ so dot products depend strictly on $(n-m)$.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <!-- Consistent Unit 02 Role Color Key -->
+      <div class="step-card" style="margin-top:1.1rem;">
+        <div class="step-header">
+          <span class="step-num">🎨</span>
+          <strong>Unit 02 Role Color Key (Consistent Across All SVGs &amp; Matrices)</strong>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.55rem;margin-top:0.4rem;">
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(37,99,235,0.14);border:1px solid #2563eb;color:#60a5fa;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#2563eb;"></span>Query (Q)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(234,88,12,0.14);border:1px solid #ea580c;color:#fb923c;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#ea580c;"></span>Key (K)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(13,148,136,0.14);border:1px solid #0d9488;color:#2dd4bf;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#0d9488;"></span>Value (V)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(124,58,237,0.14);border:1px solid #7c3aed;color:#c084fc;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#7c3aed;"></span>Attention Weights (A)</span>
+        </div>
+      </div>
+
+      <!-- ===================================================================
+           STEP 1: WHY ONE HEAD ISN'T ENOUGH
+           =================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <div class="layer-badge">Step 1 · Break the Naive Idea First</div>
+        <h2>Why One Head Isn't Enough (Watch a Single Head Blur Meaning!)</h2>
+
+        <p>
+          In <a href="01-attention-from-scratch.html">Lesson 2.1</a>, we built a single self-attention head that turns every
+          word into a weighted average of its neighbors. That worked great when <code>"bank"</code> only needed to answer
+          <em>one</em> question ("am I a river bank or a money bank?").
+        </p>
+
+        <p>
+          Now read this sentence: <strong>"The cat chased the mouse."</strong>
+          Put yourself in the shoes of the verb <code>"chased"</code>. To understand what happened, <code>"chased"</code>
+          must answer <strong>two completely different questions at the exact same time</strong>:
+        </p>
+        <ul>
+          <li><strong>Question 1 (Agent):</strong> <em>"Who did the chasing?"</em> → <code>cat</code></li>
+          <li><strong>Question 2 (Target):</strong> <em>"Who got chased?"</em> → <code>mouse</code></li>
+        </ul>
+
+        <p>
+          Let's watch what happens when a <strong>single head</strong> tries to pay attention to both! Suppose our 4D
+          meaning vector has human-readable axes <code>[is_cat, is_mouse, is_action, extra]</code>:
+          <code>v_cat = [1, 0, 0, 0]</code> and <code>v_mouse = [0, 1, 0, 0]</code>.
+        </p>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">✗</span>
+            <strong>Watch One Head Fail: The Muddy Average</strong>
+          </div>
+          <p>
+            A single attention head can output only <strong>one</strong> row of Softmax weights for <code>"chased"</code>.
+            If it puts <code>50%</code> on <code>"cat"</code> and <code>50%</code> on <code>"mouse"</code>:
+            $$\text{single\_head}(\text{"chased"}) = 0.50\,[1, 0, 0, 0] + 0.50\,[0, 1, 0, 0] = \mathbf{[0.50,\; 0.50,\; 0,\; 0]}$$
+          </p>
+          <p>
+            Look at that vector: <code>[0.50, 0.50, 0, 0]</code> is completely symmetric! It tells you a cat and a mouse
+            were both involved, but it <strong>destroyed who chased whom</strong>—you get the exact same muddy blend for
+            <em>"The mouse chased the cat"</em>!
+          </p>
+        </div>
+
+        <p>
+          <strong>The Unavoidable Fix — <span class="glossary-term" data-def="Multi-Head Attention (MHA): runs H independent attention heads in parallel on smaller d_k = D/H subspaces, concatenates their outputs side-by-side, and blends them via W_O.">Multi-Head Attention</span>:</strong>
+          Instead of forcing one head to do everything, hire $H$ smaller specialist heads running in parallel!
+          <strong>Head 1 (Agent Specialist)</strong> focuses 90% on <code>"cat"</code> → outputs <code>[0.90, 0.10]</code>.
+          <strong>Head 2 (Target Specialist)</strong> focuses 90% on <code>"mouse"</code> → outputs <code>[0.10, 0.90]</code>.
+          Glue them side-by-side (<span class="glossary-term" data-def="Concatenation (Concat): stacks each head's [T, d_k] output horizontally side-by-side into one [T, H*d_k] = [T, D] matrix, keeping every specialist's answer in its own dedicated columns.">Concat</span>):
+          <strong><code>[0.90, 0.10, 0.10, 0.90]</code></strong>! Now slots 1–2 cleanly store the attacker (`cat`) and slots
+          3–4 cleanly store the victim (`mouse`)—zero blurring! Finally, multiplying by an
+          <span class="glossary-term" data-def="Output Projection Matrix (W_O ∈ R^{D×D}): mixes information across all H concatenated heads so downstream layers receive a unified D-dimensional vector.">output projection matrix</span>
+          $W_O \in \mathbb{R}^{D \times D}$ lets all specialists cross-communicate into the final $D$-dim vector.
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Multi-Head Attention (MHA)</span>
+            <span class="eq-num-badge">Eq. (1) · Specialist Ensemble</span>
+          </div>
+          <div class="eq-card-body">
+            $$\operatorname{MHA}(X) = \operatorname{Concat}\!\big(\text{head}_1, \dots, \text{head}_H\big)\,W_O,
+            \qquad \text{head}_h = \operatorname{Attention}\!\big(X W_Q^{(h)},\; X W_K^{(h)},\; X W_V^{(h)}\big)$$
+            <div class="plain-english">
+              <strong>In words:</strong> Run $H$ independent attention heads in parallel (each with its own $Q, K, V$ lenses),
+              place their answers side-by-side, and blend them with $W_O$.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Numerical Check</td><td>Head 1 <code>[0.90, 0.10]</code> + Head 2 <code>[0.10, 0.90]</code> → Concat <code>[0.90, 0.10, 0.10, 0.90]</code> × $W_O$</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td>Each head: $(T \times d_k)$ → Concat of $H$ heads: $(T \times H d_k) = (T \times D)$ → $\times W_O (D \times D) \to \mathbf{(T \times D)}$</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>Each head receives its own independent error signal, so heads naturally specialize (syntax, pronouns, verb-object, local neighbors) without fighting over one Softmax row!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">⚡ The Compute Parity Surprise: Why 8 Heads Cost the EXACT Same as 1 Big Head!</div>
+          <p>
+            Beginners worry that 8 heads means 8× more compute. Let's check! If $D = 512$ and $H = 8$, we shrink each head
+            to $d_k = 512 / 8 = \mathbf{64}$:
+          </p>
+          <ul>
+            <li><strong>1 giant head ($d_k = 512$):</strong> $W_Q$ has $512 \times 512 = 262{,}144$ weights; each $q \cdot k$ does $512$ multiplies.</li>
+            <li><strong>8 specialist heads ($d_k = 64$ each):</strong> $8 \times (512 \times 64) = \mathbf{262{,}144}$ weights; $8$ heads × $64$ multiplies $= \mathbf{512}$ multiplies!</li>
+          </ul>
+          <p><strong>Same parameter count. Same dot-product compute. 8× richer attention patterns!</strong></p>
+        </div>
+
+        <!-- SVG 1: 2 Specialist Heads -> Concat -> W_O -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two specialist attention heads for The cat chased the mouse concatenating into W_O">
+            <rect width="880" height="280" rx="14" fill="#f8fafc" />
+            <text x="440" y="26" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">
+              Figure 1 — Multi-Head Attention: Two Specialist Heads Read "chased" Without Blurring
+            </text>
+
+            <!-- Input X -->
+            <rect x="20" y="106" width="118" height="72" rx="10" fill="#0f172a" />
+            <text x="79" y="130" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#ffffff">Input X</text>
+            <text x="79" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#94a3b8">[T=5, D=4]</text>
+            <text x="79" y="165" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="#38bdf8">"cat chased mouse"</text>
+
+            <!-- Split arrows -->
+            <path d="M 138 130 C 166 130, 170 86, 198 86" fill="none" stroke="#2563eb" stroke-width="2" />
+            <path d="M 138 154 C 166 154, 170 198, 198 198" fill="none" stroke="#ea580c" stroke-width="2" />
+
+            <!-- Head 1 Box -->
+            <rect x="198" y="48" width="268" height="78" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.8" />
+            <rect x="210" y="56" width="166" height="20" rx="10" fill="#dbeafe" />
+            <text x="293" y="70" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="800" fill="#1d4ed8">Head 1 · Agent Specialist (d_k=2)</text>
+            <text x="212" y="94" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#7c3aed">A^(1): 90% "cat", 10% "mouse"</text>
+            <text x="212" y="112" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#0d9488">Out_1 = [0.90, 0.10]  (Attacker!)</text>
+
+            <!-- Head 2 Box -->
+            <rect x="198" y="158" width="268" height="78" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="1.8" />
+            <rect x="210" y="166" width="168" height="20" rx="10" fill="#ffedd5" />
+            <text x="294" y="180" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="800" fill="#c2410c">Head 2 · Target Specialist (d_k=2)</text>
+            <text x="212" y="204" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#7c3aed">A^(2): 10% "cat", 90% "mouse"</text>
+            <text x="212" y="222" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#0d9488">Out_2 = [0.10, 0.90]  (Victim!)</text>
+
+            <!-- Merge to Concat -->
+            <path d="M 466 86 C 494 86, 498 134, 520 136" fill="none" stroke="#0d9488" stroke-width="2" />
+            <path d="M 466 198 C 494 198, 498 150, 520 148" fill="none" stroke="#0d9488" stroke-width="2" />
+
+            <!-- Concat Box -->
+            <rect x="520" y="102" width="166" height="80" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8" />
+            <text x="603" y="124" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0f766e">Concat (Side-by-Side)</text>
+            <text x="603" y="144" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="#0f172a">[0.90, 0.10 | 0.10, 0.90]</text>
+            <text x="603" y="164" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="#475569">Shape: [T, H·d_k] = [5, 4]</text>
+
+            <!-- Arrow to W_O -->
+            <line x1="686" y1="142" x2="716" y2="142" stroke="#334155" stroke-width="2" />
+            <polygon points="716,137 724,142 716,147" fill="#334155" />
+
+            <!-- W_O Output -->
+            <rect x="724" y="102" width="136" height="80" rx="10" fill="#7c3aed" />
+            <text x="792" y="126" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#ffffff">× W_O Mixer</text>
+            <text x="792" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#ede9fe">[D × D] → [5, 4]</text>
+            <text x="792" y="165" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="#ddd6fe">Blends all heads!</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1:</strong> Two specialist heads keep Agent (<code>cat</code>) and Target (<code>mouse</code>) in
+            separate feature columns before $W_O$ mixes them back into the model dimension $D$.
+          </figcaption>
+        </figure>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            One attention head can only draw one Softmax spotlight per word, which blurs simultaneous relationships together.
+            Multi-Head Attention splits $D$ into $H$ smaller slices ($d_k = D/H$) so $H$ specialists attend in parallel for
+            the <strong>exact same compute cost</strong>, then concatenates and mixes their findings via $W_O$.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 2: VECTORIZING MULTI-HEAD ATTENTION (view -> transpose)
+           =================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <div class="layer-badge">Step 2 · Real GPU Implementation</div>
+        <h2>Vectorizing Multi-Head Attention (The Exact <code>view → transpose</code> Trick)</h2>
+
+        <p>
+          In real PyTorch code, we <strong>never</strong> write a slow Python <code>for h in range(8):</code> loop over
+          heads! Instead, we project all $H$ heads at once with a single big $D \times D$ matrix multiply, then reshape the
+          tensor so PyTorch treats the $H$ heads like extra batch items and computes all 8 attention matrices in
+          <strong>one <span class="glossary-term" data-def="Batched Matrix Multiply: multiplying 4D tensors (B, H, T, d_k) × (B, H, d_k, T) executes all B×H matrix products simultaneously in parallel on GPU tensor cores.">batched matrix multiply</span></strong>!
+        </p>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">📐</span>
+            <strong>Concrete Shape Trace: Batch $B=2$, Length $T=5$, $D=512$, Heads $H=8$, $d_k=64$</strong>
+          </div>
+          <ol>
+            <li><strong>Project all heads together:</strong> <code>Q = X @ W_Q</code> → shape <code>(2, 5, 512)</code>.</li>
+            <li><strong>Slice each token's 512 features into 8 heads of 64:</strong> <code>Q.view(2, 5, 8, 64)</code>.</li>
+            <li><strong>Swap Token ($T$) and Head ($H$) axes:</strong> <code>.transpose(1, 2)</code> → shape <code>(2, 8, 5, 64)</code>! Now each of the $2 \times 8 = 16$ slices is a clean $(5 \times 64)$ sentence matrix.</li>
+            <li><strong>Batched Attention in ONE call:</strong> <code>scores = (Q @ K.transpose(-2, -1)) / √64</code> → <code>(2, 8, 5, 5)</code>; <code>out = Softmax(scores) @ V</code> → <code>(2, 8, 5, 64)</code>.</li>
+            <li><strong>Merge heads back:</strong> <code>out.transpose(1, 2).<span class="glossary-term" data-def="contiguous(): copies a transposed tensor into a fresh row-major memory layout so PyTorch's .view() can safely merge the last two axes (H, d_k) back into D.">contiguous()</span>.view(2, 5, 512)</code> → <code>× W_O</code> → <code>(2, 5, 512)</code>!</li>
+          </ol>
+        </div>
+
+        <!-- SVG 2: view -> transpose memory layout -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How reshape slices each token into head blocks and transpose regroups by head">
+            <rect width="880" height="210" rx="14" fill="#f8fafc" />
+            <text x="440" y="25" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0f172a">
+              Figure 2 — Why We Always Do .view(B, T, H, d_k) THEN .transpose(1, 2)
+            </text>
+
+            <!-- Box 1: (T, D) -->
+            <g transform="translate(26, 46)">
+              <text x="84" y="14" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#0f172a">1. Projected (T=3, D=4)</text>
+              <rect x="0" y="24" width="168" height="32" rx="6" fill="#dbeafe" stroke="#2563eb" /><text x="84" y="44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#1e3a8a">Tok 1: [a1, a2, b1, b2]</text>
+              <rect x="0" y="62" width="168" height="32" rx="6" fill="#dbeafe" stroke="#2563eb" /><text x="84" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#1e3a8a">Tok 2: [c1, c2, d1, d2]</text>
+              <rect x="0" y="100" width="168" height="32" rx="6" fill="#dbeafe" stroke="#2563eb" /><text x="84" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#1e3a8a">Tok 3: [e1, e2, f1, f2]</text>
+            </g>
+
+            <text x="234" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="#0284c7">.view(T, H, d_k) →</text>
+
+            <!-- Box 2: (T, H, d_k) -->
+            <g transform="translate(278, 46)">
+              <text x="108" y="14" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#0f172a">2. Sliced (T=3, H=2, d_k=2)</text>
+              <rect x="0" y="24" width="102" height="32" rx="6" fill="#2563eb" /><text x="51" y="44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#ffffff">H1: [a1, a2]</text>
+              <rect x="110" y="24" width="102" height="32" rx="6" fill="#ea580c" /><text x="161" y="44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#ffffff">H2: [b1, b2]</text>
+
+              <rect x="0" y="62" width="102" height="32" rx="6" fill="#2563eb" /><text x="51" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#ffffff">H1: [c1, c2]</text>
+              <rect x="110" y="62" width="102" height="32" rx="6" fill="#ea580c" /><text x="161" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#ffffff">H2: [d1, d2]</text>
+
+              <rect x="0" y="100" width="102" height="32" rx="6" fill="#2563eb" /><text x="51" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#ffffff">H1: [e1, e2]</text>
+              <rect x="110" y="100" width="102" height="32" rx="6" fill="#ea580c" /><text x="161" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#ffffff">H2: [f1, f2]</text>
+            </g>
+
+            <text x="546" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="#7c3aed">.transpose(1,2) →</text>
+
+            <!-- Box 3: (H, T, d_k) -->
+            <g transform="translate(604, 46)">
+              <text x="124" y="14" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#0f172a">3. Grouped by Head (H=2, T=3, d_k=2)</text>
+              <rect x="0" y="24" width="118" height="108" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+              <text x="59" y="42" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="800" fill="#1d4ed8">Head 1 Matrix</text>
+              <text x="59" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0f172a">Tok 1: [a1, a2]</text>
+              <text x="59" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0f172a">Tok 2: [c1, c2]</text>
+              <text x="59" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0f172a">Tok 3: [e1, e2]</text>
+
+              <rect x="132" y="24" width="118" height="108" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8" />
+              <text x="191" y="42" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="800" fill="#c2410c">Head 2 Matrix</text>
+              <text x="191" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0f172a">Tok 1: [b1, b2]</text>
+              <text x="191" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0f172a">Tok 2: [d1, d2]</text>
+              <text x="191" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0f172a">Tok 3: [f1, f2]</text>
+            </g>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 2:</strong> <code>view(B, T, H, d_k)</code> slices each token's own features cleanly into $H$
+            heads, and <code>transpose(1, 2)</code> gathers all tokens belonging to Head 1 into one contiguous matrix.
+          </figcaption>
+        </figure>
+
+        <!-- Trap-Buster Callout 1 -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">🚨 Trap-Buster ("Don't Fall For This!"): Never Do <code>Q.view(B, H, T, d_k)</code> Directly!</div>
+          <p>
+            This is the #1 silent PyTorch bug in student Transformer implementations! Memory is laid out token-by-token:
+            <code>[a1, a2, b1, b2, c1, c2, d1, d2, e1, e2, f1, f2]</code>. If you skip <code>.transpose(1, 2)</code> and
+            call <code>Q.view(B, 2, 3, 2)</code> directly, PyTorch grabs the first 6 numbers for Head 1:
+            <code>[[a1, a2], [b1, b2], [c1, c2]]</code>—<strong>scrambling Tok 1's Head 2 into Tok 2's slot!</strong>
+            PyTorch won't throw a shape error—your model will silently train on scrambled gibberish! Always do
+            <code>.view(B, T, H, d_k).transpose(1, 2)</code>.
+          </p>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            To run all $H$ heads in one GPU matrix multiply, slice the feature dimension first (<code>view(B, T, H, d_k)</code>)
+            and then swap Token and Head axes (<code>transpose(1, 2)</code>). Reverse both steps before multiplying by $W_O$.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 3: THE ORDER BLINDNESS PROBLEM
+           =================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <div class="layer-badge">Step 3 · The Hidden Blind Spot</div>
+        <h2>The Order Blindness Problem (Permutation Equivariance)</h2>
+
+        <p>
+          Wait—we just built Multi-Head Attention, so are we done? Try feeding these two sentences into pure Self-Attention:
+        </p>
+        <ul>
+          <li>Sentence A: <strong>"The dog chased the cat"</strong></li>
+          <li>Sentence B: <strong>"The cat chased the dog"</strong></li>
+        </ul>
+
+        <p>
+          Look at what Self-Attention computes for the word <code>"dog"</code> in both sentences: it dots <code>q_dog</code>
+          against the exact same bag of 5 Keys (<code>k_The, k_dog, k_chased, k_the, k_cat</code>), gets the exact same 5
+          Softmax percentages, and sums the exact same 5 Values! Whether <code>"dog"</code> sits at position 1 or position 4,
+          Self-Attention outputs the <strong>exact same vector</strong> for <code>"dog"</code>—just sitting in a different
+          row! Pure Self-Attention is a <em>bag of words</em>: mathematically, it is
+          <span class="glossary-term" data-def="Permutation Equivariance: if you shuffle the order of the input tokens, Self-Attention produces the exact same output vectors shuffled in the exact same way—it has zero awareness of sequence order.">permutation-equivariant</span>.
+        </p>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: 3-Line Matrix Proof of $\operatorname{Attn}(PX) = P\,\operatorname{Attn}(X)$</summary>
+          <div class="proof-body">
+            Let $P \in \{0,1\}^{T\times T}$ be any permutation matrix ($P^\top = P^{-1}$). Replacing $X$ with $PX$ gives
+            $Q' = PQ,\; K' = PK,\; V' = PV$:
+            $$\begin{aligned}
+            \operatorname{Attn}(PX)
+            &= \operatorname{Softmax}\!\left(\frac{(PQ)(PK)^\top}{\sqrt{d_k}}\right)(PV) \\
+            &= \operatorname{Softmax}\!\left(P\,\frac{QK^\top}{\sqrt{d_k}}\,P^\top\right)PV
+             = P\,\operatorname{Softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)P^\top P V
+             = P\,\operatorname{Attn}(X)
+            \end{aligned}$$
+            Because $P^\top P = I$, shuffling the inputs simply shuffles the exact same outputs!
+            <div class="proof-qed">∎</div>
+          </div>
+        </details>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Unlike an RNN that reads words one-by-one in order, Self-Attention looks at all words simultaneously like a set.
+            Without explicit position information, <em>"dog chased cat"</em> and <em>"cat chased dog"</em> look identical!
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 4: HOW DO WE ADD POSITION? (WATCH TWO NAIVE FIXES BREAK!)
+           =================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <div class="layer-badge">Step 4 · Break Two Naive Fixes First</div>
+        <h2>How Do We Add Position? From Broken Integers to Smooth Clock Hands</h2>
+
+        <p>
+          How should we stamp each word with its position $\text{pos} \in \{0, 1, 2, \dots\}$? Before jumping to sines and
+          cosines, let's try the <strong>two obvious naive ideas</strong> and watch both break:
+        </p>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">✗</span>
+            <strong>Two Naive Fixes That Break Immediately</strong>
+          </div>
+          <ul>
+            <li>
+              <strong>Naive Fix A — Add raw integers <code>0, 1, 2, ..., 500</code>:</strong>
+              Word embeddings have small entries around <code>[-1, +1]</code> (e.g., <code>E_cat = [0.5, -0.2]</code>).
+              At word #500, adding <code>500</code> turns <code>E_cat</code> into <code>[500.5, 499.8]</code>—completely
+              drowning out the word's meaning and blowing up dot products!
+            </li>
+            <li>
+              <strong>Naive Fix B — Normalize position to <code>[0, 1]</code> (divide by sentence length $T$):</strong>
+              Now values stay bounded, <em>but the step size breaks whenever sentence length changes!</em> Word #2 gets
+              <code>2/4 = 0.50</code> in a 4-word sentence, and <code>2/100 = 0.02</code> in a 100-word sentence—so the
+              model cannot learn what "1 word apart" means!
+            </li>
+          </ul>
+        </div>
+
+        <p>
+          <strong>The Breakthrough — Think of a Binary Counter!</strong>
+          How does a computer count to 8 using only bounded numbers between <code>0</code> and <code>1</code>, with a
+          fixed step size independent of sentence length? Look at a 3-bit binary counter:
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Position</th>
+                <th>Slow Bit (flips every 4)</th>
+                <th>Medium Bit (flips every 2)</th>
+                <th>Fast Bit (flips every 1)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">pos = 0</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td></tr>
+              <tr><td class="mono">pos = 1</td><td class="mono">0</td><td class="mono">0</td><td class="mono">1</td></tr>
+              <tr><td class="mono">pos = 2</td><td class="mono">0</td><td class="mono">1</td><td class="mono">0</td></tr>
+              <tr><td class="mono">pos = 3</td><td class="mono">0</td><td class="mono">1</td><td class="mono">1</td></tr>
+              <tr><td class="mono">pos = 4</td><td class="mono">1</td><td class="mono">0</td><td class="mono">0</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <span class="glossary-term" data-def="Sinusoidal Positional Encoding (Vaswani et al., 2017): stamps each position with sine/cosine waves at geometrically decreasing frequencies—a smooth, continuous, differentiable version of a binary counter.">Sinusoidal Positional Encoding</span>
+          is simply the <strong>smooth, continuous, differentiable version of that exact binary counter</strong>! Instead of
+          jerky <code>0/1</code> bits, each pair of dimensions $(2i, 2i+1)$ is a smooth clock hand $(\sin(\omega_i\,\text{pos}),\; \cos(\omega_i\,\text{pos}))$
+          always bounded in $[-1, +1]$—fast clocks on the left distinguish adjacent words, slow clocks on the right track
+          long-range paragraph order!
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Sinusoidal Positional Encoding</span>
+            <span class="eq-num-badge">Eq. (2) · Smooth Multi-Frequency Clocks</span>
+          </div>
+          <div class="eq-card-body">
+            $$PE(\text{pos}, 2i) = \sin\!\left(\frac{\text{pos}}{10000^{2i/D}}\right), \qquad
+            PE(\text{pos}, 2i+1) = \cos\!\left(\frac{\text{pos}}{10000^{2i/D}}\right), \qquad
+            X_{\text{pos}} = E_{\text{pos}} + P_{\text{pos}}$$
+            <div class="plain-english">
+              <strong>In words:</strong> Stamp every position with $D/2$ sine–cosine clock hands spinning from fast
+              ($\omega_0 = 1$) to ultra-slow ($\omega_{D/2-1} \approx 10^{-4}$), and add that vector element-by-element to
+              the word embedding.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Numerical Check ($D=4$)</td><td>At <code>pos=0</code>: <code>P_0 = [0, 1, 0, 1]</code>. At <code>pos=1</code> ($\omega_0=1, \omega_1=0.01$): <code>P_1 = [0.8415, 0.5403, 0.0100, 0.99995]</code>. Adding to <code>E_cat = [0.50, -0.20, 0.80, 0.10]</code> gives <code>X_1 = [1.3415, 0.3403, 0.8100, 1.1000]</code>.</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td>$E \in (T \times D)$, $P \in (T \times D) \implies X = E + P \in \mathbf{(T \times D)}$ (exact same shape!)</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>All entries stay strictly in $[-1, +1]$—never drowning out word embeddings or destabilizing dot-product gradients at long positions!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p>
+          <strong>The <span class="glossary-term" data-def="Unit-Circle Rotation Matrix R(φ): an orthogonal 2×2 matrix that spins any 2D vector by angle φ without changing its length, satisfying R(a)^T R(b) = R(b - a).">Unit-Circle Rotation</span> Magic:</strong> Moving $+k$ words forward turns every clock hand by the
+          <em>exact same fixed angle</em> $\omega_i k$ regardless of where you started:
+          $PE(\text{pos} + k) = R(\omega_i k)\,PE(\text{pos})$. That means a linear layer can detect "2 words to the left"
+          using one constant <span class="glossary-term" data-def="Linear Transformation: multiplying by a fixed matrix independent of starting position pos, allowing attention weights to easily learn fixed relative offsets like '2 words back'.">linear transformation</span> anywhere in the sentence!
+        </p>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: Angle-Addition Proof of Linear Relative Shifts</summary>
+          <div class="proof-body">
+            By the standard trig identities $\sin(a+b) = \sin a\cos b + \cos a\sin b$ and $\cos(a+b) = \cos a\cos b - \sin a\sin b$:
+            $$\begin{pmatrix} \sin(\omega(\text{pos}+k)) \\ \cos(\omega(\text{pos}+k)) \end{pmatrix}
+            = \underbrace{\begin{pmatrix} \cos(\omega k) & \sin(\omega k) \\ -\sin(\omega k) & \cos(\omega k) \end{pmatrix}}_{R(\omega k)\text{ — depends ONLY on offset }k!}
+              \begin{pmatrix} \sin(\omega\,\text{pos}) \\ \cos(\omega\,\text{pos}) \end{pmatrix}$$
+            <div class="proof-qed">∎</div>
+          </div>
+        </details>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Raw integers explode; normalized `[0, 1]` positions break when sentence length changes. Sinusoidal PE solves
+            both by acting like a smooth multi-speed binary clock bounded in $[-1, 1]$ where every $+k$ shift is a fixed rotation.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 5: FOUR POSITIONAL METHODS SIDE-BY-SIDE & ROPE
+           =================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <div class="layer-badge">Step 5 · The Complete Positional Landscape (§13–§15)</div>
+        <h2>The Four Positional Methods Side-by-Side (And Where Each Plugs In)</h2>
+
+        <p>
+          Sinusoidal PE started it all in 2017, and three successors evolved to fix its limitations. Knowing <em>where each
+          method plugs into attention</em> makes the entire modern Transformer landscape click at once:
+        </p>
+
+        <ol>
+          <li>
+            <strong><span class="glossary-term" data-def="Learned Absolute Positional Embeddings (BERT, GPT-2): a trainable lookup table P of shape [L_max, D] added to token embeddings. Simple and flexible, but cannot extrapolate beyond L_max.">Learned Absolute Table</span> (BERT, GPT-2):</strong>
+            Simply make $P \in \mathbb{R}^{L_{\max} \times D}$ a trainable embedding table learned by gradient descent. Very
+            easy, but completely locked to maximum length $L_{\max}$ (e.g., 1024 in GPT-2).
+          </li>
+          <li>
+            <strong><span class="glossary-term" data-def="Relative Positional Bias (T5, ALiBi): skips modifying X and instead adds a learned or fixed offset bonus b_{i-j} directly to the attention score matrix S before Softmax.">Relative Positional Bias</span> (T5, Transformer-XL):</strong>
+            Instead of adding position to $X$, add a scalar bias $b_{i-j}$ directly to the attention score:
+            $e_{ij} = \frac{\mathbf{q}_i^\top \mathbf{k}_j}{\sqrt{d_k}} + b_{i-j}$. Every diagonal of the $T\times T$ bias
+            matrix shares one constant offset value (a <span class="glossary-term" data-def="Toeplitz Matrix: a matrix where every descending diagonal from left to right is constant—meaning entry (i, j) depends only on the offset (i - j).">Toeplitz matrix</span>):
+            for example, <code>"1 word behind me" (i-j = 1)</code> always gets <code>+0.9</code>, while <code>"same word" (i-j = 0)</code> gets <code>+0.2</code>.
+          </li>
+          <li>
+            <strong><span class="glossary-term" data-def="RoPE (Rotary Position Embedding — Llama, Qwen, DeepSeek): rotates 2D pairs of Query q_m by angle m*theta and Key k_n by angle n*theta so their dot product depends strictly on relative distance (n - m).">RoPE — Rotary Position Embeddings</span> (Llama, Qwen, DeepSeek):</strong>
+            Instead of adding position vectors to $X$ (which mixes word meaning with position noise), rotate each 2D pair of
+            Query $\mathbf{q}_m$ by angle $m\theta$ and Key $\mathbf{k}_n$ by angle $n\theta$ <em>right before</em> the dot product!
+          </li>
+        </ol>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>RoPE 2D Relative-Distance Identity</span>
+            <span class="eq-num-badge">Eq. (3) · Modern Standard</span>
+          </div>
+          <div class="eq-card-body">
+            $$(R_{m\theta}\,\mathbf{q}_m)^\top (R_{n\theta}\,\mathbf{k}_n) = \mathbf{q}_m^\top R_{(n - m)\theta}\,\mathbf{k}_n,
+            \qquad R_\phi = \begin{pmatrix} \cos\phi & -\sin\phi \\ \sin\phi & \cos\phi \end{pmatrix}$$
+            <div class="plain-english">
+              <strong>In words:</strong> Rotating Query by $m\theta$ and Key by $n\theta$ makes their dot product depend
+              <em>strictly</em> on how many steps apart they are $(n - m)$—absolute positions cancel out completely!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Numerical Check</td><td>Take $\mathbf{q}=[1.0, 0.5]$, $\mathbf{k}=[0.4, 1.2]$, $\theta=0.5$. At <code>(m=2, n=5)</code>: dot $= \mathbf{-0.926758}$. Shift both by $+5$ to <code>(m=7, n=10)</code>: dot $= \mathbf{-0.926758}$ ✓ Identical!</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td>Rotates pairs inside $Q, K \in (B, H, T, d_k)$ in-place; zero extra parameters!</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>Orthogonal rotations preserve vector norm ($\|R_\phi \mathbf{q}\|_2 = \|\mathbf{q}\|_2$) and gradient norm—no scale distortion even at 128k context!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SVG 3: Exact Injection Point of All 4 Positional Methods -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Where the four positional encoding methods plug into attention">
+            <rect width="880" height="230" rx="14" fill="#f8fafc" />
+            <text x="440" y="25" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0f172a">
+              Figure 3 — Where Each Positional Method Plugs Into the Attention Pipeline
+            </text>
+
+            <!-- Main Pipeline Row -->
+            <rect x="22" y="100" width="110" height="44" rx="8" fill="#0f172a" />
+            <text x="77" y="126" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#ffffff">Embed E</text>
+
+            <line x1="132" y1="122" x2="178" y2="122" stroke="#334155" stroke-width="2" />
+            <circle cx="192" cy="122" r="14" fill="#0d9488" />
+            <text x="192" y="127" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="800" fill="#ffffff">+</text>
+
+            <!-- Injection 1 & 2: Sinusoidal / Learned -->
+            <rect x="116" y="42" width="154" height="36" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6" />
+            <text x="193" y="58" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="800" fill="#0f766e">1. Sinusoidal / 2. Learned</text>
+            <text x="193" y="71" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#475569">Add P BEFORE Q,K,V</text>
+            <line x1="192" y1="78" x2="192" y2="108" stroke="#0d9488" stroke-width="2" />
+
+            <line x1="206" y1="122" x2="254" y2="122" stroke="#334155" stroke-width="2" />
+
+            <!-- Project Q, K, V -->
+            <rect x="254" y="96" width="132" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="320" y="118" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#1d4ed8">Project Q, K, V</text>
+            <text x="320" y="135" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#475569">W_Q, W_K, W_V</text>
+
+            <line x1="386" y1="122" x2="438" y2="122" stroke="#2563eb" stroke-width="2" />
+
+            <!-- Injection 3: RoPE on Q, K only -->
+            <rect x="372" y="166" width="166" height="44" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+            <text x="455" y="184" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="800" fill="#1d4ed8">3. RoPE (Rotate Q &amp; K)</text>
+            <text x="455" y="199" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1e3a8a">Never rotate V!</text>
+            <line x1="455" y1="166" x2="455" y2="122" stroke="#2563eb" stroke-width="2" stroke-dasharray="4 3" />
+
+            <!-- Scores Q K^T / sqrt(dk) -->
+            <rect x="480" y="96" width="136" height="52" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8" />
+            <text x="548" y="118" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#c2410c">Scores QK^T / √d_k</text>
+            <text x="548" y="135" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#475569">Shape: [T, T]</text>
+
+            <line x1="616" y1="122" x2="660" y2="122" stroke="#ea580c" stroke-width="2" />
+            <circle cx="674" cy="122" r="14" fill="#7c3aed" />
+            <text x="674" y="127" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="800" fill="#ffffff">+</text>
+
+            <!-- Injection 4: Relative Bias -->
+            <rect x="594" y="42" width="160" height="36" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6" />
+            <text x="674" y="58" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="800" fill="#6d28d9">4. Relative Bias (T5/ALiBi)</text>
+            <text x="674" y="71" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#475569">Add b_{i-j} to Scores</text>
+            <line x1="674" y1="78" x2="674" y2="108" stroke="#7c3aed" stroke-width="2" />
+
+            <line x1="688" y1="122" x2="724" y2="122" stroke="#7c3aed" stroke-width="2" />
+
+            <!-- Softmax @ V -->
+            <rect x="724" y="96" width="136" height="52" rx="8" fill="#7c3aed" />
+            <text x="792" y="118" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#ffffff">Softmax → × V</text>
+            <text x="792" y="135" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#ede9fe">Output [T, d_k]</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 3:</strong> Exact injection point of all four positional methods: Absolute (Sinusoidal/Learned) adds
+            before projection; RoPE rotates $Q$ and $K$ after projection; Relative Bias adds $b_{i-j}$ directly to scores.
+          </figcaption>
+        </figure>
+
+        <!-- Trap-Buster Callout 2 -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">🚨 Trap-Buster ("Don't Fall For This!"): Why RoPE Rotates $Q$ and $K$ Only — NEVER $V$!</div>
+          <p>
+            RoPE's rotation trick only cancels absolute position inside a <em>dot product</em> ($(R_m q)^\top (R_n k) = q^\top R_{n-m} k$).
+            Values $V$ are never dotted—they are weighted and summed straight into the output! If you rotated $V$ by absolute
+            angle $n\theta$, the word <code>"apple"</code> would carry a different meaning vector at position 3 vs. position 40,
+            corrupting downstream layers!
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Where It Plugs In</th>
+                <th>Absolute or Relative?</th>
+                <th>Key Strength / Limit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Sinusoidal PE</strong> (2017)</td><td>$X = E + P$</td><td>Absolute (linear shifts)</td><td>Zero learned params; degrades far past train length</td></tr>
+              <tr><td><strong>Learned Table</strong> (BERT/GPT-2)</td><td>$X = E + P$</td><td>Absolute</td><td>Simple &amp; flexible; hard cap at $L_{\max}$</td></tr>
+              <tr><td><strong>Relative Bias</strong> (T5/ALiBi)</td><td>$S + B_{i-j}$</td><td>Relative</td><td>Clean distance bias; ALiBi extrapolates cleanly</td></tr>
+              <tr><td><strong>RoPE</strong> (Llama/Qwen/DeepSeek)</td><td>Rotate $Q, K$</td><td>Relative via rotation</td><td>Exact $(n-m)$ dot product, norm-preserving, 2026 standard</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Consolidated Part I Mental Model (Steps 1-9) -->
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">🗺️ Consolidated Part I Mental Model (Lessons 2.1 + 2.2 on One Card)</div>
+          <p>
+            You have now mastered <strong>all of Part I</strong> of the Transformer! Trace the 9 steps from raw embeddings to
+            Multi-Head output: <strong>(1)</strong> Word embedding $E$ + <strong>(2)</strong> Position ($P$, or RoPE/Bias later)
+            → <strong>(3)</strong> Project $Q, K, V$ → <strong>(4)</strong> Split into $H$ heads (<code>view → transpose</code>)
+            → <strong>(5)</strong> Score $QK^\top / \sqrt{d_k}$ → <strong>(6)</strong> Stable Softmax → <strong>(7)</strong>
+            Mix $A V$ → <strong>(8)</strong> Concat all $H$ heads → <strong>(9)</strong> Output mixer $W_O$.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 6: INTERACTIVE "BREAK IT YOURSELF" LAB
+           =================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <div class="layer-badge">Step 6 · Interactive "Break It Yourself" Lab</div>
+        <h2>Multi-Head Specialist &amp; Position / RoPE Playground</h2>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 2.2 Interactive Tabs">
+            <button type="button" class="sim-tab-btn active" data-tab="mha" role="tab">Tab 1 · 1 Head (Muddy) vs. 2 Specialist Heads</button>
+            <button type="button" class="sim-tab-btn" data-tab="pos" role="tab">Tab 2 · Order Blindness &amp; RoPE Dial</button>
+          </div>
+
+          <!-- TAB 1: Single-Head vs Multi-Head -->
+          <div class="sim-tab-pane active" id="pane-mha">
+            <div class="sim-toolbar">
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn active" data-mode="single">1 Head (Muddy Blend)</button>
+                <button type="button" class="sim-btn" data-mode="multi">2 Specialist Heads (Agent + Target)</button>
+              </div>
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn active" data-word="2">Focus: "chased"</button>
+                <button type="button" class="sim-btn" data-word="1">Focus: "cat"</button>
+                <button type="button" class="sim-btn" data-word="4">Focus: "mouse"</button>
+              </div>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="mha-canvas" width="760" height="310"></canvas>
+            </div>
+            <p class="sim-hint" id="mha-readout"></p>
+          </div>
+
+          <!-- TAB 2: Position Encoding & RoPE Dial -->
+          <div class="sim-tab-pane" id="pane-pos">
+            <div class="sim-toolbar">
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn active" data-pe="off">PE: OFF (Order Blind!)</button>
+                <button type="button" class="sim-btn" data-pe="int">PE: Raw Integers (Broken!)</button>
+                <button type="button" class="sim-btn" data-pe="sin">PE: Sinusoidal ✓</button>
+                <button type="button" class="sim-btn" id="swap-btn">Swap "dog" &amp; "cat"</button>
+              </div>
+              <div class="sim-control-group">
+                <label class="sim-label" for="r-m">RoPE $m$: <strong id="r-m-val">2</strong></label>
+                <div class="slider-row"><input type="range" id="r-m" min="0" max="18" step="1" value="2" /></div>
+              </div>
+              <div class="sim-control-group">
+                <label class="sim-label" for="r-n">RoPE $n$: <strong id="r-n-val">5</strong></label>
+                <div class="slider-row"><input type="range" id="r-n" min="0" max="18" step="1" value="5" /></div>
+              </div>
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn" id="shift1-btn">Shift Both (+1)</button>
+              </div>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="pos-canvas" width="760" height="310"></canvas>
+            </div>
+            <p class="sim-hint" id="pos-readout"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 7: LINE-MAPPED PYTORCH CODE + 6 CONCEPT CHECKS
+           =================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <div class="layer-badge">Step 7 · Clean PyTorch Implementation &amp; Concept Checks</div>
+        <h2>From-Scratch Multi-Head Attention, Sinusoidal PE &amp; 2D RoPE</h2>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">mha_and_positions.py — Batched MultiHeadAttention, Sinusoidal PE &amp; RoPE</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class MultiHeadAttention(nn.Module):
+    """Eq. (1): Batched Multi-Head Attention using the safe view -> transpose trick."""
+    def __init__(self, d_model: int, num_heads: int):
+        super().__init__()
+        assert d_model % num_heads == 0
+        self.H = num_heads
+        self.d_k = d_model // num_heads
+        self.W_q = nn.Linear(d_model, d_model, bias=False)          # [D -> D]
+        self.W_k = nn.Linear(d_model, d_model, bias=False)          # [D -> D]
+        self.W_v = nn.Linear(d_model, d_model, bias=False)          # [D -> D]
+        self.W_o = nn.Linear(d_model, d_model, bias=False)          # [D -> D]
+
+    def forward(self, x: torch.Tensor):
+        B, T, D = x.shape                                           # e.g. (2, 5, 512)
+        # SAFE: slice D -> (H, d_k) FIRST, then swap T and H!
+        Q = self.W_q(x).view(B, T, self.H, self.d_k).transpose(1, 2)  # (B, H, T, d_k)
+        K = self.W_k(x).view(B, T, self.H, self.d_k).transpose(1, 2)  # (B, H, T, d_k)
+        V = self.W_v(x).view(B, T, self.H, self.d_k).transpose(1, 2)  # (B, H, T, d_k)
+
+        scores = (Q @ K.transpose(-2, -1)) / math.sqrt(self.d_k)    # (B, H, T, T)
+        attn = F.softmax(scores, dim=-1)                            # (B, H, T, T)
+        out = attn @ V                                              # (B, H, T, d_k)
+
+        # Merge heads back: (B, H, T, d_k) -> (B, T, H, d_k) -> (B, T, D)
+        merged = out.transpose(1, 2).contiguous().view(B, T, D)     # (B, T, D)
+        return self.W_o(merged), attn                               # (B, T, D)
+
+
+def sinusoidal_pe(max_len: int, d_model: int) -> torch.Tensor:
+    """Eq. (2): Multi-frequency sine/cosine clock table of shape (max_len, d_model)."""
+    pos = torch.arange(max_len, dtype=torch.float32).unsqueeze(1)   # (L, 1)
+    div = torch.exp(torch.arange(0, d_model, 2, dtype=torch.float32) * (-math.log(10000.0) / d_model))
+    pe = torch.zeros(max_len, d_model)
+    pe[:, 0::2] = torch.sin(pos * div)                              # even dims: sin
+    pe[:, 1::2] = torch.cos(pos * div)                              # odd dims: cos
+    return pe                                                       # (max_len, d_model)
+
+
+def apply_rope_2d(v: torch.Tensor, pos: int, theta: float = 0.5) -> torch.Tensor:
+    """Eq. (3): Rotate a 2D vector v by angle (pos * theta)."""
+    ang = pos * theta
+    c, s = math.cos(ang), math.sin(ang)
+    return torch.tensor([c * v[0] - s * v[1], s * v[0] + c * v[1]])
+
+
+if __name__ == "__main__":
+    mha = MultiHeadAttention(d_model=512, num_heads=8)
+    x = torch.randn(2, 5, 512) + sinusoidal_pe(5, 512)
+    y, weights = mha(x)
+    assert y.shape == (2, 5, 512) and weights.shape == (2, 8, 5, 5)
+
+    # Verify RoPE shift invariance: (m=2, n=5) vs (m=7, n=10)
+    q, k = torch.tensor([1.0, 0.5]), torch.tensor([0.4, 1.2])
+    dot_a = torch.dot(apply_rope_2d(q, 2), apply_rope_2d(k, 5))
+    dot_b = torch.dot(apply_rope_2d(q, 7), apply_rope_2d(k, 10))
+    assert torch.allclose(dot_a, dot_b, atol=1e-6)</code></pre>
+        </div>
+
+        <h3>Six Calm Concept Checks (Part I Mastery Review)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q1.</span> Why does splitting a 512-dim attention layer into 8 heads of 64 NOT increase parameter count or dot-product FLOPs?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Because each head receives a $d_k = D/H = 64$-dim slice instead of the full $512$-dim vector! Summing $8$ heads of width $64$ uses $8 \times (512 \times 64) = 512^2$ weights and $8 \times 64 = 512$ multiplies per dot product—identical to a single $512$-dim head, while allowing 8 distinct Softmax patterns simultaneously.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q2.</span> Why does calling <code>Q.view(B, H, T, d_k)</code> without <code>.transpose(1, 2)</code> silently break Multi-Head Attention?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              The projected tensor <code>(B, T, D)</code> stores all $D$ features of Token 1 contiguously before Token 2. Reshaping directly into <code>(B, H, T, d_k)</code> reads across token boundaries and mixes features from different words into the wrong head and wrong token slots—without raising any PyTorch error! You must slice <code>(B, T, H, d_k)</code> first, then <code>.transpose(1, 2)</code>.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q3.</span> Why do both naive positional fixes—raw integers <code>0, 1, 2, ...</code> and normalized <code>[0, 1]</code> fractions—fail?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Raw integers grow unboundedly (e.g., 500), drowning out small word embeddings (~0.5) and blowing up dot products. Normalized <code>pos / T</code> fractions stay bounded, but change the numerical distance between adjacent words every time the sentence length $T$ changes!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q4.</span> How does Sinusoidal Positional Encoding represent both nearby word order and long-range paragraph order?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Just like a binary counter, its early dimensions spin at high frequencies ($\omega_0 = 1$) to tell position 1 from position 2, while its later dimensions spin slowly ($\omega \approx 10^{-4}$) to distinguish position 10 from position 500—all bounded cleanly in $[-1, +1]$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q5.</span> How does RoPE make relative distance $(n - m)$ enter the Query–Key dot product without adding anything to $X$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              RoPE rotates 2D pairs of $\mathbf{q}_m$ by $m\theta$ and $\mathbf{k}_n$ by $n\theta$. Because rotation matrices are orthogonal ($R_{m\theta}^\top = R_{-m\theta}$), the inner product simplifies to $(R_{m\theta}\mathbf{q}_m)^\top (R_{n\theta}\mathbf{k}_n) = \mathbf{q}_m^\top R_{(n-m)\theta}\mathbf{k}_n$, depending strictly on the relative offset $(n - m)$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q6.</span> Why does RoPE rotate $Q$ and $K$, but NEVER $V$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Rotation cancellation only happens inside the Query–Key dot product. Values $V$ are averaged directly into the output vector—rotating $V$ by absolute position $n\theta$ would distort every word's semantic meaning based on where it appeared in the text.
+            </div>
+          </details>
+        </div>
+
+        <div class="intuition-bridge" style="margin-top:1.5rem;">
+          <div class="intuition-bridge-title">➡️ What Comes Next?</div>
+          <p>
+            Part I is complete! In <strong>Lesson 2.3 (Inside the Transformer Block &amp; Encoder)</strong>, we wrap Multi-Head
+            Attention inside a full Transformer block with <strong>Layer Normalization</strong>, <strong>Residual Highways</strong>,
+            and the <strong>Position-Wise FFN</strong>. Return to the <a href="index.html">Unit 02 Hub</a> anytime to track your progress!
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Lesson 2.2 — Multi-Head Attention &amp; Positional Encoding · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Unit 02 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // Tabs
+      const tabBtns = Array.from(document.querySelectorAll('.sim-tab-btn'));
+      const panes = { mha: document.getElementById('pane-mha'), pos: document.getElementById('pane-pos') };
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-tab');
+          tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          Object.keys(panes).forEach((k) => panes[k].classList.toggle('active', k === t));
+          if (t === 'mha') drawMHA();
+          else drawPos();
+        });
+      });
+
+      // --- TAB 1: Single-Head vs 2 Specialist Heads ---
+      const mhaCanvas = document.getElementById('mha-canvas');
+      const mCtx = mhaCanvas.getContext('2d');
+      const mhaReadout = document.getElementById('mha-readout');
+      const mhaWords = ['The', 'cat', 'chased', 'the', 'mouse'];
+      let mhaMode = 'single';
+      let focusIdx = 2;
+
+      const WEIGHTS_SINGLE = {
+        2: [0.04, 0.45, 0.06, 0.04, 0.41],
+        1: [0.22, 0.48, 0.18, 0.04, 0.08],
+        4: [0.05, 0.12, 0.24, 0.19, 0.40]
+      };
+      const WEIGHTS_H1 = {
+        2: [0.04, 0.82, 0.06, 0.03, 0.05],
+        1: [0.35, 0.55, 0.06, 0.02, 0.02],
+        4: [0.03, 0.14, 0.68, 0.05, 0.10]
+      };
+      const WEIGHTS_H2 = {
+        2: [0.03, 0.06, 0.07, 0.04, 0.80],
+        1: [0.05, 0.18, 0.65, 0.04, 0.08],
+        4: [0.02, 0.05, 0.10, 0.28, 0.55]
+      };
+
+      function drawArcs(ctx, srcX, ys, weights, xs, color, above) {
+        weights.forEach((w, i) => {
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = Math.max(0.12, w);
+          ctx.lineWidth = 1.5 + 7.5 * w;
+          ctx.beginPath();
+          const dstX = xs[i];
+          const midX = (srcX + dstX) / 2;
+          const h = (above ? -1 : 1) * (28 + Math.abs(dstX - srcX) * 0.18);
+          ctx.moveTo(srcX, ys);
+          ctx.quadraticCurveTo(midX, ys + h, dstX, ys);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
+      }
+
+      function drawMHA() {
+        const W = mhaCanvas.width, H = mhaCanvas.height;
+        mCtx.clearRect(0, 0, W, H);
+        mCtx.fillStyle = '#ffffff';
+        mCtx.fillRect(0, 0, W, H);
+
+        mCtx.fillStyle = '#0f172a';
+        mCtx.font = '800 13px system-ui, sans-serif';
+        mCtx.textAlign = 'center';
+        mCtx.fillText(
+          mhaMode === 'single'
+            ? '1 Head Only: One Softmax Blurs "cat" & "mouse" Together'
+            : '2 Specialist Heads: Head 1 (Blue, Top = Agent) + Head 2 (Orange, Bottom = Target)',
+          W / 2, 24
+        );
+
+        const pillW = 104, pillH = 36, gap = 24;
+        const startX = (W - (5 * pillW + 4 * gap)) / 2;
+        const py = 128;
+        const centers = mhaWords.map((_, i) => startX + i * (pillW + gap) + pillW / 2);
+        const srcX = centers[focusIdx];
+
+        if (mhaMode === 'single') {
+          drawArcs(mCtx, srcX, py, WEIGHTS_SINGLE[focusIdx], centers, '#7c3aed', true);
+        } else {
+          drawArcs(mCtx, srcX, py, WEIGHTS_H1[focusIdx], centers, '#2563eb', true);
+          drawArcs(mCtx, srcX, py + pillH, WEIGHTS_H2[focusIdx], centers, '#ea580c', false);
+        }
+
+        mhaWords.forEach((word, i) => {
+          const x = startX + i * (pillW + gap);
+          mCtx.fillStyle = i === focusIdx ? '#2563eb' : '#f1f5f9';
+          mCtx.strokeStyle = i === focusIdx ? '#1d4ed8' : '#cbd5e1';
+          mCtx.lineWidth = i === focusIdx ? 2 : 1.4;
+          mCtx.beginPath(); mCtx.roundRect(x, py, pillW, pillH, 8); mCtx.fill(); mCtx.stroke();
+          mCtx.fillStyle = i === focusIdx ? '#ffffff' : '#0f172a';
+          mCtx.font = '800 12px system-ui, sans-serif';
+          mCtx.textAlign = 'center';
+          mCtx.fillText(word, x + pillW / 2, py + 22);
+
+          mCtx.font = '700 10px ui-monospace, monospace';
+          if (mhaMode === 'single') {
+            mCtx.fillStyle = '#6d28d9';
+            mCtx.fillText((WEIGHTS_SINGLE[focusIdx][i] * 100).toFixed(0) + '%', x + pillW / 2, py + 54);
+          } else {
+            mCtx.fillStyle = '#2563eb';
+            mCtx.fillText('H1: ' + (WEIGHTS_H1[focusIdx][i] * 100).toFixed(0) + '%', x + pillW / 2, py - 8);
+            mCtx.fillStyle = '#ea580c';
+            mCtx.fillText('H2: ' + (WEIGHTS_H2[focusIdx][i] * 100).toFixed(0) + '%', x + pillW / 2, py + 56);
+          }
+        });
+
+        // Bottom output card
+        mCtx.fillStyle = mhaMode === 'single' ? '#fff1f2' : '#f0fdfa';
+        mCtx.strokeStyle = mhaMode === 'single' ? '#fecdd3' : '#99f6e4';
+        mCtx.lineWidth = 1.5;
+        mCtx.fillRect(72, 232, 616, 58);
+        mCtx.strokeRect(72, 232, 616, 58);
+        mCtx.textAlign = 'center';
+        mCtx.font = '800 11.5px ui-monospace, monospace';
+        mCtx.fillStyle = mhaMode === 'single' ? '#be123c' : '#0f766e';
+        if (mhaMode === 'single') {
+          mCtx.fillText('Output("chased") ≈ [0.45 cat, 0.41 mouse]  →  MUDDY! Who chased whom?', W / 2, 256);
+          mCtx.font = '600 10.5px system-ui, sans-serif';
+          mCtx.fillStyle = '#475569';
+          mCtx.fillText('Click "2 Specialist Heads" above to see Head 1 & Head 2 separate Agent from Target!', W / 2, 276);
+        } else {
+          mCtx.fillText('Concat(H1, H2) = [0.82 cat, 0.05 mouse | 0.06 cat, 0.80 mouse]  →  CRISP!', W / 2, 256);
+          mCtx.font = '600 10.5px system-ui, sans-serif';
+          mCtx.fillStyle = '#475569';
+          mCtx.fillText('Columns 1–2 cleanly store Agent (cat); Columns 3–4 cleanly store Target (mouse)!', W / 2, 276);
+        }
+
+        mhaReadout.textContent = mhaMode === 'single'
+          ? 'With 1 head, "chased" puts nearly equal weight on "cat" (45%) and "mouse" (41%) inside the same vector slots.'
+          : 'With 2 heads, Head 1 (Blue) locks onto "cat" (82%) while Head 2 (Orange) locks onto "mouse" (80%) in separate subspaces!';
+      }
+
+      document.querySelectorAll('[data-mode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          mhaMode = b.getAttribute('data-mode');
+          document.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('active', x === b));
+          drawMHA();
+        });
+      });
+      document.querySelectorAll('[data-word]').forEach((b) => {
+        b.addEventListener('click', () => {
+          focusIdx = Number(b.getAttribute('data-word'));
+          document.querySelectorAll('[data-word]').forEach((x) => x.classList.toggle('active', x === b));
+          drawMHA();
+        });
+      });
+
+      // --- TAB 2: Order Blindness + RoPE Dial ---
+      const posCanvas = document.getElementById('pos-canvas');
+      const pCtx = posCanvas.getContext('2d');
+      const posReadout = document.getElementById('pos-readout');
+      const rmS = document.getElementById('r-m');
+      const rnS = document.getElementById('r-n');
+
+      let peMode = 'off';
+      let swapped = false;
+
+      function rot2(v, a) {
+        const c = Math.cos(a), s = Math.sin(a);
+        return [c * v[0] - s * v[1], s * v[0] + c * v[1]];
+      }
+
+      function drawPos() {
+        const m = Number(rmS.value), n = Number(rnS.value);
+        document.getElementById('r-m-val').textContent = String(m);
+        document.getElementById('r-n-val').textContent = String(n);
+
+        const W = posCanvas.width, H = posCanvas.height;
+        pCtx.clearRect(0, 0, W, H);
+        pCtx.fillStyle = '#ffffff';
+        pCtx.fillRect(0, 0, W, H);
+
+        // LEFT HALF: Order Blindness / PE Test
+        const sent = swapped ? 'The cat chased the dog' : 'The dog chased the cat';
+        const dogPos = swapped ? 4 : 1;
+        const baseDog = [0.80, 0.20];
+        let dogOut;
+        if (peMode === 'off') dogOut = [0.80, 0.20];
+        else if (peMode === 'int') dogOut = [0.80 + dogPos * 50, 0.20 + dogPos * 50];
+        else dogOut = [0.80 + Math.sin(dogPos), 0.20 + Math.cos(dogPos)];
+
+        pCtx.fillStyle = '#f8fafc';
+        pCtx.strokeStyle = '#cbd5e1';
+        pCtx.lineWidth = 1.4;
+        pCtx.fillRect(18, 20, 360, 270);
+        pCtx.strokeRect(18, 20, 360, 270);
+
+        pCtx.fillStyle = '#0f172a';
+        pCtx.font = '800 12.5px system-ui, sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.fillText('Order Blindness Test', 198, 44);
+
+        pCtx.fillStyle = '#dbeafe';
+        pCtx.fillRect(36, 58, 324, 34);
+        pCtx.fillStyle = '#1e3a8a';
+        pCtx.font = '800 12px ui-monospace, monospace';
+        pCtx.fillText('"' + sent + '"', 198, 80);
+
+        pCtx.textAlign = 'left';
+        pCtx.fillStyle = '#475569';
+        pCtx.font = '700 11px ui-monospace, monospace';
+        pCtx.fillText('Position of "dog": pos = ' + dogPos, 38, 118);
+        pCtx.fillText('Raw Embedding E_dog = [0.80, 0.20]', 38, 140);
+
+        const boxCol = peMode === 'sin' ? '#f0fdfa' : '#fff1f2';
+        const brdCol = peMode === 'sin' ? '#0d9488' : '#e11d48';
+        pCtx.fillStyle = boxCol;
+        pCtx.strokeStyle = brdCol;
+        pCtx.fillRect(36, 158, 324, 114);
+        pCtx.strokeRect(36, 158, 324, 114);
+
+        pCtx.fillStyle = peMode === 'sin' ? '#0f766e' : '#be123c';
+        pCtx.font = '800 12px ui-monospace, monospace';
+        pCtx.fillText('Vector("dog") = [' + dogOut[0].toFixed(2) + ', ' + dogOut[1].toFixed(2) + ']', 50, 188);
+
+        pCtx.font = '600 10.5px system-ui, sans-serif';
+        pCtx.fillStyle = '#334155';
+        if (peMode === 'off') {
+          pCtx.fillText('Click "Swap" → Vector("dog") NEVER CHANGES!', 50, 218);
+          pCtx.fillText('Pure self-attention cannot tell dog vs cat order.', 50, 238);
+        } else if (peMode === 'int') {
+          pCtx.fillText('BROKEN! Adding raw integer position explodes', 50, 218);
+          pCtx.fillText('and completely drowns out [0.80, 0.20]!', 50, 238);
+        } else {
+          pCtx.fillText('CLEAN! Sinusoidal PE changes Vector("dog")', 50, 218);
+          pCtx.fillText('when swapped while staying bounded in [-2, +2]!', 50, 238);
+        }
+
+        // RIGHT HALF: RoPE 2D Rotation Dial
+        const cx = 566, cy = 148, R = 82;
+        pCtx.fillStyle = '#f8fafc';
+        pCtx.strokeStyle = '#cbd5e1';
+        pCtx.fillRect(394, 20, 348, 270);
+        pCtx.strokeRect(394, 20, 348, 270);
+
+        pCtx.fillStyle = '#0f172a';
+        pCtx.font = '800 12.5px system-ui, sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.fillText('RoPE 2D Dial (Shift Both +1!)', cx, 44);
+
+        pCtx.strokeStyle = '#cbd5e1';
+        pCtx.lineWidth = 1.3;
+        pCtx.beginPath(); pCtx.arc(cx, cy, R, 0, Math.PI * 2); pCtx.stroke();
+
+        const qm = rot2([1.0, 0.5], m * 0.5);
+        const kn = rot2([0.4, 1.2], n * 0.5);
+        const dot = qm[0] * kn[0] + qm[1] * kn[1];
+        const qNorm = Math.hypot(qm[0], qm[1]), kNorm = Math.hypot(kn[0], kn[1]);
+
+        function arrow(vx, vy, nrm, col, lbl) {
+          const x1 = cx + (vx / nrm) * R, y1 = cy - (vy / nrm) * R;
+          pCtx.strokeStyle = col; pCtx.fillStyle = col; pCtx.lineWidth = 3;
+          pCtx.beginPath(); pCtx.moveTo(cx, cy); pCtx.lineTo(x1, y1); pCtx.stroke();
+          pCtx.font = '800 11px ui-monospace, monospace';
+          pCtx.fillText(lbl, cx + (vx / nrm) * (R + 18), cy - (vy / nrm) * (R + 18) + 4);
+        }
+        arrow(qm[0], qm[1], qNorm, '#2563eb', 'q_' + m);
+        arrow(kn[0], kn[1], kNorm, '#ea580c', 'k_' + n);
+
+        pCtx.fillStyle = '#ede9fe';
+        pCtx.fillRect(412, 244, 312, 34);
+        pCtx.fillStyle = '#6d28d9';
+        pCtx.font = '800 11.5px ui-monospace, monospace';
+        pCtx.fillText('n - m = ' + (n - m) + '  |  q_m · k_n = ' + dot.toFixed(6), cx, 265);
+
+        posReadout.innerHTML = 'Left: Click <strong>Swap "dog" &amp; "cat"</strong> under each PE mode. Right: Click <strong>Shift Both (+1)</strong>—both arrows spin together, while <code>q_m · k_n = ' + dot.toFixed(6) + '</code> stays frozen!';
+      }
+
+      document.querySelectorAll('[data-pe]').forEach((b) => {
+        b.addEventListener('click', () => {
+          peMode = b.getAttribute('data-pe');
+          document.querySelectorAll('[data-pe]').forEach((x) => x.classList.toggle('active', x === b));
+          drawPos();
+        });
+      });
+      document.getElementById('swap-btn').addEventListener('click', () => { swapped = !swapped; drawPos(); });
+      document.getElementById('shift1-btn').addEventListener('click', () => {
+        const m = Number(rmS.value), n = Number(rnS.value);
+        rmS.value = String((m + 1) % 19);
+        rnS.value = String((n + 1) % 19);
+        drawPos();
+      });
+      rmS.addEventListener('input', drawPos);
+      rnS.addEventListener('input', drawPos);
+
+      drawMHA();
+      drawPos();
+    })();
+  </script>
+</body>
+</html>
