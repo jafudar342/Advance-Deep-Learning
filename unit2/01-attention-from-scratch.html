@@ -117,6 +117,20 @@
         </div>
       </details>
 
+      <!-- Consistent Unit 02 Role Color Key & Notation Strip -->
+      <div class="step-card" style="margin-top:1.1rem;">
+        <div class="step-header">
+          <span class="step-num">🎨</span>
+          <strong>Unit 02 Role Color Key (Same Colors Across All 9 Lessons)</strong>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.55rem;margin-top:0.4rem;">
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(37,99,235,0.14);border:1px solid #2563eb;color:#60a5fa;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#2563eb;"></span>Query (Q)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(234,88,12,0.14);border:1px solid #ea580c;color:#fb923c;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#ea580c;"></span>Key (K)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(13,148,136,0.14);border:1px solid #0d9488;color:#2dd4bf;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#0d9488;"></span>Value (V)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(124,58,237,0.14);border:1px solid #7c3aed;color:#c084fc;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#7c3aed;"></span>Attention Weights (A)</span>
+        </div>
+      </div>
+
       <!-- ===================================================================
            STEP 1: ONE WORD, TWO COMPLETELY DIFFERENT MEANINGS
            =================================================================== -->
@@ -147,18 +161,21 @@
         </p>
 
         <p>
-          To truly understand language, we need a mechanism that lets every word in a sentence <strong>look around at all the
-          other words</strong>, figure out which neighbors are relevant to it, and <strong>blend their information into a
-          fresh, context-aware vector</strong>. That mechanism is called
-          <span class="glossary-term" data-def="Self-Attention: a mechanism where every word in a sentence compares itself against every word in the same sentence, assigns relevance percentages, and blends their vectors into a new context-aware representation.">Self-Attention</span>.
+          This echoes the exact bottleneck we saw in <a href="../special-foundations/04-seq2seq-and-classical-attention.html">Track A · Ch 04 (Bahdanau Attention)</a>:
+          early Seq2Seq models squeezed an entire source sentence into one rigid summary vector, and Bahdanau broke that
+          bottleneck with a three-step recipe—<strong><code>score → normalize → mix</code></strong>—letting the decoder look
+          back at every source word and take a fresh weighted blend.
+          <span class="glossary-term" data-def="Self-Attention: a mechanism where every word in a sentence compares itself against every word in the same sentence, assigns relevance percentages, and blends their vectors into a new context-aware representation.">Self-Attention</span>
+          applies that exact same <strong><code>score → normalize → mix</code></strong> idea <em>within a single sentence</em>,
+          so every word updates its own meaning by looking at its neighbors.
         </p>
 
         <div class="intuition-bridge">
           <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
           <p>
-            Static word embeddings give <code>"bank"</code> one rigid, context-blind vector. Self-Attention's entire job is
-            to replace that static vector with a <em>contextual</em> vector by pulling in meaning from relevant neighbors
-            like <code>"river"</code> or <code>"loan"</code>.
+            Static word embeddings give <code>"bank"</code> one rigid, context-blind vector. Self-Attention follows the
+            classic <strong><code>score → normalize → mix</code></strong> pattern to replace that static vector with a
+            <em>contextual</em> vector built from relevant neighbors like <code>"river"</code> or <code>"loan"</code>.
           </p>
         </div>
       </section>
@@ -314,6 +331,17 @@
           </ul>
         </div>
 
+        <div class="scalar-warmup">
+          <div class="scalar-warmup-title">🛠️ Practical Note — Numerically Stable Softmax (No Overflow!)</div>
+          <p>
+            In real computers, $e^{1000}$ overflows to <code>inf</code>, giving <code>inf / inf = NaN</code>! Because
+            shifting every score in a row by the same constant $m$ cancels out identically
+            ($\frac{e^{z_i - m}}{\sum_j e^{z_j - m}} = \frac{e^{-m}e^{z_i}}{e^{-m}\sum_j e^{z_j}} = \frac{e^{z_i}}{\sum_j e^{z_j}}$),
+            PyTorch always subtracts the row maximum $m = \max_j z_j$ <em>before</em> exponentiating—guaranteeing every
+            shifted score is $\le 0$ and every $e^{z_i - m} \in (0, 1]$!
+          </p>
+        </div>
+
         <p>
           Now that you have done the exact arithmetic by hand, look how clean the matrix formula for doing this for <em>all
           words at once</em> is. Stack our 3 word vectors as rows of a matrix $X$ (shape <code>[3, 2]</code>); multiplying
@@ -454,72 +482,84 @@
           </p>
         </div>
 
-        <!-- Crisp, minimal, zero-overlap inline SVG -->
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">📐</span>
+            <strong>Shape Check (Vectorized Matrix Form)</strong>
+          </div>
+          <ul>
+            <li><strong>Score ($S = Q K^\top$):</strong> $(T \times d_k) \cdot (d_k \times T) \;\longrightarrow\; \mathbf{(T \times T)}$ (here <code>3×2</code> · <code>2×3</code> → <code>3×3</code>).</li>
+            <li><strong>Normalize ($A = \operatorname{Softmax}(S / \sqrt{d_k})$):</strong> row-wise Softmax preserves shape $\;\longrightarrow\; \mathbf{(T \times T)}$.</li>
+            <li><strong>Mix ($\text{Out} = A V$):</strong> $(T \times T) \cdot (T \times d_k) \;\longrightarrow\; \mathbf{(T \times d_k)}$ (here <code>3×3</code> · <code>3×2</code> → <code>3×2</code>).</li>
+          </ul>
+        </div>
+
+        <!-- Crisp, minimal, zero-overlap inline SVG (Exact Role Color Key) -->
         <figure class="figure-card">
           <svg viewBox="0 0 880 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How the word bank queries all three Keys, gets Softmax percentages, and blends the three Values">
             <rect width="880" height="280" rx="14" fill="#f8fafc" />
             <text x="440" y="26" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">
-              Figure 1 — One Step of Self-Attention: How "bank" Updates Its Own Meaning
+              Figure 1 — score → normalize → mix: How "bank" Updates Its Own Meaning
             </text>
 
-            <!-- Query Box (Left) -->
-            <rect x="24" y="106" width="144" height="72" rx="10" fill="#0284c7" />
+            <!-- Query Box (Blue #2563eb) -->
+            <rect x="24" y="106" width="144" height="72" rx="10" fill="#2563eb" />
             <text x="96" y="130" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">Query: "bank"</text>
-            <text x="96" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#e0f2fe">q_bank = [1.5, 0.5]</text>
-            <text x="96" y="166" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.2" fill="#bae6fd">"Who gives me context?"</text>
+            <text x="96" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#dbeafe">q_bank = [1.5, 0.5]</text>
+            <text x="96" y="166" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.2" fill="#bfdbfe">"Who gives me context?"</text>
 
             <!-- Arrows Q -> Keys -->
-            <path d="M 168 130 C 202 130, 206 72, 236 72" fill="none" stroke="#0284c7" stroke-width="2" />
-            <path d="M 168 142 L 236 142" fill="none" stroke="#0284c7" stroke-width="2" />
-            <path d="M 168 154 C 202 154, 206 212, 236 212" fill="none" stroke="#0284c7" stroke-width="2" />
+            <path d="M 168 130 C 202 130, 206 72, 236 72" fill="none" stroke="#2563eb" stroke-width="2" />
+            <path d="M 168 142 L 236 142" fill="none" stroke="#2563eb" stroke-width="2" />
+            <path d="M 168 154 C 202 154, 206 212, 236 212" fill="none" stroke="#2563eb" stroke-width="2" />
 
-            <!-- 3 Keys Column -->
-            <rect x="236" y="48" width="166" height="48" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" />
-            <text x="319" y="68" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0f766e">Key: "river" [2.0, 0.0]</text>
+            <!-- 3 Keys Column (Orange #ea580c) -->
+            <rect x="236" y="48" width="166" height="48" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8" />
+            <text x="319" y="68" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#c2410c">Key: "river" [2.0, 0.0]</text>
             <text x="319" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">q · k = 3.00 → ÷√2 = 2.12</text>
 
-            <rect x="236" y="118" width="166" height="48" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.6" />
-            <text x="319" y="138" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#334155">Key: "bank" [1.0, 0.5]</text>
+            <rect x="236" y="118" width="166" height="48" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5" />
+            <text x="319" y="138" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#c2410c">Key: "bank" [1.0, 0.5]</text>
             <text x="319" y="155" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">q · k = 1.75 → ÷√2 = 1.24</text>
 
-            <rect x="236" y="188" width="166" height="48" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" />
-            <text x="319" y="208" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0f766e">Key: "flooded" [1.6, 0.1]</text>
+            <rect x="236" y="188" width="166" height="48" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8" />
+            <text x="319" y="208" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#c2410c">Key: "flooded" [1.6, 0.1]</text>
             <text x="319" y="225" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">q · k = 2.45 → ÷√2 = 1.73</text>
 
-            <!-- Softmax Pills -->
-            <line x1="402" y1="72" x2="432" y2="72" stroke="#64748b" stroke-width="1.8" />
-            <line x1="402" y1="142" x2="432" y2="142" stroke="#64748b" stroke-width="1.8" />
-            <line x1="402" y1="212" x2="432" y2="212" stroke="#64748b" stroke-width="1.8" />
+            <!-- Softmax Weights Pills (Violet #7c3aed) -->
+            <line x1="402" y1="72" x2="432" y2="72" stroke="#7c3aed" stroke-width="1.8" />
+            <line x1="402" y1="142" x2="432" y2="142" stroke="#7c3aed" stroke-width="1.8" />
+            <line x1="402" y1="212" x2="432" y2="212" stroke="#7c3aed" stroke-width="1.8" />
 
-            <rect x="432" y="54" width="84" height="36" rx="18" fill="#0d9488" />
+            <rect x="432" y="54" width="84" height="36" rx="18" fill="#7c3aed" />
             <text x="474" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#ffffff">47.8%</text>
 
-            <rect x="432" y="124" width="84" height="36" rx="18" fill="#64748b" />
+            <rect x="432" y="124" width="84" height="36" rx="18" fill="#8b5cf6" />
             <text x="474" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#ffffff">19.8%</text>
 
-            <rect x="432" y="194" width="84" height="36" rx="18" fill="#0284c7" />
+            <rect x="432" y="194" width="84" height="36" rx="18" fill="#7c3aed" />
             <text x="474" y="216" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#ffffff">32.4%</text>
 
-            <text x="474" y="254" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#475569">Softmax (sum = 100%)</text>
+            <text x="474" y="254" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#6d28d9">Attention Weights A (100%)</text>
 
-            <!-- Values Column -->
-            <line x1="516" y1="72" x2="546" y2="72" stroke="#64748b" stroke-width="1.8" />
-            <line x1="516" y1="142" x2="546" y2="142" stroke="#64748b" stroke-width="1.8" />
-            <line x1="516" y1="212" x2="546" y2="212" stroke="#64748b" stroke-width="1.8" />
+            <!-- Values Column (Teal #0d9488) -->
+            <line x1="516" y1="72" x2="546" y2="72" stroke="#0d9488" stroke-width="1.8" />
+            <line x1="516" y1="142" x2="546" y2="142" stroke="#0d9488" stroke-width="1.8" />
+            <line x1="516" y1="212" x2="546" y2="212" stroke="#0d9488" stroke-width="1.8" />
 
-            <rect x="546" y="52" width="122" height="40" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
-            <text x="607" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#92400e">× v_river [2.0, 0.0]</text>
+            <rect x="546" y="52" width="122" height="40" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.7" />
+            <text x="607" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">× v_river [2.0, 0.0]</text>
 
-            <rect x="546" y="122" width="122" height="40" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
-            <text x="607" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#92400e">× v_bank [1.0, 0.5]</text>
+            <rect x="546" y="122" width="122" height="40" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.7" />
+            <text x="607" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">× v_bank [1.0, 0.5]</text>
 
-            <rect x="546" y="192" width="122" height="40" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
-            <text x="607" y="216" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#92400e">× v_flood [1.6, 0.1]</text>
+            <rect x="546" y="192" width="122" height="40" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.7" />
+            <text x="607" y="216" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">× v_flood [1.6, 0.1]</text>
 
             <!-- Sum -> Output -->
-            <path d="M 668 72 C 694 72, 696 132, 714 136" fill="none" stroke="#d97706" stroke-width="2" />
-            <path d="M 668 142 L 714 142" fill="none" stroke="#d97706" stroke-width="2" />
-            <path d="M 668 212 C 694 212, 696 152, 714 148" fill="none" stroke="#d97706" stroke-width="2" />
+            <path d="M 668 72 C 694 72, 696 132, 714 136" fill="none" stroke="#0d9488" stroke-width="2" />
+            <path d="M 668 142 L 714 142" fill="none" stroke="#0d9488" stroke-width="2" />
+            <path d="M 668 212 C 694 212, 696 152, 714 148" fill="none" stroke="#0d9488" stroke-width="2" />
 
             <rect x="714" y="102" width="144" height="80" rx="10" fill="#0f172a" />
             <text x="786" y="126" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#38bdf8">New "bank" Vector</text>
@@ -527,8 +567,10 @@
             <text x="786" y="168" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.3" fill="#34d399">Water-bank meaning!</text>
           </svg>
           <figcaption class="figure-caption">
-            <strong>Figure 1:</strong> Query <code>q_bank</code> checks every Key, Softmax converts the scaled scores into
-            percentages, and those percentages blend the Value vectors into a brand-new context-aware vector for <code>"bank"</code>.
+            <strong>Figure 1:</strong> Using our consistent Unit 02 Role Color Key—<strong style="color:#2563eb;">Query (Blue)</strong>
+            scores against every <strong style="color:#ea580c;">Key (Orange)</strong>, normalizes into
+            <strong style="color:#7c3aed;">Attention Weights (Violet)</strong>, and mixes the
+            <strong style="color:#0d9488;">Values (Teal)</strong> into a context-aware vector for <code>"bank"</code>.
           </figcaption>
         </figure>
 
@@ -772,11 +814,10 @@ if __name__ == "__main__":
         <div class="intuition-bridge" style="margin-top:1.5rem;">
           <div class="intuition-bridge-title">➡️ What Comes Next?</div>
           <p>
-            You now understand the beating heart of every modern Transformer! To keep every lesson calm and focused, we
-            intentionally left <strong>Multi-Head Attention</strong>, <strong>Causal Masking</strong>, and
-            <strong>Positional Encoding</strong> for dedicated follow-up lessons—continue to
-            <a href="02-transformers-and-vit.html">Lesson 2.2</a> and <a href="03-modern-llms-frontier.html">Lesson 2.3</a>
-            when you're ready!
+            You now understand the beating heart of every modern Transformer—<strong><code>score → normalize → mix</code></strong>!
+            Next in our 9-lesson Unit 02 track: <strong>Lesson 2.2 (Multi-Head Attention &amp; Positional Encoding)</strong>
+            explores how multiple heads look at grammar, meaning, and position simultaneously. Return to the
+            <a href="index.html">Unit 02 Hub</a> to see the full 9-lesson roadmap!
           </p>
         </div>
       </section>

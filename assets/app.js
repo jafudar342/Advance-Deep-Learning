@@ -58,10 +58,16 @@
     { title: 'Meta-Learning Foundations: Few/One/Zero-Shot, Matching & Prototypical Networks', unit: 'Unit 01 · Ch 1.1', path: 'unit1/01-meta-learning-foundations.html', status: 'live', tags: 'meta-learning prototypical matching bregman few-shot one-shot zero-shot' },
     { title: 'MAML Bi-Level Optimization, Meta-RL & Domain Generalization', unit: 'Unit 01 · Ch 1.2', path: 'unit1/02-maml-and-meta-rl.html', status: 'live', tags: 'maml fomaml reptile hessian bi-level meta-rl mldg' },
     { title: 'NAS (DARTS), HPO & Modern Frontier: ICL, TTT & LoRA/PEFT', unit: 'Unit 01 · Ch 1.3', path: 'unit1/03-nas-hpo-and-modern-icl.html', status: 'live', tags: 'nas darts hpo bayesian hyperband icl ttt lora peft frontier' },
-    // Unit 2
-    { title: 'Attention From Scratch: Scaled Dot-Product, Multi-Head & Positional Encoding', unit: 'Unit 02 · Ch 2.1', path: 'unit2/01-attention-from-scratch.html', status: 'live', tags: 'attention scaled dot-product multi-head positional encoding variance softmax jacobian permutation equivariance causal mask' },
-    { title: 'Encoder-Decoder Transformers, Vision Transformers (ViT) & Fine-Tuning', unit: 'Unit 02 · Ch 2.2', path: 'unit2/02-transformers-and-vit.html', status: 'live', tags: 'transformer vit vision encoder decoder cross-attention pre-ln post-ln layernorm patch embedding cls token fine-tuning sft lora llm' },
-    { title: 'Modern LLM Frontier: RoPE, GQA/MLA, FlashAttention, MoE & Mamba', unit: 'Unit 02 · Ch 2.3', path: 'unit2/03-modern-llms-frontier.html', status: 'live', tags: 'rope gqa mla kv-cache flashattention online softmax rmsnorm swiglu moe load-balancing mamba ssm zoh selective scan frontier' },
+    // Unit 2 (9-Lesson Slow-Tutor Track)
+    { title: 'Self-Attention & Q, K, V From Ground Zero', unit: 'Unit 02 · Lesson 2.1', path: 'unit2/01-attention-from-scratch.html', status: 'live', tags: 'self-attention qkv query key value dot product stable softmax scaling score normalize mix' },
+    { title: 'Multi-Head Attention & Positional Encoding', unit: 'Unit 02 · Lesson 2.2', path: 'unit2/02-multi-head-and-positional-encoding.html', status: 'planned', tags: 'multi-head attention positional encoding sinusoidal permutation equivariance' },
+    { title: 'Inside the Transformer Block & Encoder', unit: 'Unit 02 · Lesson 2.3', path: 'unit2/03-transformer-block-and-encoder.html', status: 'planned', tags: 'embeddings layernorm residuals feed-forward ffn encoder block' },
+    { title: 'Decoder, Causal Mask, Cross-Attention, Loss & KV Cache', unit: 'Unit 02 · Lesson 2.4', path: 'unit2/04-decoder-cross-attention-and-kv-cache.html', status: 'planned', tags: 'decoder causal mask cross-attention cross-entropy loss kv-cache generation' },
+    { title: 'Pretraining, Three Families & The Modern Block', unit: 'Unit 02 · Lesson 2.5', path: 'unit2/05-pretraining-and-modern-block.html', status: 'planned', tags: 'pretraining bert gpt t5 pre-ln rmsnorm swiglu fine-tuning sft lora' },
+    { title: 'Long Contexts & Efficient Attention (RoPE, ALiBi, GQA, Flash, MLA)', unit: 'Unit 02 · Lesson 2.6', path: 'unit2/06-long-context-and-efficient-attention.html', status: 'planned', tags: 'rope alibi gqa mla flashattention online softmax sliding window long context' },
+    { title: 'Vision Transformers (ViT) & Fine-Tuning', unit: 'Unit 02 · Lesson 2.7', path: 'unit2/07-vision-transformers.html', status: 'planned', tags: 'vit vision transformer patch embedding cls token 2d position fine-tuning' },
+    { title: 'Vision-Language Models (VLMs): CLIP & Generative Connectors', unit: 'Unit 02 · Lesson 2.8', path: 'unit2/08-vision-language-models.html', status: 'planned', tags: 'vlm clip contrastive cosine similarity multimodal llava connector' },
+    { title: 'Beyond Dense Transformers: Sparse MoE & Mamba', unit: 'Unit 02 · Lesson 2.9', path: 'unit2/09-moe-and-mamba-frontier.html', status: 'planned', tags: 'moe sparse mixture of experts load-balancing mamba ssm selective state space' },
     // Unit 3
     { title: 'GAN Theory & Math: Minimax Game, D*(x) Proof & Jensen–Shannon Divergence', unit: 'Unit 03 · Ch 3.1', path: 'unit3/01-gan-theory-and-math.html', status: 'planned', tags: 'gan minimax jensen-shannon divergence mode collapse' },
     { title: 'The GAN Zoo & Evaluation Metrics: StyleGAN, CycleGAN, IS & FID', unit: 'Unit 03 · Ch 3.2', path: 'unit3/02-gan-zoo-and-metrics.html', status: 'planned', tags: 'dcgan cgan infogan cyclegan stylegan biggan fid is' },
@@ -111,7 +117,7 @@
       '<div class="search-modal">' +
         '<div class="search-modal-header">' +
           '<span aria-hidden="true">🔍</span>' +
-          '<input type="search" class="search-modal-input" placeholder="Search 36 chapters & papers (e.g., Transformers, RoPE, MAML, GPT-3, ViT, FlashAttention, Mamba)..." autocomplete="off" />' +
+          '<input type="search" class="search-modal-input" placeholder="Search 42 lessons & papers (e.g., Self-Attention, CLIP, RoPE, MAML, GPT-3, Mamba)..." autocomplete="off" />' +
           '<button type="button" class="search-modal-close">ESC</button>' +
         '</div>' +
         '<div class="search-modal-results"></div>' +
