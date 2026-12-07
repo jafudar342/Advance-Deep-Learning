@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Unit 02 · Ch 2.1: Attention From Scratch — Jafar's Deep Notes</title>
+  <title>Unit 02 · Lesson 2.1: Self-Attention &amp; Q, K, V From Ground Zero — Jafar's Deep Notes</title>
   <script>
     (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
   </script>
@@ -20,39 +20,6 @@
 
   <!-- Shared Textbook Styles -->
   <link rel="stylesheet" href="../assets/styles.css" />
-  <style>
-    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
-    .sim-tab-btn {
-      padding: 0.46rem 0.95rem;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-subtle);
-      color: var(--ink-secondary);
-      font-weight: 700;
-      font-size: 0.82rem;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-    .sim-tab-btn.active {
-      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
-      color: #ffffff;
-      border-color: transparent;
-    }
-    .sim-tab-pane { display: none; }
-    .sim-tab-pane.active { display: block; }
-    .health-bar-track {
-      height: 10px;
-      border-radius: 999px;
-      background: var(--bg-hover);
-      overflow: hidden;
-      margin-top: 0.35rem;
-    }
-    .health-bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.15s ease, background 0.15s ease;
-    }
-  </style>
 </head>
 <body class="theme-unit2" data-root="../">
   <div class="reading-progress-track" aria-hidden="true">
@@ -97,14 +64,14 @@
   <div class="chapter-layout">
     <!-- Floating Table of Contents -->
     <aside class="chapter-toc" aria-label="Chapter Table of Contents">
-      <div class="toc-heading">Chapter Contents</div>
+      <div class="toc-heading">Lesson Steps</div>
       <ul class="toc-list">
-        <li><a href="#layer-1">1. Breaking the RNN Wall</a></li>
-        <li><a href="#layer-2">2. Geometry &amp; Tensor Pipelines</a></li>
-        <li><a href="#layer-3">3. Zero-Leap Proofs (Eq. 1–6)</a></li>
-        <li><a href="#layer-4">4. Worked Pass &amp; Saturation</a></li>
-        <li><a href="#layer-5">5. Dual-Tab Attention Lab</a></li>
-        <li><a href="#layer-6">6. PyTorch Code &amp; Viva</a></li>
+        <li><a href="#step-1">1. One Word, Two Meanings</a></li>
+        <li><a href="#step-2">2. Blending Vectors (Numbers First)</a></li>
+        <li><a href="#step-3">3. Dot Products &amp; Softmax</a></li>
+        <li><a href="#step-4">4. Enter Query, Key &amp; Value</a></li>
+        <li><a href="#step-5">5. Why We Divide by √d_k</a></li>
+        <li><a href="#step-6">6. Interactive Sandbox &amp; Code</a></li>
       </ul>
     </aside>
 
@@ -112,613 +79,628 @@
     <main class="chapter-article">
       <header class="chapter-header">
         <div class="chapter-meta">
-          <span class="meta-pill">Unit 02 · Chapter 2.1</span>
-          <span class="meta-pill secondary">Attention &amp; Transformers</span>
-          <span class="meta-pill secondary">CAI602C · M.Tech AI</span>
+          <span class="meta-pill">Unit 02 · Lesson 2.1</span>
+          <span class="meta-pill secondary">Slow-Tutor Edition</span>
+          <span class="meta-pill secondary">Self-Attention From Ground Zero</span>
         </div>
-        <h1>Attention From Scratch: Scaled Dot-Product, Multi-Head &amp; Positional Encoding</h1>
+        <h1>Self-Attention &amp; Scaled Dot-Product (`Q, K, V`) From Ground Zero</h1>
         <p class="chapter-abstract">
-          Classical attention rescued Seq2Seq from the fixed-vector bottleneck, yet still chained GPUs to $O(T)$ serial
-          RNN loops. Here we build Self-Attention from first principles—proving why $Q, K, V$ projections beat raw
-          $XX^\top$, why dividing by $\sqrt{d_k}$ stops Softmax Jacobians from dying, why Multi-Head splits cost zero
-          extra FLOPs, and why sinusoidal clocks turn relative shifts into fixed 2D rotations.
+          One calm, unhurried lesson answering a single fundamental question: how does a word in a sentence look at its
+          neighbors and update its own meaning? We start with tiny 2D numbers you can check in your head, build up
+          Dot Products, Softmax, Queries, Keys, Values, and the $1/\sqrt{d_k}$ scaling factor one stepping stone at a
+          time, and keep heavy formal proofs tucked neatly inside optional drawers.
         </p>
       </header>
 
       <!-- Math & Jargon Warm-Up Card -->
       <details class="warmup-card">
-        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in This Chapter (Click to Expand)</summary>
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used on This Page (Click to Expand)</summary>
         <div class="warmup-grid">
           <div class="warmup-col">
-            <h4>Key Concepts &amp; Jargon (Plain English)</h4>
+            <h4>Plain-English Concepts</h4>
             <ul class="warmup-list">
-              <li><strong>Self-Attention:</strong> Letting every token in a sentence look directly at every other token in the <em>same</em> sentence in parallel ($O(1)$ hops) to build context-aware vectors.</li>
-              <li><strong>Query, Key, Value ($Q, K, V$):</strong> Three separate learned roles per token: <em>Query</em> = what I am looking for, <em>Key</em> = what label I advertise, <em>Value</em> = the content I share when matched.</li>
-              <li><strong>Variance Inflation:</strong> Summing $d_k$ independent random products increases the spread (variance) of dot products proportionally to $d_k$, pushing Softmax into flat zero-gradient tails.</li>
-              <li><strong>Softmax Jacobian:</strong> The matrix of partial derivatives $\frac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j)$ measuring how strongly Softmax probabilities react to logit changes (collapses to $0$ when one probability hits $1.0$).</li>
-              <li><strong>Causal Mask ($-\infty$):</strong> Adding $-\infty$ to upper-triangular attention logits ($j &gt; i$) <em>before</em> Softmax so future tokens get exact probability $e^{-\infty} = 0$.</li>
-              <li><strong>Multi-Head Attention:</strong> Running $h$ smaller attention subspaces in parallel so different heads track syntax, coreference, and locality simultaneously at the same total FLOP budget.</li>
-              <li><strong>Permutation Equivariance:</strong> Shuffling the input token order simply shuffles the output vectors identically—proving pure attention has zero built-in sense of word order.</li>
-              <li><strong>Sinusoidal Positional Encoding:</strong> Stamping each position $\text{pos}$ with sine/cosine waves at geometric frequencies so any relative shift $+k$ is a fixed 2D rotation.</li>
+              <li><code>Word Embedding ($\mathbf{x}$)</code> — A short list of numbers representing a word's meaning (e.g., <code>[water_score, finance_score]</code>).</li>
+              <li><code>Weighted Average</code> — Mixing several vectors together using percentages that add up to 100% (1.0).</li>
+              <li><code>Dot Product ($\mathbf{a} \cdot \mathbf{b}$)</code> — Multiply matching coordinates and add them up; measures how much two arrows point in the same direction.</li>
+              <li><code>Softmax</code> — A 2-step recipe that turns any list of raw scores (even negative ones) into clean percentages summing to 1.0.</li>
             </ul>
           </div>
           <div class="warmup-col">
-            <h4>Math Symbols Decoded</h4>
+            <h4>Attention Symbols</h4>
             <ul class="warmup-list">
-              <li><strong>$X \in \mathbb{R}^{T \times d_{\text{model}}}$ :</strong> Sequence of $T$ token embeddings, each a vector of length $d_{\text{model}}$ (e.g., $512$).</li>
-              <li><strong>$W_Q, W_K \in \mathbb{R}^{d_{\text{model}} \times d_k}$ :</strong> Learned projection matrices turning $X$ into Queries $Q$ and Keys $K$.</li>
-              <li><strong>$W_V \in \mathbb{R}^{d_{\text{model}} \times d_v}$ :</strong> Learned projection matrix turning $X$ into Values $V$.</li>
-              <li><strong>$W_O \in \mathbb{R}^{(h d_v) \times d_{\text{model}}}$ :</strong> Final linear matrix that mixes the concatenated outputs of all $h$ heads.</li>
-              <li><strong>$M \in \{0, -\infty\}^{T \times T}$ :</strong> Additive mask matrix blocking illegal future connections in causal decoding.</li>
-              <li><strong>$\delta_{ij}$ (Kronecker Delta):</strong> Equals $1$ if $i = j$, and $0$ if $i \neq j$.</li>
-              <li><strong>$P \in \{0, 1\}^{T \times T}$ :</strong> Permutation matrix (reorders rows; orthogonal so $P^\top P = I$).</li>
-              <li><strong>$\omega_i = 10000^{-2i/d_{\text{model}}}$ :</strong> Angular frequency of sinusoidal coordinate pair $i$.</li>
-              <li><strong>$\|\cdot\|_F$ (Frobenius Norm):</strong> Square root of the sum of squared entries of a matrix ($\sqrt{\sum_{i,j} J_{ij}^2}$).</li>
+              <li><code>$Q, K, V$</code> — <strong>Query</strong> (what I'm searching for), <strong>Key</strong> (my label/tags), and <strong>Value</strong> (the actual meaning I share when matched).</li>
+              <li><code>$W_Q, W_K, W_V$</code> — Three small learned weight matrices that turn raw embeddings $X$ into $Q, K, V$.</li>
+              <li><code>$T$ and $d_k$</code> — $T$ is the number of words in the sentence; $d_k$ is the length (number of coordinates) of each Query and Key vector.</li>
+              <li><code>$K^\top$</code> — Transpose of matrix $K$ (flipping rows into columns so we can multiply $Q K^\top$).</li>
             </ul>
           </div>
         </div>
       </details>
 
-      <!-- ================================================================
-           LAYER 1: FIRST-PRINCIPLES MOTIVATION & BREAKING THE RNN WALL
-           ================================================================ -->
-      <section class="chapter-section" id="layer-1">
-        <span class="layer-badge">Layer 1 · First-Principles Motivation</span>
-        <h2>Breaking the $O(T)$ RNN Wall: Why Self-Attention Needs $Q, K, V$</h2>
+      <!-- ===================================================================
+           STEP 1: ONE WORD, TWO COMPLETELY DIFFERENT MEANINGS
+           =================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <div class="layer-badge">Step 1 · The Problem (Zero Equations Yet)</div>
+        <h2>One Word, Two Completely Different Meanings</h2>
 
         <p>
-          In <a href="../special-foundations/04-seq2seq-and-classical-attention.html">Track A Ch. 04 (Seq2Seq &amp; Classical Attention)</a>,
-          Bahdanau and Luong solved the single-vector bottleneck by letting the decoder glance back at all encoder states.
-          Yet an architectural anchor remained: both the encoder and decoder were still <strong>LSTMs/GRUs</strong>!
-          (You can also compare every formula here against our line-by-line dissection of
-          <a href="../special-papers/01-attention-is-all-you-need.html">Paper 01: Attention Is All You Need</a>.)
-        </p>
-
-        <div class="callout motivation">
-          <div class="callout-title">Two Remaining Bottlenecks of RNN + Classical Attention</div>
-          <ol>
-            <li><strong>$O(T)$ Sequential Training Lock:</strong> To encode a 1,000-token document, an RNN must execute 1,000 serial steps in order—leaving thousands of GPU tensor cores starving while waiting for $\mathbf{h}_{t-1}$.</li>
-            <li><strong>$O(T)$ Maximum Path Length:</strong> Inside the encoder, word 1 and word 1,000 still communicate through 999 recurrent transitions before attention ever sees them.</li>
-          </ol>
-        </div>
-
-        <div class="intuition-bridge">
-          <div class="intuition-bridge-title">Intuition Bridge — The Conference Room Q&amp;A</div>
-          <p>
-            Picture $T$ specialists sitting around a conference table—one per word in the sentence. Instead of whispering a
-            message one seat at a time around the circle (an RNN), every specialist simultaneously holds up three cards:
-          </p>
-          <ul>
-            <li><strong>Query ($\mathbf{q}_i$):</strong> <em>"What context do I need?"</em> (e.g., <code>"it"</code> asks: <em>"Which earlier singular noun am I referring to?"</em>)</li>
-            <li><strong>Key ($\mathbf{k}_j$):</strong> <em>"What topic do I represent?"</em> (e.g., <code>"animal"</code> advertises: <em>"I am a singular living noun!"</em>)</li>
-            <li><strong>Value ($\mathbf{v}_j$):</strong> <em>"Here is the rich meaning I will contribute if you pick me."</em></li>
-          </ul>
-          <p>
-            Every specialist compares their Query against everyone else's Key in <strong>one simultaneous matrix multiply</strong>
-            ($O(1)$ parallel hops!), turning match scores into percentages and blending the Values.
-          </p>
-        </div>
-
-        <h3>Why Not Just Compute Raw $X X^\top$ Without $Q, K, V$?</h3>
-        <p>
-          A sharp student immediately asks: <em>why invent three projection matrices $W_Q, W_K, W_V$ instead of just taking
-          dot products directly between raw token embeddings $X X^\top$?</em> Two geometric flaws break raw $X X^\top$:
+          Read these two short sentences side by side:
         </p>
         <ul>
-          <li><strong>Forced Symmetry &amp; Self-Dominance:</strong> Since $\mathbf{x}_i^\top \mathbf{x}_j = \mathbf{x}_j^\top \mathbf{x}_i$, word $i$ would be forced to attend to word $j$ with the exact same unnormalized score as $j$ attends to $i$—and because $\|\mathbf{x}_i\|_2^2$ is usually maximized against itself, every token would mostly just stare at itself!</li>
-          <li><strong>Entangled Routing vs. Content:</strong> Language relationships are deeply <em>asymmetric</em> (an adjective modifies a noun; a pronoun looks backward to a subject). Projecting into separate <span class="glossary-term" data-def="Query, Key, Value Projections (Q=XW_Q, K=XW_K, V=XW_V): three distinct linear maps that decouple asymmetric similarity routing (Q vs K) from the actual feature payload transferred (V).">Query, Key, and Value subspaces</span> breaks symmetry and lets the network route attention independently of the features it copies!</li>
+          <li><em>"The <strong>river bank</strong> flooded overnight."</em></li>
+          <li><em>"The <strong>bank</strong> approved the home <strong>loan</strong>."</em></li>
         </ul>
-      </section>
-
-      <!-- ================================================================
-           LAYER 2: INTUITIVE GEOMETRY & EXACT TENSOR-SHAPE DIAGRAMS
-           ================================================================ -->
-      <section class="chapter-section" id="layer-2">
-        <span class="layer-badge">Layer 2 · Intuitive Geometry &amp; Tensor Pipelines</span>
-        <h2>Tracing Every Tensor Shape: Scaled Dot-Product &amp; Multi-Head Split</h2>
 
         <p>
-          Before proving a single theorem, trace the exact shapes of every matrix flowing through
-          <span class="glossary-term" data-def="Scaled Dot-Product Attention: computes pairwise compatibility QK^T, scales by 1/sqrt(d_k), optionally masks future tokens with -∞, applies row-wise Softmax, and multiplies by V.">Scaled Dot-Product Attention</span>
-          and <span class="glossary-term" data-def="Multi-Head Attention: splits d_model into h parallel subspaces of width d_k = d_model/h so each head attends to a different syntactic or semantic pattern simultaneously.">Multi-Head Attention</span>.
-          Keeping `[B, h, T, d_k]` crystal clear makes both the proofs and the PyTorch code effortless.
+          As a human, you instantly know that <strong>"bank"</strong> means muddy land beside water in the first sentence,
+          and a financial institution in the second. Why? Because you didn't read "bank" in isolation—you glanced at its
+          neighbors (<em>"river"</em> and <em>"flooded"</em>, or <em>"approved"</em> and <em>"loan"</em>).
         </p>
 
-        <!-- SVG 1: Scaled Dot-Product & Causal Mask Pipeline -->
-        <figure class="figure-card">
-          <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Scaled Dot-Product Attention and Causal Mask tensor shape pipeline">
-            <defs>
-              <marker id="u2Arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a" />
-              </marker>
-              <marker id="u2ArrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488" />
-              </marker>
-            </defs>
+        <p>
+          Now think about how a classic <span class="glossary-term" data-def="Static Word Embedding (like Word2Vec or GloVe): assigns one fixed, unchanging list of numbers to each dictionary word regardless of what sentence it appears in.">static word embedding</span>
+          (like Word2Vec from <a href="../special-foundations/01-neural-language-models-and-embeddings.html">Track A · Ch 01</a>)
+          works. It looks up <code>"bank"</code> in a giant dictionary table and returns the <strong>exact same frozen list of numbers</strong>
+          in both sentences! Because <code>"bank"</code> appears in both nature articles and finance articles during training,
+          its static vector gets stuck right in the middle: half water, half money.
+        </p>
 
-            <rect x="0" y="0" width="860" height="250" rx="12" fill="#ffffff" />
-            <text x="430" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">
-              Pipeline 1 — Scaled Dot-Product Attention &amp; Optional Causal Mask (Exact Shapes)
-            </text>
+        <p>
+          To truly understand language, we need a mechanism that lets every word in a sentence <strong>look around at all the
+          other words</strong>, figure out which neighbors are relevant to it, and <strong>blend their information into a
+          fresh, context-aware vector</strong>. That mechanism is called
+          <span class="glossary-term" data-def="Self-Attention: a mechanism where every word in a sentence compares itself against every word in the same sentence, assigns relevance percentages, and blends their vectors into a new context-aware representation.">Self-Attention</span>.
+        </p>
 
-            <!-- Inputs Q, K, V -->
-            <rect x="20" y="54" width="112" height="40" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
-            <text x="76" y="72" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#0369a1">Query Q</text>
-            <text x="76" y="87" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0284c7">[B, T, d_k]</text>
-
-            <rect x="20" y="108" width="112" height="40" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.8" />
-            <text x="76" y="126" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#0f766e">Key Kᵀ</text>
-            <text x="76" y="141" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0d9488">[B, d_k, T]</text>
-
-            <rect x="20" y="176" width="112" height="40" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8" />
-            <text x="76" y="194" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#3730a3">Value V</text>
-            <text x="76" y="209" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#4f46e5">[B, T, d_v]</text>
-
-            <!-- MatMul QK^T / sqrt(d_k) -->
-            <rect x="176" y="76" width="136" height="52" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8" />
-            <text x="244" y="98" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#0c4a6e">Q Kᵀ / √d_k</text>
-            <text x="244" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0369a1">Scores: [B, T, T]</text>
-
-            <path d="M 132 74 L 154 74 L 154 94 L 174 94" fill="none" stroke="#0f172a" stroke-width="1.8" marker-end="url(#u2Arr)" />
-            <path d="M 132 128 L 154 128 L 154 112 L 174 112" fill="none" stroke="#0f172a" stroke-width="1.8" marker-end="url(#u2Arr)" />
-
-            <!-- Mask (+M) -->
-            <rect x="348" y="76" width="124" height="52" rx="10" fill="#fff1f2" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="4 3" />
-            <text x="410" y="98" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="800" fill="#9f1239">+ Mask M</text>
-            <text x="410" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#be123c">j &gt; i → −∞</text>
-            <line x1="312" y1="102" x2="346" y2="102" stroke="#0f172a" stroke-width="1.8" marker-end="url(#u2Arr)" />
-
-            <!-- Softmax -->
-            <rect x="508" y="76" width="126" height="52" rx="10" fill="#ecfeff" stroke="#0d9488" stroke-width="2" />
-            <text x="571" y="98" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#0f766e">Softmax (row)</text>
-            <text x="571" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0d9488">A: [B, T, T]</text>
-            <line x1="472" y1="102" x2="506" y2="102" stroke="#0f172a" stroke-width="1.8" marker-end="url(#u2Arr)" />
-
-            <!-- MatMul x V -->
-            <rect x="676" y="122" width="160" height="58" rx="12" fill="#0f766e" />
-            <text x="756" y="146" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="800" fill="#ffffff">Output = A · V</text>
-            <text x="756" y="166" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#ccfbf1">[B, T, d_v]</text>
-
-            <path d="M 634 102 L 656 102 L 656 142 L 674 142" fill="none" stroke="#0d9488" stroke-width="2" marker-end="url(#u2ArrTeal)" />
-            <path d="M 132 196 L 656 196 L 656 164 L 674 164" fill="none" stroke="#4f46e5" stroke-width="2" marker-end="url(#u2Arr)" />
-          </svg>
-          <figcaption class="figure-caption">
-            <strong>Shape Invariant:</strong> The $T \times T$ score matrix $A$ depends on $d_k$ only inside the dot
-            product; the final output width is controlled entirely by $d_v$.
-          </figcaption>
-        </figure>
-
-        <!-- SVG 2: Multi-Head Subspace Split & Re-Projection -->
-        <figure class="figure-card">
-          <svg viewBox="0 0 860 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Multi-Head Attention subspace split, parallel attention heads, concatenation, and W_O output projection">
-            <defs>
-              <marker id="mhArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
-              </marker>
-            </defs>
-
-            <rect x="0" y="0" width="860" height="240" rx="12" fill="#ffffff" />
-            <text x="430" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">
-              Pipeline 2 — Multi-Head Subspace Split &amp; Output Mixing (d_model = h · d_k)
-            </text>
-
-            <!-- Input X -->
-            <rect x="20" y="98" width="118" height="48" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.8" />
-            <text x="79" y="119" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#0f172a">Input X</text>
-            <text x="79" y="135" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#475569">[B, T, d_model]</text>
-
-            <!-- 3 Parallel Heads -->
-            <rect x="206" y="46" width="194" height="38" rx="9" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.6" />
-            <text x="303" y="69" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#0369a1">Head 1: [B, T, d_k] (Syntax)</text>
-
-            <rect x="206" y="102" width="194" height="38" rx="9" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" />
-            <text x="303" y="125" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#0f766e">Head 2: [B, T, d_k] (Coref)</text>
-
-            <rect x="206" y="158" width="194" height="38" rx="9" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6" />
-            <text x="303" y="181" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#3730a3">Head h: [B, T, d_k] (Local)</text>
-
-            <!-- Fan out -->
-            <path d="M 138 122 L 168 122 L 168 65 L 204 65" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#mhArr)" />
-            <line x1="138" y1="122" x2="204" y2="122" stroke="#334155" stroke-width="1.6" marker-end="url(#mhArr)" />
-            <path d="M 138 122 L 168 122 L 168 177 L 204 177" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#mhArr)" />
-
-            <!-- Concat -->
-            <rect x="466" y="96" width="144" height="52" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
-            <text x="538" y="118" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#92400e">Concat Heads</text>
-            <text x="538" y="135" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#b45309">[B, T, h · d_v]</text>
-
-            <path d="M 400 65 L 434 65 L 434 110 L 464 110" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#mhArr)" />
-            <line x1="400" y1="122" x2="464" y2="122" stroke="#334155" stroke-width="1.6" marker-end="url(#mhArr)" />
-            <path d="M 400 177 L 434 177 L 434 134 L 464 134" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#mhArr)" />
-
-            <!-- Final W_O -->
-            <rect x="658" y="96" width="180" height="52" rx="12" fill="#0284c7" />
-            <text x="748" y="118" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800" fill="#ffffff">Mix via W_O</text>
-            <text x="748" y="136" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#e0f2fe">[B, T, d_model]</text>
-            <line x1="610" y1="122" x2="656" y2="122" stroke="#334155" stroke-width="2" marker-end="url(#mhArr)" />
-
-            <text x="430" y="222" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">
-              In PyTorch, all h heads run as ONE batched tensor [B, h, T, d_k] — zero Python loops!
-            </text>
-          </svg>
-          <figcaption class="figure-caption">
-            <strong>Parallel Subspace View:</strong> Concatenation alone keeps each head isolated in its own slice of
-            coordinates; the final matrix $W_O$ is what fuses discoveries across all $h$ heads!
-          </figcaption>
-        </figure>
-      </section>
-
-      <!-- ================================================================
-           LAYER 3: ZERO-LEAP MATHEMATICAL DERIVATIONS (EQ. 1–6)
-           ================================================================ -->
-      <section class="chapter-section" id="layer-3">
-        <span class="layer-badge">Layer 3 · Zero-Skip Mathematical Derivations</span>
-        <h2>Core Equations, Variance Proof, Equivariance &amp; Sinusoidal Rotations</h2>
-
-        <div class="eq-card">
-          <div class="eq-card-header">
-            <span>Linear Projections &amp; Scaled Dot-Product Attention</span>
-            <span class="eq-num-badge">Eq. (1)–(2)</span>
-          </div>
-          <div class="eq-card-body">
-            $$\begin{aligned}
-            Q &= X W_Q,\quad K = X W_K,\quad V = X W_V && \text{(Eq. 1 — Role Projections)} \\[8pt]
-            \mathrm{Attn}(Q, K, V) &= \mathrm{Softmax}\!\left(\frac{Q K^\top + M}{\sqrt{d_k}}\right) V && \text{(Eq. 2 — Scaled Dot-Product Attention)}
-            \end{aligned}$$
-          </div>
-          <div class="plain-english">
-            <strong>In Plain English:</strong> Project every token into Query, Key, and Value vectors; compute all $T \times T$ Query–Key dot products, add the causal mask $M$ ($0$ for allowed, $-\infty$ for future), divide by $\sqrt{d_k}$ to preserve unit variance, normalize each row with Softmax, and blend the Values.
-          </div>
-          <div class="symbol-decoder">
-            <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
-            <table>
-              <thead>
-                <tr><th>Symbol</th><th>Meaning</th><th>Shape</th></tr>
-              </thead>
-              <tbody>
-                <tr><td class="sym-col">$Q, K$</td><td>Projected Query &amp; Key matrices</td><td class="shape-col">[T, d_k]</td></tr>
-                <tr><td class="sym-col">$V$</td><td>Projected Value matrix</td><td class="shape-col">[T, d_v]</td></tr>
-                <tr><td class="sym-col">$M$</td><td>Additive mask ($M_{ij} = 0$ if $j \le i$, else $-\infty$ in causal decoding)</td><td class="shape-col">[T, T]</td></tr>
-                <tr><td class="sym-col">$1/\sqrt{d_k}$</td><td>Variance-stabilizing temperature factor</td><td class="shape-col">scalar</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="scalar-warmup">
-          <div class="scalar-warmup-title">Scalar-First Warmup — Why <span class="glossary-term" data-def="Dot Product (q^T k = sum_m q_m k_m): measures alignment between a Query and a Key vector; its variance grows linearly with dimension d_k.">Dot Products</span> Explode as $d_k$ Grows</div>
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
           <p>
-            Suppose $q_1, k_1$ are independent standard normal draws ($\text{mean } 0,$ <span class="glossary-term" data-def="Variance Var(X) = E[(X - μ)^2]: measures how widely a random variable spreads out from its mean; standard deviation σ is sqrt(Var).">$\text{var } 1$</span>). For $d_k = 1$, their
-            product $q_1 k_1$ has spread $\sigma = 1$. Now sum $d_k = 512$ independent products: the variance adds up $512$
-            times ($\operatorname{Var} = 512$), so typical dot products swing to $\pm \sqrt{512} \approx \pm 22.6$!
+            Static word embeddings give <code>"bank"</code> one rigid, context-blind vector. Self-Attention's entire job is
+            to replace that static vector with a <em>contextual</em> vector by pulling in meaning from relevant neighbors
+            like <code>"river"</code> or <code>"loan"</code>.
           </p>
         </div>
+      </section>
 
-        <details class="proof">
-          <summary>Theorem 2.1 (Zero-Leap Proof): <span class="glossary-term" data-def="Variance Inflation: when summing d_k independent terms, variance scales linearly with d_k, requiring division by sqrt(d_k) to restore unit variance.">Variance Inflation</span> &amp; Exact Softmax Jacobian Collapse</summary>
-          <div class="proof-body">
-            <p>
-              <strong>Part A — Variance of $\mathbf{q}^\top \mathbf{k}$:</strong> Let $q_m, k_m$ ($m = 1,\dots,d_k$) be independent random variables with $\mathbb{E}[q_m] = \mathbb{E}[k_m] = 0$ and $\operatorname{Var}(q_m) = \operatorname{Var}(k_m) = 1$.
-            </p>
-            $$\begin{aligned}
-            \mathbb{E}[q_m k_m] &= \mathbb{E}[q_m]\,\mathbb{E}[k_m] = 0 && \text{(Independence)} \\[6pt]
-            \operatorname{Var}(q_m k_m) &= \mathbb{E}[q_m^2 k_m^2] - (\mathbb{E}[q_m k_m])^2 = \mathbb{E}[q_m^2]\mathbb{E}[k_m^2] - 0 = 1 && \text{(Unit Variance)} \\[6pt]
-            \operatorname{Var}(\mathbf{q}^\top \mathbf{k}) &= \sum_{m=1}^{d_k} \operatorname{Var}(q_m k_m) = d_k && \text{(Sum of Independent Variances)} \\[6pt]
-            \operatorname{Var}\!\left(\frac{\mathbf{q}^\top \mathbf{k}}{\sqrt{d_k}}\right) &= \left(\frac{1}{\sqrt{d_k}}\right)^2 d_k = \mathbf{1}. && \text{(Variance Scaling Law)}
-            \end{aligned}$$
+      <!-- ===================================================================
+           STEP 2: BLENDING VECTORS BY RELEVANCE (NUMBERS FIRST!)
+           =================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <div class="layer-badge">Step 2 · Numbers First</div>
+        <h2>Blending Vectors by Relevance</h2>
 
-            <p>
-              <strong>Part B — Exact <span class="glossary-term" data-def="Softmax Jacobian ∂p_i/∂z_j = p_i(δ_{ij} - p_j): measures how sensitive Softmax probabilities are to logit updates; vanishes to 0 whenever Softmax saturates to a one-hot spike.">Softmax Jacobian</span>:</strong>
-              Let $p_i = \frac{e^{z_i}}{S}$ where $S = \sum_r e^{z_r}$. Differentiating with the quotient rule (using the <span class="glossary-term" data-def="Kronecker Delta δ_{ij}: equals 1 when i = j and 0 when i ≠ j, combining diagonal and off-diagonal Jacobian terms into one formula.">Kronecker delta</span> $\delta_{ij}$):
-            </p>
-            $$\begin{aligned}
-            \text{Case } i = j:\quad \frac{\partial p_i}{\partial z_i} &= \frac{e^{z_i} S - e^{z_i} e^{z_i}}{S^2} = p_i - p_i^2 = p_i(1 - p_i) && \text{(Quotient Rule)} \\[6pt]
-            \text{Case } i \neq j:\quad \frac{\partial p_i}{\partial z_j} &= \frac{0 - e^{z_i} e^{z_j}}{S^2} = -p_i p_j && \text{(Quotient Rule)} \\[6pt]
-            \implies \frac{\partial p_i}{\partial z_j} &= p_i(\delta_{ij} - p_j). && \text{(Unified Kronecker Form)}
-            \end{aligned}$$
-            <p>
-              When unscaled logits at $d_k = 512$ push one entry to $p_{\max} \approx 0.999999$ and all others to $\approx 10^{-6}$,
-              both $p_i(1-p_i)$ and $-p_i p_j$ collapse to $\sim 10^{-6}$—killing backpropagation!
-            </p>
-            <div class="proof-qed">■ Q.E.D.</div>
-          </div>
-        </details>
-
-        <h3>Causal Masking: Why $-\infty$ Before Softmax (Never $0$ After!)</h3>
         <p>
-          In <span class="glossary-term" data-def="Causal (Autoregressive) Masking: prevents position i from attending to any future position j > i by setting pre-Softmax logits to -∞.">causal decoding</span>,
-          token $i$ must never peek at future tokens $j &gt; i$. Adding $M_{ij} = -\infty$ <em>before</em> <span class="glossary-term" data-def="Softmax: converts a row of arbitrary real logits into positive probabilities exp(z_i)/sum_j exp(z_j) that sum to 1.">Softmax</span> makes
-          $e^{-\infty} = 0$ cleanly inside the denominator, so the remaining legal probabilities ($j \le i$) automatically
-          renormalize to sum to <strong>exact $1.0$</strong>. If instead you added $0$ before Softmax, $e^0 = 1$ would give
-          future tokens massive positive weight; and if you zeroed them out <em>after</em> Softmax, the row would no longer sum to $1$!
+          Let's make this 100% concrete with tiny numbers you can check in your head. Suppose our entire world has just
+          <strong>2 features</strong> (2 numbers per word):
         </p>
+        <ul>
+          <li><strong>Number 1:</strong> how much the word is about <strong>Water / Nature</strong>.</li>
+          <li><strong>Number 2:</strong> how much the word is about <strong>Finance / Money</strong>.</li>
+        </ul>
 
-        <h3>Multi-Head Attention &amp; <span class="glossary-term" data-def="Compute Parity: splitting d_model across h heads of width d_k = d_model/h keeps total FLOPs at O(T^2 d_model) — identical to a single full-width head.">Compute Parity</span> <span class="eq-num-badge">Eq. (3)</span></h3>
-        <div class="eq-card">
-          <div class="eq-card-header">
-            <span>Multi-Head Attention &amp; Parameter/FLOP Parity</span>
-            <span class="eq-num-badge">Eq. (3)</span>
-          </div>
-          <div class="eq-card-body">
-            $$\begin{aligned}
-            \mathrm{MHA}(Q, K, V) &= \mathrm{Concat}(\mathrm{head}_1, \dots, \mathrm{head}_h)\, W_O && \text{(Eq. 3 — Mix } h \text{ Subspaces)} \\[6pt]
-            \mathrm{head}_m &= \mathrm{Attn}(X W_Q^{(m)},\; X W_K^{(m)},\; X W_V^{(m)}) && (d_k = d_v = d_{\text{model}} / h) \\[6pt]
-            \text{Total FLOPs of } h \text{ heads} &= h \cdot O(T^2 \cdot d_k) = O\!\left(T^2 \cdot (h d_k)\right) = O(T^2 d_{\text{model}}). && \text{(Exact Compute Parity!)}
-            \end{aligned}$$
-          </div>
-          <div class="plain-english">
-            <strong>In Plain English:</strong> Splitting a 512-D attention layer into $h=8$ heads of width $d_k=64$ costs the <em>exact same parameters and FLOPs</em> as a single 512-D head, while allowing 8 different attention maps to run simultaneously!
-          </div>
-        </div>
+        <p>
+          Now take the 3-word sentence <code>["river", "bank", "flooded"]</code> with these tiny 2D embeddings:
+        </p>
 
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Attention Mode</th>
-                <th>Where $Q$ Comes From</th>
-                <th>Where $K, V$ Come From</th>
-                <th>Causal Mask?</th>
-                <th>Primary Use Case</th>
+                <th>Word</th>
+                <th>Water Score (dim 1)</th>
+                <th>Finance Score (dim 2)</th>
+                <th>Plain-English Meaning</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><strong>Self-Attention</strong></td>
-                <td>Previous Encoder layer</td>
-                <td>Same Encoder layer</td>
-                <td>No (Bidirectional)</td>
-                <td>BERT, ViT, Transformer Encoder</td>
+                <td><strong>river</strong> ($\mathbf{x}_1$)</td>
+                <td class="mono">2.0</td>
+                <td class="mono">0.0</td>
+                <td>Pure water, zero finance</td>
               </tr>
               <tr>
-                <td><strong>Masked Self-Attention</strong></td>
-                <td>Previous Decoder layer</td>
-                <td>Same Decoder layer</td>
-                <td><strong>Yes ($j &gt; i \to -\infty$)</strong></td>
-                <td>GPT-3, Llama, Claude, DeepSeek</td>
+                <td><strong>bank</strong> ($\mathbf{x}_2$)</td>
+                <td class="mono">1.0</td>
+                <td class="mono">1.0</td>
+                <td>Ambiguous! 50/50 water &amp; finance</td>
               </tr>
               <tr>
-                <td><strong><span class="glossary-term" data-def="Cross-Attention: Queries come from the Decoder while Keys and Values come from the Encoder's memory, generalizing Bahdanau/Luong alignment to parallel multi-head subspaces.">Cross-Attention</span></strong></td>
-                <td>Previous Decoder layer</td>
-                <td>Final Encoder output</td>
-                <td>No (Sees all source)</td>
-                <td>Machine Translation, Whisper, Vision-Language</td>
+                <td><strong>flooded</strong> ($\mathbf{x}_3$)</td>
+                <td class="mono">1.6</td>
+                <td class="mono">0.2</td>
+                <td>Strongly water, tiny action/finance</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <h3>Theorem 2.2: <span class="glossary-term" data-def="Permutation Equivariance: shuffling the input token order simply shuffles the output vectors identically (Attn(PX) = P Attn(X)), meaning pure attention is order-blind.">Permutation Equivariance</span> &amp; <span class="glossary-term" data-def="Sinusoidal Positional Encoding: fixed sine/cosine waves at geometric wavelengths 2π to 20000π added to token embeddings so attention can distinguish word order.">Sinusoidal Positional Clocks</span></h3>
         <p>
-          Without positional information, Self-Attention is a <strong>bag-of-words set function</strong>: shuffling the input
-          order simply shuffles the output vectors identically!
+          How can we update <code>"bank"</code> from its ambiguous <code>[1.0, 1.0]</code> into a vector that clearly means
+          <em>river bank</em>? By taking a
+          <span class="glossary-term" data-def="Weighted Average: multiplying each vector by a non-negative percentage (weight) that sums to 1.0, then adding them together.">weighted average</span>
+          of all three words! Suppose for a moment a magical oracle hands us three relevance weights for <code>"bank"</code>:
+          <strong>50%</strong> on <code>"river"</code>, <strong>35%</strong> on itself (<code>"bank"</code>), and
+          <strong>15%</strong> on <code>"flooded"</code>:
         </p>
 
-        <details class="proof">
-          <summary>Theorem 2.2 (Zero-Leap Proof): Self-Attention Is Strictly Permutation Equivariant</summary>
-          <div class="proof-body">
-            <p>
-              Let $P \in \{0,1\}^{T \times T}$ be any <span class="glossary-term" data-def="Permutation Matrix P: a square 0/1 matrix with exactly one 1 per row and column that reorders rows of X; satisfies P^T P = I.">permutation matrix</span>
-              (so $P^\top P = I$). Replacing $X$ by $PX$ gives $Q' = PQ$, $K' = PK$, $V' = PV$:
-            </p>
-            $$\begin{aligned}
-            \mathrm{Attn}(PX)
-            &= \mathrm{Softmax}\!\left(\frac{(PQ)(PK)^\top}{\sqrt{d_k}}\right)(PV) && \text{(Substitute Permuted Inputs)} \\[6pt]
-            &= \mathrm{Softmax}\!\left(P\,\frac{Q K^\top}{\sqrt{d_k}}\,P^\top\right) P V && \text{(Transpose Rule: } (PK)^\top = K^\top P^\top\text{)} \\[6pt]
-            &= P\,\mathrm{Softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) P^\top P V && \text{(Row-wise Softmax Commutes with Row/Col Permutations)} \\[6pt]
-            &= P\,\mathrm{Softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V = P\,\mathrm{Attn}(X). && \text{(Orthogonality: } P^\top P = I\text{)}
-            \end{aligned}$$
-            <p>
-              Therefore, <code>"Dog bites man"</code> and <code>"Man bites dog"</code> produce the <em>exact same contextual
-              vectors</em> (just reordered)—proving that positional encodings are mathematically mandatory!
-            </p>
-            <div class="proof-qed">■ Q.E.D.</div>
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">✓</span>
+            <strong>Hand Calculation: Updating <code>"bank"</code> via Weighted Average</strong>
           </div>
-        </details>
+          <ul>
+            <li><strong>Water coordinate:</strong> $0.50(2.0) + 0.35(1.0) + 0.15(1.6) = 1.00 + 0.35 + 0.24 = \mathbf{1.59}$</li>
+            <li><strong>Finance coordinate:</strong> $0.50(0.0) + 0.35(1.0) + 0.15(0.2) = 0.00 + 0.35 + 0.03 = \mathbf{0.38}$</li>
+          </ul>
+          <p>
+            Look at what just happened: <code>"bank"</code> moved from ambiguous <code>[1.00, 1.00]</code> to
+            <strong><code>[1.59, 0.38]</code></strong>! Its water score jumped up while its finance score dropped by more
+            than half. The vector itself now encodes <em>"river bank"</em>!
+          </p>
+        </div>
+
+        <p>
+          That immediately leads to the next natural question: <strong>where do those weights (<code>0.50, 0.35, 0.15</code>)
+          come from automatically</strong>, without a human typing them in?
+        </p>
+      </section>
+
+      <!-- ===================================================================
+           STEP 3: MEASURING SIMILARITY WITH DOT PRODUCTS & SOFTMAX
+           =================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <div class="layer-badge">Step 3 · Automatic Relevance Scores</div>
+        <h2>Measuring Similarity With Dot Products &amp; Softmax</h2>
+
+        <p>
+          To compute relevance automatically, we need a simple ruler that compares two word vectors and outputs a single
+          similarity number. In linear algebra, the simplest ruler is the
+          <span class="glossary-term" data-def="Dot Product (a · b = a_1 b_1 + a_2 b_2 + ...): multiplies matching entries of two vectors and sums them. Positive when arrows align, 0 when perpendicular, negative when opposite.">dot product</span>:
+          multiply matching coordinates and add them up.
+        </p>
+        <ul>
+          <li>Two arrows pointing in the <strong>same direction</strong> → large <strong>positive</strong> dot product.</li>
+          <li>Two arrows at a <strong>90° right angle</strong> → dot product is <strong>0</strong> (unrelated).</li>
+          <li>Two arrows pointing in <strong>opposite directions</strong> → <strong>negative</strong> dot product.</li>
+        </ul>
+
+        <p>
+          Let's compute the raw dot product between <code>"bank"</code> (<code>[1.0, 1.0]</code>) and each of the three words
+          in our sentence right now:
+        </p>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">1</span>
+            <strong>Raw Dot-Product Scores for <code>"bank"</code></strong>
+          </div>
+          <ul>
+            <li><code>bank · river</code> $= (1.0)(2.0) + (1.0)(0.0) = \mathbf{2.0}$</li>
+            <li><code>bank · bank</code> $= (1.0)(1.0) + (1.0)(1.0) = \mathbf{2.0}$</li>
+            <li><code>bank · flooded</code> $= (1.0)(1.6) + (1.0)(0.2) = \mathbf{1.8}$</li>
+          </ul>
+        </div>
+
+        <p>
+          Wait—can we use raw dot products directly as weighted-average percentages? <strong>No!</strong> Two things go wrong:
+          first, raw dot products don't add up to $1.0$ (here $2.0 + 2.0 + 1.8 = 5.8$); second, in general raw dot products
+          can be <strong>negative</strong> (imagine getting raw scores like <code>[2.4, 1.1, -0.5]</code>—what does "-50% weight" even mean?).
+        </p>
+
+        <p>
+          That is why we pass raw scores through <span class="glossary-term" data-def="Softmax: converts any vector of real numbers z into positive probabilities summing to 1 via exp(z_i) / sum(exp(z_j)). Higher scores get exponentially larger shares.">Softmax</span>—a
+          clean 2-step recipe:
+        </p>
+        <ol>
+          <li><strong>Exponentiate ($e^z$):</strong> turns every number—even negative ones—strictly positive, while boosting larger scores.</li>
+          <li><strong>Divide by the sum:</strong> rescales all positive numbers so they add up to exactly $1.0$ (100%).</li>
+        </ol>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">2</span>
+            <strong>Testing Softmax by Hand on Two Examples</strong>
+          </div>
+          <p><strong>Example A (with a negative score):</strong> Raw scores <code>[2.4, 1.1, -0.5]</code></p>
+          <ul>
+            <li>Step 1 (Exponentiate): $e^{2.4} = 11.023,\quad e^{1.1} = 3.004,\quad e^{-0.5} = 0.607 \implies \text{Sum} = 14.634$.</li>
+            <li>Step 2 (Divide by sum): $[11.023/14.634,\; 3.004/14.634,\; 0.607/14.634] = \mathbf{[75.3\%,\; 20.5\%,\; 4.1\%]}$ ✓</li>
+          </ul>
+          <p><strong>Example B (our <code>"bank"</code> scores):</strong> Raw scores <code>[2.0, 2.0, 1.8]</code></p>
+          <ul>
+            <li>Exponentiate &amp; normalize: $\operatorname{Softmax}([2.0,\; 2.0,\; 1.8]) = \mathbf{[35.5\%,\; 35.5\%,\; 29.0\%]}$ ✓</li>
+          </ul>
+        </div>
+
+        <p>
+          Now that you have done the exact arithmetic by hand, look how clean the matrix formula for doing this for <em>all
+          words at once</em> is. Stack our 3 word vectors as rows of a matrix $X$ (shape <code>[3, 2]</code>); multiplying
+          $X$ by its <span class="glossary-term" data-def="Transpose (X^T): flips a matrix across its diagonal so rows become columns. Turning a [3, 2] matrix into [2, 3] lets us multiply X X^T to compute every pair's dot product at once.">transpose</span>
+          $X^\top$ computes every pair's dot product in one shot:
+        </p>
 
         <div class="eq-card">
           <div class="eq-card-header">
-            <span>Sinusoidal Positional Encoding &amp; Linear Relative-Shift Rotation</span>
-            <span class="eq-num-badge">Eq. (4)–(6)</span>
+            <span>First Draft: Raw Self-Attention Weights</span>
+            <span class="eq-num-badge">Eq. (1) · Prototype</span>
           </div>
           <div class="eq-card-body">
-            $$\begin{aligned}
-            \mathrm{PE}_{(\text{pos},\,2i)} &= \sin(\omega_i\,\text{pos}), \qquad \omega_i = 10000^{-2i/d_{\text{model}}} && \text{(Eq. 4 — Even Coords)} \\[6pt]
-            \mathrm{PE}_{(\text{pos},\,2i+1)} &= \cos(\omega_i\,\text{pos}) && \text{(Eq. 5 — Odd Coords)} \\[8pt]
-            \begin{bmatrix}\mathrm{PE}_{(\text{pos}+k,\,2i)} \\ \mathrm{PE}_{(\text{pos}+k,\,2i+1)}\end{bmatrix}
-            &= \underbrace{\begin{bmatrix}\cos(\omega_i k) &amp; \sin(\omega_i k) \\ -\sin(\omega_i k) &amp; \cos(\omega_i k)\end{bmatrix}}_{R(\omega_i k)\;\text{— Independent of }\text{pos}!}
-            \begin{bmatrix}\mathrm{PE}_{(\text{pos},\,2i)} \\ \mathrm{PE}_{(\text{pos},\,2i+1)}\end{bmatrix} && \text{(Eq. 6 — Fixed 2D Rotation!)}
-            \end{aligned}$$
-          </div>
-          <div class="plain-english">
-            <strong>In Plain English:</strong> Like a multi-hand binary clock, low coordinates spin rapidly (wavelength $2\pi$) to separate adjacent words while high coordinates spin slowly (wavelength $20000\pi$) to track document-level position—and shifting any position forward by $+k$ simply rotates every $(\sin,\cos)$ pair by a fixed angle $\omega_i k$, directly foreshadowing <span class="glossary-term" data-def="RoPE (Rotary Position Embedding, Su et al. 2021): applies these exact 2D rotation matrices directly to Q and K inside attention so their dot product depends purely on relative distance (m - n).">RoPE</span> in Ch. 2.3!
+            $$\text{weights} = \operatorname{Softmax}\!\big(X X^\top\big) \in \mathbb{R}^{T \times T},
+            \qquad \text{output} = \text{weights} \cdot X \in \mathbb{R}^{T \times d}$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Compare every word vector against every word vector via dot products ($X X^\top$),
+              turn each row into percentages with Softmax, and take that weighted average of the word vectors!
+            </div>
           </div>
         </div>
 
-        <div class="what-breaks">
-          <div class="what-breaks-title">What Breaks If...? Four Classic Attention Failure Modes</div>
-          <ul>
-            <li><strong>(a) Remove $1/\sqrt{d_k}$ at $d_k = 512$:</strong> Dot-product variance explodes $512\times$, Softmax collapses to a one-hot spike ($0.999999$), and the Softmax Jacobian <span class="glossary-term" data-def="Frobenius Norm ||J||_F = sqrt(sum_{i,j} J_{ij}^2): measures the overall magnitude of a matrix; near-zero ||J||_F means gradients cannot pass through Softmax.">Frobenius norm</span> plunges by $172{,}000\times$—freezing training!</li>
-            <li><strong>(b) Mask future tokens with $0$ instead of $-\infty$ before Softmax:</strong> Because $e^0 = 1 &gt; 0$, future tokens still steal huge probability mass, leaking future answers and breaking <span class="glossary-term" data-def="Autoregression: predicting each next token strictly from past tokens (1..i) without seeing future tokens (>i).">autoregression</span>!</li>
-            <li><strong>(c) Forget Positional Encoding:</strong> By Theorem 2.2, Self-Attention becomes permutation equivariant—unable to tell <code>"Dog bites man"</code> from <code>"Man bites dog"</code>.</li>
-            <li><strong>(d) Omit the <span class="glossary-term" data-def="Output Projection W_O: linear matrix of shape [h*d_v, d_model] that mixes the concatenated outputs of all h attention heads back into the shared residual stream.">Output Projection $W_O$</span>:</strong> Each head remains quarantined in its own disjoint $d_k$-dimensional coordinate slice with zero cross-head feature mixing!</li>
-          </ul>
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Dot products automatically score how aligned two word vectors are, and Softmax turns any row of raw scores into
+            clean percentages adding up to 100%. Multiplying those percentages by $X$ blends every word with its neighbors.
+          </p>
         </div>
       </section>
 
-      <!-- ================================================================
-           LAYER 4: BYTE-BY-BYTE WORKED NUMERICAL EXAMPLE
-           ================================================================ -->
-      <section class="chapter-section" id="layer-4">
-        <span class="layer-badge">Layer 4 · Byte-by-Byte Worked Numerical Example</span>
-        <h2>3-Token Head 1 Forward Pass &amp; Exact $d_k = 512$ Saturation Numbers</h2>
+      <!-- ===================================================================
+           STEP 4: WHY RAW EMBEDDINGS AREN'T ENOUGH — ENTER Q, K, V
+           =================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <div class="layer-badge">Step 4 · The Breakthrough</div>
+        <h2>Why Raw Embeddings Aren't Enough: Enter Query, Key &amp; Value</h2>
 
         <p>
-          Let us compute Head 1 of a 2-head ($d_{\text{model}} = 4, h = 2, d_k = d_v = 2$) Self-Attention layer on the
-          3-token sequence <code>["The", "cat", "sat"]</code> completely by hand (every digit verified in Python):
+          Look closely at the result we just got in Step 3 for <code>"bank"</code>: <code>[35.5%, 35.5%, 29.0%]</code>.
+          There are <strong>two subtle problems</strong> with using raw $X X^\top$ directly:
+        </p>
+        <ol>
+          <li>
+            <strong>Self-obsession:</strong> A vector's dot product with <em>itself</em> ($\mathbf{x} \cdot \mathbf{x} = \|\mathbf{x}\|^2$)
+            is almost always huge! So every word tends to stare mostly at itself instead of actively looking for helpful
+            context words (like a verb looking for its subject, or <code>"bank"</code> looking for <code>"river"</code>).
+          </li>
+          <li>
+            <strong>One frozen vector doing three jobs:</strong> In $X X^\top X$, the exact same vector $\mathbf{x}_i$ is
+            forced to play three completely different roles at once: asking a question, advertising what it contains, and
+            supplying the final blended meaning!
+          </li>
+        </ol>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">🎬 The YouTube / Library Search Analogy</div>
+          <p>
+            Imagine searching YouTube for a cooking tutorial:
+          </p>
+          <ul>
+            <li><strong><span class="glossary-term" data-def="Query (Q = X W_Q): a learned projection representing what information the current word is looking for from other words.">Query ($\mathbf{q}$)</span></strong> = what you type into the <em>search bar</em> (e.g., <code>"what kind of bank am I?"</code>).</li>
+            <li><strong><span class="glossary-term" data-def="Key (K = X W_K): a learned projection representing each word's searchable tags or label—matched against Queries via dot products.">Key ($\mathbf{k}$)</span></strong> = the <em>title &amp; tags</em> on every video in the database (e.g., <code>"river: water-noun"</code>).</li>
+            <li><strong><span class="glossary-term" data-def="Value (V = X W_V): a learned projection holding the actual content/meaning a word contributes to the weighted average once its Key matches a Query.">Value ($\mathbf{v}$)</span></strong> = the <em>actual video content</em> you watch and absorb once your Query matches a Key!</li>
+          </ul>
+          <p>
+            Separating these three roles lets a word ask for <em>one</em> thing (Query), advertise <em>another</em> thing
+            (Key), and pass along <em>refined meaning</em> (Value)!
+          </p>
+        </div>
+
+        <p>
+          How does a neural network create three tailored views of the same input matrix $X$? Simply by multiplying $X$ by
+          three small <span class="glossary-term" data-def="Learned Weight Matrices (W_Q, W_K, W_V): grids of tunable numbers updated by gradient descent during training so the model learns how to extract useful Queries, Keys, and Values.">learned weight matrices</span>
+          $W_Q, W_K, W_V$:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Creating Query, Key &amp; Value Projections</span>
+            <span class="eq-num-badge">Eq. (2) · Three Views of X</span>
+          </div>
+          <div class="eq-card-body">
+            $$Q = X W_Q, \qquad K = X W_K, \qquad V = X W_V$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Each word vector $\mathbf{x}$ passes through three separate linear lenses to
+              produce its search query $\mathbf{q}$, its searchable tag $\mathbf{k}$, and its shareable payload $\mathbf{v}$.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Tensor Shapes</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$X \in \mathbb{R}^{T \times d}$</td><td>Input sentence embeddings (here <code>[3, 2]</code>)</td></tr>
+                    <tr><td class="sym-col">$W_Q, W_K, W_V \in \mathbb{R}^{d \times d_k}$</td><td>Three learned projection matrices (here <code>[2, 2]</code> each)</td></tr>
+                    <tr><td class="sym-col">$Q, K, V \in \mathbb{R}^{T \times d_k}$</td><td>Resulting Query, Key, and Value tables (here <code>[3, 2]</code> each)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p>
+          Let's trace our exact 3-word sentence <code>["river", "bank", "flooded"]</code> through $Q, K, V$ right now!
+          Suppose training learned these tiny clean 2×2 lenses:
+          $W_Q = \begin{pmatrix} 1.0 &amp; 0.0 \\ 0.5 &amp; 0.5 \end{pmatrix}$ and
+          $W_K = W_V = \begin{pmatrix} 1.0 &amp; 0.0 \\ 0.0 &amp; 0.5 \end{pmatrix}$.
+          Watch what happens to <code>"bank"</code> (row 2):
         </p>
 
         <div class="step-card">
-          <div class="step-header"><span class="step-num">1</span> Head 1 Projections $Q^{(1)}, K^{(1)}, V^{(1)} \in \mathbb{R}^{3 \times 2}$ &amp; Scaled Scores</div>
-          $$\begin{aligned}
-          Q^{(1)} &= \begin{bmatrix} 1 &amp; 0 \\ 0 &amp; 1 \\ 1 &amp; 1 \end{bmatrix}, \quad
-          K^{(1)} = \begin{bmatrix} 1 &amp; 0.5 \\ 0.5 &amp; 1 \\ 1 &amp; 1 \end{bmatrix}, \quad
-          V^{(1)} = \begin{bmatrix} 1 &amp; 0 \\ 0 &amp; 2 \\ 1 &amp; 1 \end{bmatrix} \\[8pt]
-          Q^{(1)} (K^{(1)})^\top &= \begin{bmatrix} 1.0 &amp; 0.5 &amp; 1.0 \\ 0.5 &amp; 1.0 &amp; 1.0 \\ 1.5 &amp; 1.5 &amp; 2.0 \end{bmatrix}
-          \xrightarrow{\div\sqrt{2}}
-          S = \begin{bmatrix} 0.7071 &amp; 0.3536 &amp; 0.7071 \\ 0.3536 &amp; 0.7071 &amp; 0.7071 \\ 1.0607 &amp; 1.0607 &amp; 1.4142 \end{bmatrix}
-          \end{aligned}$$
-        </div>
-
-        <div class="step-card">
-          <div class="step-header"><span class="step-num">2</span> Unmasked vs. Causal-Masked Softmax &amp; Blended Output $O^{(1)}$</div>
-          $$\begin{aligned}
-          A_{\text{unmasked}} &= \begin{bmatrix} 0.3701 &amp; 0.2599 &amp; 0.3701 \\ 0.2599 &amp; 0.3701 &amp; 0.3701 \\ 0.2920 &amp; 0.2920 &amp; 0.4159 \end{bmatrix}
-          \implies O^{(1)} = A V^{(1)} = \begin{bmatrix} 0.7401 &amp; 0.8898 \\ 0.6299 &amp; 1.1102 \\ 0.7080 &amp; 1.0000 \end{bmatrix} \\[10pt]
-          A_{\text{causal}} &= \begin{bmatrix} \mathbf{1.0000} &amp; \mathbf{0.0000} &amp; \mathbf{0.0000} \\ 0.4125 &amp; 0.5875 &amp; \mathbf{0.0000} \\ 0.2920 &amp; 0.2920 &amp; 0.4159 \end{bmatrix}
-          \implies O_{\text{causal}}^{(1)} = \begin{bmatrix} 1.0000 &amp; 0.0000 \\ 0.4125 &amp; 1.1750 \\ 0.7080 &amp; 1.0000 \end{bmatrix}
-          \end{aligned}$$
-        </div>
-
-        <div class="step-card">
-          <div class="step-header"><span class="step-num">3</span> Real-Numbers Proof of Gradient Death at $d_k = 512$ ($\sqrt{512} = 22.63$)</div>
-          <p>
-            Take a typical unit-variance logit row $\mathbf{z}_{\text{scaled}} = [1.0,\; 0.4,\; -0.5]$ vs. its unscaled
-            counterpart $\mathbf{z}_{\text{unscaled}} = \sqrt{512}\,\mathbf{z}_{\text{scaled}} = [22.63,\; 9.05,\; -11.31]$:
-          </p>
+          <div class="step-header">
+            <span class="step-num">✓</span>
+            <strong>Byte-by-Byte $Q, K, V$ Pass for <code>"bank"</code> (Shapes: <code>[3, 2] → [3, 3] → [3, 2]</code>)</strong>
+          </div>
           <ul>
-            <li><strong>With $1/\sqrt{512}$ Scaling:</strong> $\mathbf{p} = [0.5644,\; 0.3097,\; 0.1259]$, $\max p = \mathbf{0.5644}$, Softmax Jacobian Frobenius norm $\left\|\frac{\partial \mathbf{p}}{\partial \mathbf{z}}\right\|_F = \mathbf{0.4388}$ (Healthy!).</li>
-            <li><strong>Without $1/\sqrt{512}$ Scaling:</strong> $\mathbf{p} = [0.99999873,\; 1.27\times 10^{-6},\; 1.82\times 10^{-15}]$, Jacobian Frobenius norm $\left\|\frac{\partial \mathbf{p}}{\partial \mathbf{z}}\right\|_F = \mathbf{2.54 \times 10^{-6}}$ — <strong>$172{,}700\times$ smaller gradients!</strong></li>
+            <li><strong>1. Project $Q, K, V$ (<code>[3, 2]</code>):</strong>
+              <code>q_bank</code> $= [1.0, 1.0]\,W_Q = \mathbf{[1.5,\; 0.5]}$.
+              Keys &amp; Values: <code>k_river = v_river = [2.0, 0.0]</code>, <code>k_bank = v_bank = [1.0, 0.5]</code>, <code>k_flooded = v_flooded = [1.6, 0.1]</code>.
+            </li>
+            <li><strong>2. Dot product <code>q_bank</code> against all 3 Keys (row 2 of $QK^\top$, shape <code>[3, 3]</code>):</strong>
+              <code>q_bank · k_river</code> $= (1.5)(2.0)+(0.5)(0.0) = \mathbf{3.00}$;
+              <code>q_bank · k_bank</code> $= (1.5)(1.0)+(0.5)(0.5) = \mathbf{1.75}$;
+              <code>q_bank · k_flooded</code> $= (1.5)(1.6)+(0.5)(0.1) = \mathbf{2.45}$.
+              <em>Notice that <code>"bank"</code> now scores <code>"river"</code> (3.00) and <code>"flooded"</code> (2.45) much higher than itself (1.75)!</em>
+            </li>
+            <li><strong>3. Scale by $1/\sqrt{2} \approx 0.7071$ &amp; Softmax:</strong>
+              Scaled scores $= [2.121,\; 1.237,\; 1.732] \xrightarrow{\text{Softmax}} \mathbf{[47.8\%,\; 19.8\%,\; 32.4\%]}$.
+            </li>
+            <li><strong>4. Blend the 3 Values (<code>[3, 3] × [3, 2] → [3, 2]</code>):</strong>
+              <code>out_bank</code> $= 0.478[2.0, 0.0] + 0.198[1.0, 0.5] + 0.324[1.6, 0.1] = \mathbf{[1.673,\; 0.131]}$!
+            </li>
           </ul>
+          <p>
+            Compare where <code>"bank"</code> started (<code>[1.00, 1.00]</code>, totally ambiguous) to where it ended up
+            (<code>[1.67, 0.13]</code>, overwhelmingly <strong>Water</strong>, almost zero <strong>Finance</strong>)!
+          </p>
+        </div>
+
+        <!-- Crisp, minimal, zero-overlap inline SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How the word bank queries all three Keys, gets Softmax percentages, and blends the three Values">
+            <rect width="880" height="280" rx="14" fill="#f8fafc" />
+            <text x="440" y="26" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">
+              Figure 1 — One Step of Self-Attention: How "bank" Updates Its Own Meaning
+            </text>
+
+            <!-- Query Box (Left) -->
+            <rect x="24" y="106" width="144" height="72" rx="10" fill="#0284c7" />
+            <text x="96" y="130" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">Query: "bank"</text>
+            <text x="96" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#e0f2fe">q_bank = [1.5, 0.5]</text>
+            <text x="96" y="166" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.2" fill="#bae6fd">"Who gives me context?"</text>
+
+            <!-- Arrows Q -> Keys -->
+            <path d="M 168 130 C 202 130, 206 72, 236 72" fill="none" stroke="#0284c7" stroke-width="2" />
+            <path d="M 168 142 L 236 142" fill="none" stroke="#0284c7" stroke-width="2" />
+            <path d="M 168 154 C 202 154, 206 212, 236 212" fill="none" stroke="#0284c7" stroke-width="2" />
+
+            <!-- 3 Keys Column -->
+            <rect x="236" y="48" width="166" height="48" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" />
+            <text x="319" y="68" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0f766e">Key: "river" [2.0, 0.0]</text>
+            <text x="319" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">q · k = 3.00 → ÷√2 = 2.12</text>
+
+            <rect x="236" y="118" width="166" height="48" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.6" />
+            <text x="319" y="138" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#334155">Key: "bank" [1.0, 0.5]</text>
+            <text x="319" y="155" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">q · k = 1.75 → ÷√2 = 1.24</text>
+
+            <rect x="236" y="188" width="166" height="48" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" />
+            <text x="319" y="208" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0f766e">Key: "flooded" [1.6, 0.1]</text>
+            <text x="319" y="225" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">q · k = 2.45 → ÷√2 = 1.73</text>
+
+            <!-- Softmax Pills -->
+            <line x1="402" y1="72" x2="432" y2="72" stroke="#64748b" stroke-width="1.8" />
+            <line x1="402" y1="142" x2="432" y2="142" stroke="#64748b" stroke-width="1.8" />
+            <line x1="402" y1="212" x2="432" y2="212" stroke="#64748b" stroke-width="1.8" />
+
+            <rect x="432" y="54" width="84" height="36" rx="18" fill="#0d9488" />
+            <text x="474" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#ffffff">47.8%</text>
+
+            <rect x="432" y="124" width="84" height="36" rx="18" fill="#64748b" />
+            <text x="474" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#ffffff">19.8%</text>
+
+            <rect x="432" y="194" width="84" height="36" rx="18" fill="#0284c7" />
+            <text x="474" y="216" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#ffffff">32.4%</text>
+
+            <text x="474" y="254" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#475569">Softmax (sum = 100%)</text>
+
+            <!-- Values Column -->
+            <line x1="516" y1="72" x2="546" y2="72" stroke="#64748b" stroke-width="1.8" />
+            <line x1="516" y1="142" x2="546" y2="142" stroke="#64748b" stroke-width="1.8" />
+            <line x1="516" y1="212" x2="546" y2="212" stroke="#64748b" stroke-width="1.8" />
+
+            <rect x="546" y="52" width="122" height="40" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="607" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#92400e">× v_river [2.0, 0.0]</text>
+
+            <rect x="546" y="122" width="122" height="40" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="607" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#92400e">× v_bank [1.0, 0.5]</text>
+
+            <rect x="546" y="192" width="122" height="40" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="607" y="216" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#92400e">× v_flood [1.6, 0.1]</text>
+
+            <!-- Sum -> Output -->
+            <path d="M 668 72 C 694 72, 696 132, 714 136" fill="none" stroke="#d97706" stroke-width="2" />
+            <path d="M 668 142 L 714 142" fill="none" stroke="#d97706" stroke-width="2" />
+            <path d="M 668 212 C 694 212, 696 152, 714 148" fill="none" stroke="#d97706" stroke-width="2" />
+
+            <rect x="714" y="102" width="144" height="80" rx="10" fill="#0f172a" />
+            <text x="786" y="126" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#38bdf8">New "bank" Vector</text>
+            <text x="786" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#ffffff">[1.67, 0.13]</text>
+            <text x="786" y="168" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.3" fill="#34d399">Water-bank meaning!</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1:</strong> Query <code>q_bank</code> checks every Key, Softmax converts the scaled scores into
+            percentages, and those percentages blend the Value vectors into a brand-new context-aware vector for <code>"bank"</code>.
+          </figcaption>
+        </figure>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Multiplying $X$ by three learned matrices ($W_Q, W_K, W_V$) splits every word into a search query, a searchable
+            tag, and a shareable content vector. Now <code>"bank"</code> can attend strongly to <code>"river"</code> (47.8%)
+            and <code>"flooded"</code> (32.4%) instead of staring at itself.
+          </p>
         </div>
       </section>
 
-      <!-- ================================================================
-           LAYER 5: DUAL-TAB INTERACTIVE SIMULATOR
-           ================================================================ -->
-      <section class="chapter-section" id="layer-5">
-        <span class="layer-badge">Layer 5 · Interactive Simulator</span>
-        <h2>Live Attention, Variance Scaling &amp; Positional Clock Explorer</h2>
+      <!-- ===================================================================
+           STEP 5: THE HIDDEN TRAP — WHY WE DIVIDE BY SQRT(d_k)
+           =================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <div class="layer-badge">Step 5 · The Scaling Secret</div>
+        <h2>The Hidden Trap: Why We Divide by $\sqrt{d_k}$</h2>
 
-        <div class="sim-card" id="u2-attn-sim">
-          <div class="sim-tabs" role="tablist">
-            <button type="button" class="sim-tab-btn active" data-tab="attn">Tab 1 · Scaled Dot-Product &amp; Masking Lab</button>
-            <button type="button" class="sim-tab-btn" data-tab="pe">Tab 2 · Sinusoidal PE &amp; Relative-Shift Clock</button>
+        <p>
+          You might have noticed one tiny step we slipped into Step 4: dividing the dot products by $\sqrt{2}$. Why bother?
+          When vectors only have $d_k = 2$ numbers, dividing by $\sqrt{2} \approx 1.41$ barely looks dramatic.
+        </p>
+
+        <p>
+          Now imagine scaling up to a real Transformer where each Query and Key has <strong>$d_k = 512$</strong> numbers!
+          A dot product adds $d_k$ products together. Adding 512 random numbers produces a sum that is roughly
+          $\sqrt{512 / 2} = \mathbf{16\times}$ larger in spread than adding 2 numbers. Watch what happens to Softmax when
+          raw scores grow $16\times$ larger:
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Setting</th>
+                <th>Raw / Scaled Scores</th>
+                <th>Softmax Percentages</th>
+                <th>What Happens During Training?</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>$d_k = 2$ (small)</strong></td>
+                <td class="mono">[2.00, 1.40, 0.50]</td>
+                <td class="mono">[56.4%, 31.0%, 12.6%]</td>
+                <td>Smooth blend — healthy gradients flow to all 3 words</td>
+              </tr>
+              <tr>
+                <td><strong>$d_k = 512$ (unscaled!)</strong></td>
+                <td class="mono">[32.0, 22.4, 8.0]</td>
+                <td class="mono">[99.993%, 0.007%, 0.000%]</td>
+                <td><strong><span class="glossary-term" data-def="Softmax Saturation: when input scores are very large, Softmax puts ~100% weight on one item and ~0% on everything else. The curve becomes flat, gradients vanish to 0, and training stalls.">Softmax Saturation!</span></strong> Almost 100% on one word; gradients vanish!</td>
+              </tr>
+              <tr>
+                <td><strong>$d_k = 512$ (÷ $\sqrt{512}$)</strong></td>
+                <td class="mono">[1.41, 0.99, 0.35]</td>
+                <td class="mono">[50.0%, 32.7%, 17.3%]</td>
+                <td><strong>Fixed!</strong> Smooth weights &amp; strong gradients restored!</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Dividing by $\sqrt{d_k}$ cancels out the exact $\sqrt{d_k}$ growth of the dot product's spread, keeping Softmax in
+          its sweet spot whether $d_k = 2$, $64$, or $512$. And now—without a single mysterious symbol left—you have earned
+          the famous <span class="glossary-term" data-def="Scaled Dot-Product Attention: Softmax(Q K^T / sqrt(d_k)) V — the core building block of every Transformer, computing relevance percentages via scaled Query-Key dot products and blending Values.">Scaled Dot-Product Attention</span>
+          equation:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Scaled Dot-Product Self-Attention</span>
+            <span class="eq-num-badge">Eq. (3) · Complete Formula</span>
           </div>
-
-          <!-- TAB 1: Scaled Dot-Product & Masking -->
-          <div class="sim-tab-pane active" id="pane-attn">
-            <div class="sim-toolbar">
-              <div class="sim-control-group">
-                <span class="sim-label">Sentence:</span>
-                <button type="button" class="sim-btn active" data-sent="0">"The animal didn't cross ... tired"</button>
-                <button type="button" class="sim-btn" data-sent="1">"Dog bites man"</button>
-              </div>
-              <div class="sim-control-group">
-                <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
-                  <input type="checkbox" id="u2-scale-cb" checked />
-                  <span>$\div\sqrt{d_k}$ Scaling</span>
-                </label>
-                <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
-                  <input type="checkbox" id="u2-causal-cb" />
-                  <span>Causal Mask ($-\infty$)</span>
-                </label>
-              </div>
+          <div class="eq-card-body">
+            $$\operatorname{Attention}(Q, K, V) = \operatorname{Softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V$$
+            <div class="plain-english">
+              <strong>In Plain English:</strong> Score every Query against every Key ($QK^\top$), shrink the scores by
+              $\sqrt{d_k}$ so Softmax stays smooth, turn each row into percentages, and blend the Values $V$!
             </div>
-
-            <div class="sim-grid">
-              <div class="sim-canvas-wrap">
-                <canvas id="u2-attn-canvas" width="540" height="330" aria-label="Interactive Attention Heatmap"></canvas>
-              </div>
-
-              <div class="sim-panel">
-                <div class="sim-panel-section">
-                  <div class="slider-row">
-                    <span>Key Width $d_k$: <strong id="u2-dk-val">64</strong></span>
-                    <input type="range" id="u2-dk-slider" min="2" max="512" step="2" value="64" />
-                  </div>
-                  <div style="margin-top:0.65rem;">
-                    <div class="sim-label" style="margin-bottom:0.35rem;">Jacobian Gradient Health ($\|\partial p/\partial z\|_F$):</div>
-                    <strong id="u2-health-text" style="font-family:var(--font-mono);font-size:0.85rem;">0.41 — Healthy ✓</strong>
-                    <div class="health-bar-track"><div class="health-bar-fill" id="u2-health-bar" style="width:85%;background:#10b981;"></div></div>
-                  </div>
-                </div>
-
-                <div class="sim-readout-grid">
-                  <div class="sim-mini-stat">
-                    <div style="color:var(--ink-muted);font-size:0.68rem;">Query Token</div>
-                    <strong id="u2-q-tok">"it"</strong>
-                  </div>
-                  <div class="sim-mini-stat">
-                    <div style="color:var(--ink-muted);font-size:0.68rem;">Row Entropy</div>
-                    <strong id="u2-ent">1.45 nats</strong>
-                  </div>
-                </div>
-
-                <div class="sim-panel-section">
-                  <div class="sim-label" style="margin-bottom:0.45rem;">Selected Row Probabilities:</div>
-                  <div id="u2-prob-bars"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 2: Sinusoidal PE & Relative-Shift Clock -->
-          <div class="sim-tab-pane" id="pane-pe">
-            <div class="sim-grid">
-              <div class="sim-canvas-wrap">
-                <canvas id="u2-pe-canvas" width="540" height="330" aria-label="Sinusoidal Positional Encoding Heatmap and Relative-Shift Rotating Clocks"></canvas>
-              </div>
-
-              <div class="sim-panel">
-                <div class="sim-panel-section">
-                  <div class="slider-row">
-                    <span>Position <code>pos</code>: <strong id="pe-pos-val">4</strong></span>
-                    <input type="range" id="pe-pos-slider" min="0" max="24" step="1" value="4" />
-                  </div>
-                  <div class="slider-row" style="margin-top:0.6rem;">
-                    <span>Relative Shift <code>+k</code>: <strong id="pe-k-val">3</strong></span>
-                    <input type="range" id="pe-k-slider" min="1" max="12" step="1" value="3" />
-                  </div>
-                  <div class="slider-row" style="margin-top:0.6rem;">
-                    <span>$d_{\text{model}}$: <strong id="pe-d-val">32</strong></span>
-                    <input type="range" id="pe-d-slider" min="8" max="64" step="8" value="32" />
-                  </div>
-                </div>
-
-                <div class="sim-readout-grid">
-                  <div class="sim-mini-stat">
-                    <div style="color:var(--ink-muted);font-size:0.68rem;">Pair 0 Shift Angle</div>
-                    <strong id="pe-ang0">+171.9°</strong>
-                  </div>
-                  <div class="sim-mini-stat">
-                    <div style="color:var(--ink-muted);font-size:0.68rem;">Cos Sim(pos, pos+k)</div>
-                    <strong id="pe-cos">0.724</strong>
-                  </div>
-                </div>
-
-                <p class="sim-hint">
-                  Drag <strong><code>pos</code></strong> left and right while keeping <strong><code>+k</code></strong> fixed:
-                  notice the green rotation arc between $\mathrm{PE}_{\text{pos}}$ and $\mathrm{PE}_{\text{pos}+k}$ stays
-                  <strong>identical at every position</strong>—visual proof of Eq. (6)!
-                </p>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Symbol &amp; Shape Decoder</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">$Q K^\top \in \mathbb{R}^{T \times T}$</td><td>All pairwise Query–Key similarity scores</td></tr>
+                    <tr><td class="sym-col">$1 / \sqrt{d_k}$</td><td>Scaling factor preventing Softmax saturation at large $d_k$</td></tr>
+                    <tr><td class="sym-col">$\operatorname{Softmax}(\cdot) V \in \mathbb{R}^{T \times d_k}$</td><td>Context-aware blended output vector for every word in the sentence</td></tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
         </div>
+
+        <!-- Optional Heavy Proof Drawer -->
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: Variance Proof ($\operatorname{Var}(\mathbf{q}^\top\mathbf{k}) = d_k$) &amp; Softmax Jacobian</summary>
+          <div class="proof-body">
+            <p><strong>1. Why the spread grows as $\sqrt{d_k}$:</strong></p>
+            Suppose the coordinates $q_i, k_i$ ($i = 1, \dots, d_k$) are independent random variables with mean $0$ and variance $1$.
+            Then each product $q_i k_i$ has $\mathbb{E}[q_i k_i] = 0$ and $\operatorname{Var}(q_i k_i) = \operatorname{Var}(q_i)\operatorname{Var}(k_i) = 1$.
+            Summing $d_k$ independent terms gives:
+            $$\operatorname{Var}(\mathbf{q}^\top \mathbf{k}) = \sum_{i=1}^{d_k} \operatorname{Var}(q_i k_i) = d_k
+            \;\implies\;
+            \operatorname{Var}\!\left(\frac{\mathbf{q}^\top \mathbf{k}}{\sqrt{d_k}}\right) = \frac{d_k}{(\sqrt{d_k})^2} = 1$$
+            <p><strong>2. Why huge scores kill gradients (Softmax Jacobian):</strong></p>
+            For probabilities $p_i = \operatorname{Softmax}(\mathbf{z})_i$, differentiating with respect to logit $z_j$ gives:
+            $$\frac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j)$$
+            where $\delta_{ij} = 1$ if $i=j$ else $0$. When unscaled scores explode, one entry saturates to $p_{\max} \to 1$
+            and all others to $p_j \to 0$. Plugging $p_i \in \{0, 1\}$ into $p_i(\delta_{ij} - p_j)$ makes <em>every single
+            derivative</em> collapse to $0$—completely freezing backpropagation!
+            <div class="proof-qed">∎</div>
+          </div>
+        </details>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            As vector length $d_k$ grows, raw dot products grow $\sqrt{d_k}$ times wider, pushing Softmax into a frozen
+            one-hot spike where learning stops. Dividing by $\sqrt{d_k}$ keeps scores calm and gradients alive at any size.
+          </p>
+        </div>
       </section>
 
-      <!-- ================================================================
-           LAYER 6: FROM-SCRATCH PYTORCH CODE & GRADUATE VIVA
-           ================================================================ -->
-      <section class="chapter-section" id="layer-6">
-        <span class="layer-badge">Layer 6 · PyTorch Implementation &amp; Graduate Viva</span>
-        <h2>From-Scratch PyTorch: Attention, Multi-Head &amp; Sinusoidal PE</h2>
+      <!-- ===================================================================
+           STEP 6: INTERACTIVE SANDBOX + CLEAN PYTORCH CODE + 4 CHECKS
+           =================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <div class="layer-badge">Step 6 · Hands-On Sandbox, Clean Code &amp; Self-Checks</div>
+        <h2>Interactive Self-Attention Sandbox</h2>
+
+        <p>
+          Try it yourself! Switch between <em>"The river bank flooded"</em> and <em>"The bank approved the loan"</em>,
+          click any word to make it the active Query, and toggle <strong>Divide by $\sqrt{d_k}$</strong> ON/OFF while
+          sliding $d_k$ up to 512 to watch Softmax saturation happen live:
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-toolbar">
+            <div class="sim-control-group">
+              <button type="button" class="sim-btn active" data-sent="river">"The river bank flooded"</button>
+              <button type="button" class="sim-btn" data-sent="loan">"The bank approved the loan"</button>
+            </div>
+            <div class="sim-control-group">
+              <button type="button" class="sim-btn active" id="scale-toggle">÷ √d_k : ON</button>
+            </div>
+            <div class="sim-control-group">
+              <label class="sim-label" for="dk-slider">Dimension $d_k$: <strong id="dk-val">2</strong></label>
+              <div class="slider-row"><input type="range" id="dk-slider" min="2" max="512" step="2" value="2" /></div>
+            </div>
+          </div>
+
+          <div class="sim-canvas-wrap">
+            <canvas id="attn-canvas" width="760" height="320"></canvas>
+          </div>
+          <p class="sim-hint" id="attn-readout"></p>
+        </div>
+
+        <h3>Clean, From-Scratch PyTorch Implementation (~30 Lines)</h3>
+        <p>
+          Here is the exact single-head <code>SelfAttention</code> module we just built—no Multi-Head or masking clutter
+          yet, with every tensor shape (`[B, T, d]`) labeled on the right:
+        </p>
 
         <div class="code-block">
           <div class="code-header">
-            <span class="code-title">attention_from_scratch.py — Pure PyTorch with Exact Shapes &amp; Self-Check</span>
-            <button type="button" class="copy-code-btn">Copy</button>
+            <span class="code-title">self_attention_minimal.py — Single-Head Scaled Dot-Product Self-Attention</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
           </div>
           <pre><code>import math
 import torch
@@ -726,120 +708,83 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-def scaled_dot_product_attention(q, k, v, causal: bool = False):
-    """Eq. (2): Attn(Q, K, V) = Softmax((Q K^T + M) / sqrt(d_k)) V
-    q, k: [B, h, T_q/T_k, d_k], v: [B, h, T_k, d_v]
-    """
-    d_k = q.size(-1)
-    scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(d_k)  # [B, h, T_q, T_k]
-    if causal:
-        T_q, T_k = scores.size(-2), scores.size(-1)
-        mask = torch.triu(torch.ones(T_q, T_k, device=q.device, dtype=torch.bool), diagonal=1)
-        scores = scores.masked_fill(mask, float("-inf"))            # Future j > i -> -inf
-    attn = F.softmax(scores, dim=-1)                                # [B, h, T_q, T_k]
-    out = torch.matmul(attn, v)                                     # [B, h, T_q, d_v]
-    return out, attn
-
-
-class MultiHeadAttention(nn.Module):
-    """Eq. (1) & Eq. (3): Multi-Head Attention with exact compute parity."""
-    def __init__(self, d_model: int = 512, num_heads: int = 8):
+class SelfAttention(nn.Module):
+    """Eq. (2)-(3): Single-Head Scaled Dot-Product Self-Attention."""
+    def __init__(self, d_model: int, d_k: int):
         super().__init__()
-        assert d_model % num_heads == 0
-        self.h = num_heads
-        self.d_k = d_model // num_heads
-        self.w_q = nn.Linear(d_model, d_model, bias=False)          # [B, T, d_model]
-        self.w_k = nn.Linear(d_model, d_model, bias=False)
-        self.w_v = nn.Linear(d_model, d_model, bias=False)
-        self.w_o = nn.Linear(d_model, d_model, bias=False)          # Eq. (3) W_O
+        self.d_k = d_k
+        self.W_q = nn.Linear(d_model, d_k, bias=False)              # [d_model -> d_k]
+        self.W_k = nn.Linear(d_model, d_k, bias=False)              # [d_model -> d_k]
+        self.W_v = nn.Linear(d_model, d_k, bias=False)              # [d_model -> d_k]
 
-    def forward(self, x_q, x_kv=None, causal: bool = False):
-        x_kv = x_q if x_kv is None else x_kv                        # Self-Attn vs Cross-Attn
-        B, T_q, D = x_q.shape
-        T_k = x_kv.size(1)
-        q = self.w_q(x_q).view(B, T_q, self.h, self.d_k).transpose(1, 2)   # [B, h, T_q, d_k]
-        k = self.w_k(x_kv).view(B, T_k, self.h, self.d_k).transpose(1, 2)  # [B, h, T_k, d_k]
-        v = self.w_v(x_kv).view(B, T_k, self.h, self.d_k).transpose(1, 2)  # [B, h, T_k, d_k]
+    def forward(self, x: torch.Tensor):
+        # x shape: [B, T, d_model]  (Batch, Sequence Length, Embedding Dim)
+        Q = self.W_q(x)                                             # Eq. (2): [B, T, d_k]
+        K = self.W_k(x)                                             # Eq. (2): [B, T, d_k]
+        V = self.W_v(x)                                             # Eq. (2): [B, T, d_k]
 
-        out, attn = scaled_dot_product_attention(q, k, v, causal=causal)   # [B, h, T_q, d_k]
-        concat = out.transpose(1, 2).contiguous().view(B, T_q, D)          # [B, T_q, h*d_k]
-        return self.w_o(concat), attn                                      # [B, T_q, d_model]
-
-
-class SinusoidalPositionalEncoding(nn.Module):
-    """Eq. (4)–(5): Fixed multi-frequency sine/cosine clock buffer."""
-    def __init__(self, d_model: int = 512, max_len: int = 2048):
-        super().__init__()
-        pos = torch.arange(max_len).unsqueeze(1).float()                   # [max_len, 1]
-        div = torch.exp(torch.arange(0, d_model, 2).float() * (-math.log(10000.0) / d_model))
-        pe = torch.zeros(max_len, d_model)
-        pe[:, 0::2] = torch.sin(pos * div)                                 # Eq. (4) even
-        pe[:, 1::2] = torch.cos(pos * div)                                 # Eq. (5) odd
-        self.register_buffer("pe", pe.unsqueeze(0))                        # [1, max_len, d_model]
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return x + self.pe[:, : x.size(1), :]                              # [B, T, d_model]
+        # Eq. (3): Dot products Q K^T divided by sqrt(d_k)
+        scores = (Q @ K.transpose(-2, -1)) / math.sqrt(self.d_k)    # [B, T, T]
+        weights = F.softmax(scores, dim=-1)                         # [B, T, T] (rows sum to 1)
+        output = weights @ V                                        # [B, T, d_k]
+        return output, weights
 
 
 if __name__ == "__main__":
-    x = torch.randn(2, 6, 32)
-    pe = SinusoidalPositionalEncoding(d_model=32)
-    mha = MultiHeadAttention(d_model=32, num_heads=4)
-    y, weights = mha(pe(x), causal=True)
-    assert y.shape == (2, 6, 32)
-    assert torch.allclose(weights[:, :, 0, 1:], torch.zeros_like(weights[:, :, 0, 1:]))</code></pre>
+    attn = SelfAttention(d_model=4, d_k=2)
+    x = torch.randn(1, 3, 4)                                        # 1 sentence, 3 words, 4D
+    out, w = attn(x)
+    assert out.shape == (1, 3, 2) and w.shape == (1, 3, 3)
+    assert torch.allclose(w.sum(dim=-1), torch.ones(1, 3))          # Every row sums to 1.0!</code></pre>
         </div>
 
-        <h3>Graduate Viva Checkpoints</h3>
+        <h3>Four Calm Concept Checks</h3>
         <div class="viva-list">
           <details class="viva-card">
-            <summary><span><span class="viva-q-num">Q1.</span> Prove why omitting $1/\sqrt{d_k}$ causes vanishing gradients at $d_k = 512$ even though there is no recurrent loop.</span><span class="viva-toggle-label">Reveal</span></summary>
+            <summary><span><span class="viva-q-num">Q1.</span> Why couldn't we just use raw dot products $X X^\top$ without learned $W_Q, W_K, W_V$ matrices?</span><span class="viva-toggle-label">Reveal</span></summary>
             <div class="viva-answer">
-              For unit-variance independent coordinates, $\operatorname{Var}(\mathbf{q}^\top \mathbf{k}) = d_k$, so dot products grow by $\sqrt{512} \approx 22.6\times$. Large logits drive Softmax into one-hot saturation ($p_{\max} \to 1$, all other $p_j \to 0$). Since the Softmax Jacobian is $\frac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j)$, every entry collapses to $\sim 10^{-6}$, starving $Q$ and $K$ of gradient signal.
+              Two reasons: (1) With raw $X X^\top$, every word has a huge dot product with <em>itself</em>, making it hard for a word like <code>"bank"</code> to attend more strongly to helpful neighbors like <code>"river"</code>; and (2) $W_Q, W_K, W_V$ let the network learn separate representations for asking a question (Query), advertising tags (Key), and sharing updated meaning (Value).
             </div>
           </details>
 
           <details class="viva-card">
-            <summary><span><span class="viva-q-num">Q2.</span> Why does Self-Attention require Positional Encodings while RNNs and CNNs do not?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <summary><span><span class="viva-q-num">Q2.</span> Why do we apply Softmax along the <em>last</em> dimension (each row) of $QK^\top / \sqrt{d_k}$?</span><span class="viva-toggle-label">Reveal</span></summary>
             <div class="viva-answer">
-              By Theorem 2.2, $\mathrm{Attn}(PX) = P\,\mathrm{Attn}(X)$ for every permutation matrix $P$: pure Self-Attention treats its input as an unordered set. RNNs encode order implicitly via sequential recurrence $\mathbf{h}_t = f(\mathbf{h}_{t-1}, \mathbf{x}_t)$, and CNNs encode local order via asymmetric filter kernels—whereas Self-Attention must explicitly inject position vectors.
+              Row $i$ of $QK^\top$ holds word $i$'s similarity scores against every word $j = 1 \dots T$ in the sentence. Applying Softmax across each row turns word $i$'s scores into a clean set of percentages summing to 100%, so multiplying by $V$ produces a proper weighted average for word $i$.
             </div>
           </details>
 
           <details class="viva-card">
-            <summary><span><span class="viva-q-num">Q3.</span> Why is the final output projection $W_O$ mathematically necessary in Multi-Head Attention?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <summary><span><span class="viva-q-num">Q3.</span> In plain English, what goes wrong during training if you forget to divide by $\sqrt{d_k}$ when $d_k = 512$?</span><span class="viva-toggle-label">Reveal</span></summary>
             <div class="viva-answer">
-              Concatenating $h$ head outputs simply stacks their independent $d_v$-dimensional vectors side-by-side without letting information from Head 1 interact with Head 2. The linear projection $W_O \in \mathbb{R}^{(h d_v)\times d_{\text{model}}}$ linearly recombines all $h$ subspaces back into the shared residual stream.
+              Adding 512 products creates huge raw scores (e.g. 32 vs. 22). Softmax exponentiates those huge gaps into <code>[99.993%, 0.007%, 0%]</code>. In that flat saturated region, tiny weight tweaks barely change the output at all—so gradients vanish near zero and the layer stops learning.
             </div>
           </details>
 
           <details class="viva-card">
-            <summary><span><span class="viva-q-num">Q4.</span> Why must causal masking add $-\infty$ <em>before</em> Softmax instead of setting future entries to $0$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <summary><span><span class="viva-q-num">Q4.</span> In the output of Self-Attention, does <code>"bank"</code> still have the exact same vector in <em>"river bank"</em> and <em>"bank loan"</em>?</span><span class="viva-toggle-label">Reveal</span></summary>
             <div class="viva-answer">
-              Setting pre-Softmax logits to $0$ yields $e^0 = 1$, which actually assigns substantial positive attention weight to future tokens! Adding $-\infty$ before Softmax gives $e^{-\infty} = 0$, strictly blocking future information while keeping the remaining causal weights normalized to sum to $1$.
+              No! Even though <code>"bank"</code> enters with the exact same static input vector <code>[1.0, 1.0]</code> in both sentences, its Query matches <code>"river"</code> in the first sentence (blending toward Water) and matches <code>"loan"</code> in the second sentence (blending toward Finance). Its output vector is now fully context-aware!
             </div>
           </details>
+        </div>
 
-          <details class="viva-card">
-            <summary><span><span class="viva-q-num">Q5.</span> Compare the per-layer compute complexity $O(T^2 d)$ of Self-Attention vs. $O(T d^2)$ of an RNN—when does each win?</span><span class="viva-toggle-label">Reveal</span></summary>
-            <div class="viva-answer">
-              Dividing gives $T / d$. Whenever sequence length $T &lt; d$ (e.g., $T = 64, d = 512$), Self-Attention is both faster <em>and</em> fully parallel ($O(1)$ serial depth). Once $T \gg d$ (e.g., $T = 128\text{K}$ long-context LLMs), the quadratic $T^2$ attention matrix dominates compute and memory—motivating FlashAttention and linear-time SSMs like Mamba (Unit 02 Ch. 2.3).
-            </div>
-          </details>
-
-          <details class="viva-card">
-            <summary><span><span class="viva-q-num">Q6.</span> How does Eq. (6) for Sinusoidal Positional Encodings foreshadow Rotary Position Embeddings (RoPE)?</span><span class="viva-toggle-label">Reveal</span></summary>
-            <div class="viva-answer">
-              Eq. (6) shows that advancing by offset $+k$ multiplies every $(\sin,\cos)$ pair by a fixed 2D rotation matrix $R(\omega_i k)$ independent of absolute position $\text{pos}$. RoPE (Su et al., 2021) takes this one step further: instead of <em>adding</em> sinusoids to embeddings, it directly <em>rotates</em> Query and Key vectors by $R(\omega_i m)$ and $R(\omega_i n)$ so their inner product depends purely on relative offset $(m - n)$!
-            </div>
-          </details>
+        <div class="intuition-bridge" style="margin-top:1.5rem;">
+          <div class="intuition-bridge-title">➡️ What Comes Next?</div>
+          <p>
+            You now understand the beating heart of every modern Transformer! To keep every lesson calm and focused, we
+            intentionally left <strong>Multi-Head Attention</strong>, <strong>Causal Masking</strong>, and
+            <strong>Positional Encoding</strong> for dedicated follow-up lessons—continue to
+            <a href="02-transformers-and-vit.html">Lesson 2.2</a> and <a href="03-modern-llms-frontier.html">Lesson 2.3</a>
+            when you're ready!
+          </p>
         </div>
       </section>
     </main>
   </div>
 
   <footer class="site-footer">
-    <span>Unit 02 · Chapter 2.1 — Attention From Scratch · Jafar's Deep Notes</span>
+    <span>Unit 02 · Lesson 2.1 — Self-Attention &amp; Q, K, V From Ground Zero · Jafar's Deep Notes</span>
     <a href="index.html">← Back to Unit 02 Hub</a>
   </footer>
 
@@ -847,340 +792,203 @@ if __name__ == "__main__":
   <script>
     (function () {
       'use strict';
-      // Tab switching
-      const tabBtns = Array.from(document.querySelectorAll('.sim-tab-btn'));
-      const panes = {
-        attn: document.getElementById('pane-attn'),
-        pe: document.getElementById('pane-pe')
-      };
-      tabBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const t = btn.getAttribute('data-tab');
-          tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
-          Object.keys(panes).forEach((k) => panes[k].classList.toggle('active', k === t));
-          if (t === 'attn') renderAttn();
-          else renderPE();
-        });
-      });
 
-      // --- TAB 1: Scaled Dot-Product & Masking Lab ---
-      const sentences = [
-        {
-          tokens: ['The', 'animal', "didn't", 'cross', 'because', 'it', 'was', 'tired'],
-          // Base unit-variance scores (T x T)
-          base: [
-            [0.8, 0.5, 0.1, 0.0, -0.2, 0.1, 0.0, -0.1],
-            [0.4, 1.1, 0.3, 0.4, 0.0, 0.6, 0.1, 0.5],
-            [0.1, 0.5, 0.9, 0.8, 0.2, 0.2, 0.3, 0.1],
-            [0.0, 0.6, 0.7, 1.0, 0.3, 0.2, 0.1, 0.2],
-            [-0.1, 0.2, 0.4, 0.5, 0.8, 0.4, 0.3, 0.5],
-            [0.2, 1.45, 0.1, 0.2, 0.3, 0.7, 0.4, 0.9],
-            [0.0, 0.4, 0.2, 0.1, 0.3, 0.7, 0.8, 0.9],
-            [0.1, 1.1, 0.1, 0.2, 0.4, 0.9, 0.6, 1.0]
-          ],
-          defaultQ: 5
+      const canvas = document.getElementById('attn-canvas');
+      const ctx = canvas.getContext('2d');
+      const dkSlider = document.getElementById('dk-slider');
+      const dkVal = document.getElementById('dk-val');
+      const scaleBtn = document.getElementById('scale-toggle');
+      const readout = document.getElementById('attn-readout');
+
+      // Sentences with simple [water, finance] 2D meanings
+      const SENTENCES = {
+        river: {
+          words: ['The', 'river', 'bank', 'flooded'],
+          q: [[0.4, 0.4], [2.0, 0.0], [1.5, 0.5], [1.7, 0.1]],
+          k: [[0.3, 0.3], [2.0, 0.0], [1.0, 0.5], [1.6, 0.1]],
+          v: [[0.2, 0.2], [2.0, 0.0], [1.0, 0.5], [1.6, 0.1]],
+          defaultIdx: 2
         },
-        {
-          tokens: ['Dog', 'bites', 'man'],
-          base: [
-            [1.0, 0.6, 0.3],
-            [0.8, 1.1, 0.9],
-            [0.3, 0.7, 1.0]
-          ],
-          defaultQ: 1
+        loan: {
+          words: ['The', 'bank', 'approved', 'the', 'loan'],
+          q: [[0.4, 0.4], [0.5, 1.5], [0.2, 1.4], [0.4, 0.4], [0.0, 2.0]],
+          k: [[0.3, 0.3], [0.5, 1.0], [0.2, 1.5], [0.3, 0.3], [0.0, 2.0]],
+          v: [[0.2, 0.2], [0.5, 1.0], [0.2, 1.5], [0.2, 0.2], [0.0, 2.0]],
+          defaultIdx: 1
         }
-      ];
+      };
 
-      let sentIdx = 0;
-      let activeQ = 5;
-      const attnCanvas = document.getElementById('u2-attn-canvas');
-      const attnCtx = attnCanvas.getContext('2d');
-      const dkSlider = document.getElementById('u2-dk-slider');
-      const scaleCb = document.getElementById('u2-scale-cb');
-      const causalCb = document.getElementById('u2-causal-cb');
-      const sentBtns = Array.from(document.querySelectorAll('[data-sent]'));
+      let sentKey = 'river';
+      let activeIdx = 2;
+      let useScale = true;
+      let wordBoxes = [];
 
-      function softmaxRow(arr) {
-        let m = -Infinity;
-        for (let i = 0; i < arr.length; i++) if (arr[i] > m) m = arr[i];
-        const ex = arr.map((v) => (v < -1e8 ? 0 : Math.exp(v - m)));
+      function softmax(arr) {
+        const mx = Math.max.apply(null, arr);
+        const ex = arr.map((v) => Math.exp(v - mx));
         const s = ex.reduce((a, b) => a + b, 0);
-        return ex.map((v) => (s > 0 ? v / s : 0));
+        return ex.map((e) => e / s);
       }
 
-      function jacFrob(p) {
-        let s = 0;
-        for (let i = 0; i < p.length; i++) {
-          for (let j = 0; j < p.length; j++) {
-            const v = p[i] * ((i === j ? 1 : 0) - p[j]);
-            s += v * v;
-          }
-        }
-        return Math.sqrt(s);
-      }
-
-      function renderAttn() {
-        const sent = sentences[sentIdx];
-        const T = sent.tokens.length;
-        if (activeQ >= T) activeQ = T - 1;
+      function draw() {
+        const s = SENTENCES[sentKey];
         const dk = Number(dkSlider.value);
-        const useScale = scaleCb.checked;
-        const useCausal = causalCb.checked;
-        document.getElementById('u2-dk-val').textContent = String(dk);
+        dkVal.textContent = String(dk);
 
-        const factor = useScale ? 1.0 : Math.sqrt(dk) * 0.45;
-        const probs = [];
-        for (let i = 0; i < T; i++) {
-          const row = [];
-          for (let j = 0; j < T; j++) {
-            if (useCausal && j > i) row.push(-1e9);
-            else row.push(sent.base[i][j] * factor);
+        // Simulate how raw dot-product magnitude scales with sqrt(dk / 2)
+        const rawFactor = Math.sqrt(dk / 2);
+        const q = s.q[activeIdx];
+        const rawDots = s.k.map((k) => (q[0] * k[0] + q[1] * k[1]) * rawFactor);
+        const scores = useScale ? rawDots.map((v) => v / Math.sqrt(dk)) : rawDots;
+        const weights = softmax(scores);
+
+        // Blended output vector [water, finance]
+        let outW = 0, outF = 0;
+        weights.forEach((w, i) => {
+          outW += w * s.v[i][0];
+          outF += w * s.v[i][1];
+        });
+
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        // Title
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Click Any Word Below to Inspect Its Attention Weights (Active Query: "' + s.words[activeIdx] + '")', W / 2, 24);
+
+        // Draw Word Pills along y = 135
+        const n = s.words.length;
+        const pillW = 108, pillH = 38, gap = 22;
+        const totalW = n * pillW + (n - 1) * gap;
+        const startX = (W - totalW) / 2;
+        const py = 132;
+        wordBoxes = [];
+
+        // Draw arcs from activeIdx to each word
+        const srcX = startX + activeIdx * (pillW + gap) + pillW / 2;
+        s.words.forEach((word, i) => {
+          const dstX = startX + i * (pillW + gap) + pillW / 2;
+          const w = weights[i];
+          ctx.strokeStyle = i === activeIdx ? '#0284c7' : '#0d9488';
+          ctx.globalAlpha = Math.max(0.12, w);
+          ctx.lineWidth = 1.5 + 8 * w;
+          ctx.beginPath();
+          if (i === activeIdx) {
+            ctx.arc(srcX, py - 8, 22, Math.PI, 0, false);
+          } else {
+            const midX = (srcX + dstX) / 2;
+            const arcH = 34 + Math.abs(i - activeIdx) * 18;
+            ctx.moveTo(srcX, py);
+            ctx.quadraticCurveTo(midX, py - arcH, dstX, py);
           }
-          probs.push(softmaxRow(row));
-        }
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
 
-        const pRow = probs[activeQ];
-        const jf = jacFrob(pRow);
-        let ent = 0;
-        for (let j = 0; j < T; j++) if (pRow[j] > 1e-12) ent -= pRow[j] * Math.log(pRow[j]);
+        // Draw Word Boxes + Percentage Bars underneath
+        s.words.forEach((word, i) => {
+          const x = startX + i * (pillW + gap);
+          wordBoxes.push({ x: x, y: py, w: pillW, h: pillH, idx: i });
 
-        document.getElementById('u2-q-tok').textContent = '"' + sent.tokens[activeQ] + '"';
-        document.getElementById('u2-ent').textContent = ent.toFixed(2) + ' nats';
+          ctx.fillStyle = i === activeIdx ? '#0284c7' : '#f1f5f9';
+          ctx.strokeStyle = i === activeIdx ? '#0369a1' : '#cbd5e1';
+          ctx.lineWidth = i === activeIdx ? 2 : 1.4;
+          ctx.beginPath();
+          ctx.roundRect(x, py, pillW, pillH, 8);
+          ctx.fill();
+          ctx.stroke();
 
-        const healthText = document.getElementById('u2-health-text');
-        const healthBar = document.getElementById('u2-health-bar');
-        const pct = Math.min(100, Math.round((jf / 0.45) * 100));
-        healthBar.style.width = Math.max(4, pct) + '%';
-        if (jf < 0.03) {
-          healthText.textContent = jf.toExponential(1) + ' — Saturated! (Grad Dead)';
-          healthText.style.color = '#f43f5e';
-          healthBar.style.background = '#f43f5e';
-        } else if (jf < 0.16) {
-          healthText.textContent = jf.toFixed(3) + ' — Peaked / Caution';
-          healthText.style.color = '#f59e0b';
-          healthBar.style.background = '#f59e0b';
+          ctx.fillStyle = i === activeIdx ? '#ffffff' : '#0f172a';
+          ctx.font = '800 12px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(word, x + pillW / 2, py + 23);
+
+          // Weight bar + percentage
+          const pct = weights[i];
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(x + 8, py + 48, pillW - 16, 10);
+          ctx.fillStyle = pct > 0.85 && !useScale ? '#e11d48' : '#0d9488';
+          ctx.fillRect(x + 8, py + 48, (pillW - 16) * pct, 10);
+
+          ctx.fillStyle = '#334155';
+          ctx.font = '700 10.5px ui-monospace, monospace';
+          ctx.fillText((pct * 100).toFixed(1) + '%', x + pillW / 2, py + 74);
+        });
+
+        // Bottom: Live Output Meaning Meter (Water vs Finance)
+        const my = 236;
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(90, my, 580, 64);
+        ctx.strokeRect(90, my, 580, 64);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 11.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Updated Output Vector for "' + s.words[activeIdx] + '":  [' + outW.toFixed(2) + ' Water,  ' + outF.toFixed(2) + ' Finance]', 110, my + 24);
+
+        // Two mini meters
+        ctx.fillStyle = '#0284c7';
+        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.fillText('Water', 110, my + 48);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(156, my + 38, 180, 12);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(156, my + 38, Math.min(180, (outW / 2.0) * 180), 12);
+
+        ctx.fillStyle = '#d97706';
+        ctx.fillText('Finance', 380, my + 48);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(438, my + 38, 180, 12);
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(438, my + 38, Math.min(180, (outF / 2.0) * 180), 12);
+
+        const maxP = Math.max.apply(null, weights);
+        if (!useScale && dk >= 64 && maxP > 0.98) {
+          readout.innerHTML = '⚠️ <strong>Softmax Saturation!</strong> Without <code>÷ √d_k</code> at <code>d_k = ' + dk +
+            '</code>, raw scores blow up and Softmax collapses onto one word (' + (maxP * 100).toFixed(2) + '%). Toggle <strong>÷ √d_k ON</strong> to restore smooth weights!';
         } else {
-          healthText.textContent = jf.toFixed(3) + ' — Healthy ✓';
-          healthText.style.color = '#10b981';
-          healthBar.style.background = '#10b981';
-        }
-
-        const barsEl = document.getElementById('u2-prob-bars');
-        barsEl.innerHTML = sent.tokens.map((tok, j) => {
-          const pc = (pRow[j] * 100).toFixed(1);
-          return '<div class="prob-row">' +
-            '<div class="prob-row-top"><span class="prob-class-name">' + tok + '</span><span class="prob-metrics">' + pc + '%</span></div>' +
-            '<div class="prob-bar-track"><div class="prob-bar-fill" style="width:' + pc + '%;background:#0284c7;"></div></div>' +
-          '</div>';
-        }).join('');
-
-        // Draw heatmap
-        const W = attnCanvas.width, H = attnCanvas.height;
-        attnCtx.clearRect(0, 0, W, H);
-        attnCtx.fillStyle = '#ffffff';
-        attnCtx.fillRect(0, 0, W, H);
-
-        const cell = Math.min(54, Math.floor(244 / T));
-        const ox = 86, oy = 56;
-
-        attnCtx.fillStyle = '#0f172a';
-        attnCtx.font = '700 12px system-ui, sans-serif';
-        attnCtx.textAlign = 'center';
-        attnCtx.fillText('Attention Matrix A (Click any row to inspect query token)', W / 2, 22);
-
-        for (let j = 0; j < T; j++) {
-          attnCtx.fillStyle = '#475569';
-          attnCtx.font = '700 9.5px ui-monospace, monospace';
-          attnCtx.textAlign = 'center';
-          attnCtx.fillText(sent.tokens[j].slice(0, 6), ox + j * cell + cell / 2, oy - 8);
-        }
-
-        for (let i = 0; i < T; i++) {
-          const isSel = i === activeQ;
-          attnCtx.fillStyle = isSel ? '#0284c7' : '#334155';
-          attnCtx.font = (isSel ? '800' : '700') + ' 10px ui-monospace, monospace';
-          attnCtx.textAlign = 'right';
-          attnCtx.fillText((isSel ? '▶ ' : '') + sent.tokens[i].slice(0, 7), ox - 8, oy + i * cell + cell / 2 + 3);
-
-          for (let j = 0; j < T; j++) {
-            const x = ox + j * cell, y = oy + i * cell;
-            if (useCausal && j > i) {
-              attnCtx.fillStyle = '#f1f5f9';
-              attnCtx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
-              attnCtx.fillStyle = '#94a3b8';
-              attnCtx.font = '700 9.5px ui-monospace, monospace';
-              attnCtx.textAlign = 'center';
-              attnCtx.fillText('−∞', x + cell / 2, y + cell / 2 + 3);
-            } else {
-              const v = probs[i][j];
-              const r = Math.round(240 - v * 238);
-              const g = Math.round(249 - v * 117);
-              const b = Math.round(255 - v * 56);
-              attnCtx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
-              attnCtx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
-              if (isSel) {
-                attnCtx.strokeStyle = '#0284c7';
-                attnCtx.lineWidth = 1.6;
-                attnCtx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
-              }
-              if (cell >= 34) {
-                attnCtx.fillStyle = v > 0.55 ? '#ffffff' : '#0f172a';
-                attnCtx.font = '700 9.5px ui-monospace, monospace';
-                attnCtx.textAlign = 'center';
-                attnCtx.fillText(v.toFixed(2), x + cell / 2, y + cell / 2 + 3);
-              }
-            }
-          }
+          readout.innerHTML = 'Notice how clicking <strong>"bank"</strong> gives a <strong>Water</strong> vector in <em>"river bank"</em> and a <strong>Finance</strong> vector in <em>"bank loan"</em>—using the exact same Self-Attention math!';
         }
       }
 
-      attnCanvas.addEventListener('click', (e) => {
-        const rect = attnCanvas.getBoundingClientRect();
-        const cy = (e.clientY - rect.top) * (attnCanvas.height / rect.height);
-        const T = sentences[sentIdx].tokens.length;
-        const cell = Math.min(54, Math.floor(244 / T));
-        const idx = Math.floor((cy - 56) / cell);
-        if (idx >= 0 && idx < T) {
-          activeQ = idx;
-          renderAttn();
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
+        const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+        for (let i = 0; i < wordBoxes.length; i++) {
+          const b = wordBoxes[i];
+          if (cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) {
+            activeIdx = b.idx;
+            draw();
+            break;
+          }
         }
       });
 
-      sentBtns.forEach((btn) => {
+      document.querySelectorAll('[data-sent]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          sentIdx = Number(btn.getAttribute('data-sent'));
-          activeQ = sentences[sentIdx].defaultQ;
-          sentBtns.forEach((b) => b.classList.toggle('active', b === btn));
-          renderAttn();
+          sentKey = btn.getAttribute('data-sent');
+          activeIdx = SENTENCES[sentKey].defaultIdx;
+          document.querySelectorAll('[data-sent]').forEach((b) => b.classList.toggle('active', b === btn));
+          draw();
         });
       });
-      dkSlider.addEventListener('input', renderAttn);
-      scaleCb.addEventListener('change', renderAttn);
-      causalCb.addEventListener('change', renderAttn);
 
-      // --- TAB 2: Sinusoidal PE & Relative-Shift Clock ---
-      const peCanvas = document.getElementById('u2-pe-canvas');
-      const peCtx = peCanvas.getContext('2d');
-      const posSlider = document.getElementById('pe-pos-slider');
-      const kSlider = document.getElementById('pe-k-slider');
-      const dSlider = document.getElementById('pe-d-slider');
+      scaleBtn.addEventListener('click', () => {
+        useScale = !useScale;
+        scaleBtn.classList.toggle('active', useScale);
+        scaleBtn.textContent = useScale ? '÷ √d_k : ON' : '÷ √d_k : OFF (Saturation!)';
+        draw();
+      });
 
-      function peVec(pos, dModel) {
-        const v = [];
-        for (let i = 0; i < dModel / 2; i++) {
-          const w = Math.pow(10000, -(2 * i) / dModel);
-          v.push(Math.sin(pos * w), Math.cos(pos * w));
-        }
-        return v;
-      }
-
-      function renderPE() {
-        const pos = Number(posSlider.value);
-        const k = Number(kSlider.value);
-        const dModel = Number(dSlider.value);
-        document.getElementById('pe-pos-val').textContent = String(pos);
-        document.getElementById('pe-k-val').textContent = String(k);
-        document.getElementById('pe-d-val').textContent = String(dModel);
-
-        const v1 = peVec(pos, dModel);
-        const v2 = peVec(pos + k, dModel);
-        let dot = 0, n1 = 0, n2 = 0;
-        for (let i = 0; i < dModel; i++) { dot += v1[i] * v2[i]; n1 += v1[i] * v1[i]; n2 += v2[i] * v2[i]; }
-        const cosSim = dot / (Math.sqrt(n1) * Math.sqrt(n2));
-        document.getElementById('pe-cos').textContent = cosSim.toFixed(3);
-        document.getElementById('pe-ang0').textContent = '+' + ((k * 180 / Math.PI) % 360).toFixed(1) + '°';
-
-        const W = peCanvas.width, H = peCanvas.height;
-        peCtx.clearRect(0, 0, W, H);
-        peCtx.fillStyle = '#ffffff';
-        peCtx.fillRect(0, 0, W, H);
-
-        // Top: Heatmap (positions 0..36 x d_model)
-        const hx = 46, hy = 30, hw = 472, hh = 115;
-        const maxPos = 36;
-        const cw = hw / dModel, ch = hh / maxPos;
-        peCtx.fillStyle = '#0f172a';
-        peCtx.font = '700 11.5px system-ui, sans-serif';
-        peCtx.textAlign = 'left';
-        peCtx.fillText('1. Sinusoidal PE Heatmap (Rows: pos = 0..36, Cols: dim = 0..' + (dModel - 1) + ')', hx, 18);
-
-        for (let p = 0; p < maxPos; p++) {
-          const vec = peVec(p, dModel);
-          for (let c = 0; c < dModel; c++) {
-            const val = vec[c]; // [-1, 1]
-            const r = val > 0 ? 2 : Math.round(240 + val * 160);
-            const g = val > 0 ? Math.round(240 - val * 108) : Math.round(240 + val * 180);
-            const b = val > 0 ? Math.round(255 - val * 56) : 255;
-            peCtx.fillStyle = val >= 0
-              ? 'rgb(' + Math.round(240 - val * 220) + ',' + Math.round(249 - val * 115) + ',255)'
-              : 'rgb(255,' + Math.round(241 + val * 150) + ',' + Math.round(242 + val * 140) + ')';
-            peCtx.fillRect(hx + c * cw, hy + p * ch, cw + 0.5, ch + 0.5);
-          }
-        }
-        // Highlight pos and pos+k rows
-        peCtx.strokeStyle = '#0284c7';
-        peCtx.lineWidth = 2;
-        peCtx.strokeRect(hx, hy + pos * ch, hw, Math.max(3, ch));
-        if (pos + k < maxPos) {
-          peCtx.strokeStyle = '#10b981';
-          peCtx.strokeRect(hx, hy + (pos + k) * ch, hw, Math.max(3, ch));
-        }
-
-        // Bottom: 3 Rotating Phase Clocks (pair i=0 fast, i=2 mid, i=d/4 slow)
-        peCtx.fillStyle = '#0f172a';
-        peCtx.font = '700 11.5px system-ui, sans-serif';
-        peCtx.textAlign = 'left';
-        peCtx.fillText('2. Fixed Rotation R(ω_i · k): pos (Blue) → pos+' + k + ' (Green)', hx, 170);
-
-        const pairIds = [0, Math.min(2, dModel / 2 - 1), Math.max(1, Math.floor(dModel / 4))];
-        const labels = ['Fast Hand (i=0)', 'Mid Hand (i=' + pairIds[1] + ')', 'Slow Hand (i=' + pairIds[2] + ')'];
-        pairIds.forEach((pi, idx) => {
-          const cx = 115 + idx * 160;
-          const cy = 248;
-          const rad = 46;
-          const w = Math.pow(10000, -(2 * pi) / dModel);
-          const a1 = pos * w;
-          const a2 = (pos + k) * w;
-
-          peCtx.strokeStyle = '#cbd5e1';
-          peCtx.lineWidth = 1.6;
-          peCtx.beginPath();
-          peCtx.arc(cx, cy, rad, 0, Math.PI * 2);
-          peCtx.stroke();
-
-          // Arc between a1 and a2
-          peCtx.strokeStyle = 'rgba(16, 185, 129, 0.55)';
-          peCtx.lineWidth = 6;
-          peCtx.beginPath();
-          peCtx.arc(cx, cy, rad - 8, -a2, -a1, false);
-          peCtx.stroke();
-
-          // Hand 1 (pos)
-          peCtx.strokeStyle = '#0284c7';
-          peCtx.lineWidth = 2.6;
-          peCtx.beginPath();
-          peCtx.moveTo(cx, cy);
-          peCtx.lineTo(cx + rad * Math.cos(a1), cy - rad * Math.sin(a1));
-          peCtx.stroke();
-
-          // Hand 2 (pos+k)
-          peCtx.strokeStyle = '#10b981';
-          peCtx.lineWidth = 2.6;
-          peCtx.beginPath();
-          peCtx.moveTo(cx, cy);
-          peCtx.lineTo(cx + rad * Math.cos(a2), cy - rad * Math.sin(a2));
-          peCtx.stroke();
-
-          peCtx.fillStyle = '#334155';
-          peCtx.font = '700 10px ui-monospace, monospace';
-          peCtx.textAlign = 'center';
-          peCtx.fillText(labels[idx], cx, cy + rad + 18);
-        });
-      }
-
-      [posSlider, kSlider, dSlider].forEach((el) => el.addEventListener('input', renderPE));
-      renderAttn();
-      renderPE();
+      dkSlider.addEventListener('input', draw);
+      draw();
     })();
   </script>
 </body>
