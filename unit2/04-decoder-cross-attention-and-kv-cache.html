@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02 · Lesson 2.4: Decoder, Causal Mask, Cross-Attention, Loss &amp; KV Cache — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.46rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+  </style>
+</head>
+<body class="theme-unit2" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Unit 02</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 2.4 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Chain Rule &amp; Teacher Forcing</a></li>
+        <li><a href="#step-2">2. Causal Mask (Parallel vs. Seq)</a></li>
+        <li><a href="#step-3">3. Cross-Attention &amp; Decoder</a></li>
+        <li><a href="#step-4">4. Logits, Loss &amp; Clean Gradient</a></li>
+        <li><a href="#step-5">5. Inference &amp; Two KV Caches</a></li>
+        <li><a href="#step-6">6. 12-Stage "I eat → Je mange"</a></li>
+        <li><a href="#step-7">7. Live Labs &amp; Tiny Trainer</a></li>
+        <li><a href="#step-8">8. PyTorch Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Chapter Content -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 02 · Lesson 2.4</span>
+          <span class="meta-pill secondary">Slow-Tutor Edition</span>
+          <span class="meta-pill secondary">Part II &amp; III Complete (§26–§58)</span>
+        </div>
+        <h1>Decoder, Causal Mask, Cross-Attention, Loss &amp; KV Cache</h1>
+        <p class="chapter-abstract">
+          In Lesson 2.3, the Encoder finished reading <code>"I eat"</code> and built its contextual memory $M_{\text{enc}}$.
+          Now we unlock the Violet <strong>Decoder</strong> that writes <code>"Je mange &lt;EOS&gt;"</code>—deriving
+          Teacher Forcing, the $-\infty$ Causal Mask, rectangular Cross-Attention, Cross-Entropy's remarkably clean
+          $P - \operatorname{onehot}(y)$ gradient, the two KV Caches, the complete 12-stage numerical walkthrough, and a
+          live browser-trainable sequence-reversing Transformer!
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Term &amp; Symbol Used in Lesson 2.4 (Click to Expand)</summary>
+        <div class="warmup-grid">
+          <div class="warmup-col">
+            <h4>Decoder &amp; Loss Symbols</h4>
+            <ul class="warmup-list">
+              <li><code>Teacher Forcing</code> — Feeding the true target prefix <code>[&lt;BOS&gt;, Je, mange]</code> during training so every step learns in parallel without cascading early mistakes.</li>
+              <li><code>Causal Mask ($C_{ij}$)</code> — $0$ for $j \le i$ and $-\infty$ for $j &gt; i$, added before Softmax so future target tokens get exact `0.0` weight.</li>
+              <li><code>Cross-Attention ($T_{\text{tgt}} \times T_{\text{src}}$)</code> — Decoder supplies Queries $Q_{\text{dec}}$; Encoder memory $M_{\text{enc}}$ supplies Keys $K_{\text{enc}}$ and Values $V_{\text{enc}}$.</li>
+              <li><code>$Z, P_t, \mathcal{L}_t = -\log P_t[y_t]$</code> — Vocabulary logits, Softmax probabilities, and Cross-Entropy loss (know-nothing baseline $= \log N_{\text{vocab}}$).</li>
+            </ul>
+          </div>
+          <div class="warmup-col">
+            <h4>Inference &amp; KV-Cache Symbols</h4>
+            <ul class="warmup-list">
+              <li><code>Autoregressive Generation</code> — Producing one token at a time and appending it to the prefix until <code>&lt;EOS&gt;</code> is emitted.</li>
+              <li><code>Self-Attention KV Cache</code> — Stores past target $(k_j, v_j)$ pairs, growing by `+1` per step so we never recompute old prefix positions.</li>
+              <li><code>Cross-Attention KV Cache</code> — Projects $(K_{\text{enc}}, V_{\text{enc}})$ from fixed $M_{\text{enc}}$ <em>once</em> at step 1 and reuses it unchanged forever.</li>
+              <li><code>Logit Gradient ($P_t - \operatorname{onehot}(y_t)$)</code> — Exact derivative of Softmax + Cross-Entropy pushing the right word up and wrong words down.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <!-- Consistent Unit 02 Role Color Key -->
+      <div class="step-card" style="margin-top:1.1rem;">
+        <div class="step-header">
+          <span class="step-num">🎨</span>
+          <strong>Unit 02 Role Color Key (Consistent Across All SVGs &amp; Matrices)</strong>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.55rem;margin-top:0.4rem;">
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(59,130,246,0.14);border:1px solid #3b82f6;color:#60a5fa;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#3b82f6;"></span>Encoder / M_enc</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(124,58,237,0.14);border:1px solid #7c3aed;color:#c084fc;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#7c3aed;"></span>Decoder / Weights</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(37,99,235,0.14);border:1px solid #2563eb;color:#60a5fa;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#2563eb;"></span>Query (Q)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(234,88,12,0.14);border:1px solid #ea580c;color:#fb923c;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#ea580c;"></span>Key (K)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(13,148,136,0.14);border:1px solid #0d9488;color:#2dd4bf;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#0d9488;"></span>Value (V)</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.28rem 0.7rem;border-radius:999px;background:rgba(148,163,184,0.14);border:1px solid #64748b;color:#cbd5e1;font-family:var(--font-mono);font-size:0.78rem;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:#64748b;"></span>Masked (-∞)</span>
+        </div>
+      </div>
+
+      <!-- ===================================================================
+           STEP 1: AUTOREGRESSIVE GENERATION, CHAIN RULE & TEACHER FORCING
+           =================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <div class="layer-badge">Step 1 · Generation &amp; Teacher Forcing (§26–§27)</div>
+        <h2>Autoregressive Generation, the Chain Rule &amp; Teacher Forcing</h2>
+
+        <p>
+          In <a href="03-transformer-block-and-encoder.html">Lesson 2.3</a>, the Encoder finished reading
+          <code>"I eat"</code> and handed us its memory table $M_{\text{enc}} \in \mathbb{R}^{2 \times D}$. Now the
+          Decoder must write the French translation <code>"Je mange &lt;EOS&gt;"</code>
+          <span class="glossary-term" data-def="Autoregressive Generation: predicting a sequence one token at a time, where each newly chosen token becomes part of the input prefix for predicting the next token.">autoregressively</span>
+          (one token at a time). By the
+          <span class="glossary-term" data-def="Chain Rule of Probability: factors the joint probability of a full sentence P(y_1, y_2, ..., y_T | x) into a product of conditional next-word probabilities P(y_t | y_<t, x).">Chain Rule of Probability</span>,
+          the probability of the whole output sentence factors into one multiple-choice question per step:
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Autoregressive Chain Rule of Probability</span>
+            <span class="eq-num-badge">Eq. (1) · One Word at a Time</span>
+          </div>
+          <div class="eq-card-body">
+            $$P(\text{Je mange }\langle\text{EOS}\rangle \mid x)
+            = P(\text{Je} \mid x)\;\cdot\;P(\text{mange} \mid \text{Je}, x)\;\cdot\;P(\langle\text{EOS}\rangle \mid \text{Je mange}, x)$$
+            <div class="plain-english">
+              <strong>In words:</strong> Predicting a full sentence is just answering a sequence of vocabulary multiple-choice
+              questions—including the special stop token <code>&lt;EOS&gt;</code> so the model knows when to finish!
+            </div>
+          </div>
+        </div>
+
+        <p>
+          <strong>Break the Naive Training Idea First:</strong> Suppose during Epoch 1 of training, we start with
+          <code>&lt;BOS&gt;</code> and our untrained model guesses <code>"chat"</code> (cat!) instead of <code>"Je"</code>.
+          If we fed <code>"chat"</code> back in to predict step 2, every remaining prediction would be derailed by early
+          garbage—AND we would be forced to run a slow sequential loop during training!
+        </p>
+
+        <p>
+          <strong>The Fix — <span class="glossary-term" data-def="Teacher Forcing: during training, always feed the ground-truth shifted prefix [<BOS>, Je, mange] into the Decoder rather than its own noisy guesses—enabling parallel training and clean gradients.">Teacher Forcing</span> &amp; <span class="glossary-term" data-def="Shifted Targets: aligning decoder inputs [<BOS>, y_1, y_2] with labels [y_1, y_2, <EOS>] shifted one slot to the left so every position predicts the very next token.">Shifted Targets</span>:</strong>
+          During training, we already know the exact right answer! So we feed the entire ground-truth prefix shifted right
+          by 1 slot and grade every position against the true next word:
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Decoder Position</th><th>1</th><th>2</th><th>3</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Shifted Input ($X_{\text{tgt}}$)</strong></td><td class="mono">&lt;BOS&gt;</td><td class="mono">Je</td><td class="mono">mange</td></tr>
+              <tr><td><strong>Target Label ($y_t$)</strong></td><td class="mono">Je</td><td class="mono">mange</td><td class="mono">&lt;EOS&gt;</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <em>Small trade-off:</em> Because training always sees perfect prefixes while real inference sees the model's own
+          earlier predictions, there is a slight train/test mismatch called
+          <span class="glossary-term" data-def="Exposure Bias: the train-test mismatch caused by Teacher Forcing—during training the decoder only ever sees ground-truth prefixes, whereas during inference it must recover from its own imperfect predictions.">Exposure Bias</span>,
+          but the massive speed and stability of Teacher Forcing make it universal.
+        </p>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            The Chain Rule turns translation into a series of next-token predictions ending in <code>&lt;EOS&gt;</code>.
+            Teacher Forcing feeds the ground-truth shifted prefix <code>[&lt;BOS&gt;, Je, mange]</code> so we can grade all
+            three positions cleanly in one shot.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 2: THE CAUSAL MASK & PARALLEL TRAINING VS SEQUENTIAL INFERENCE
+           =================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <div class="layer-badge">Step 2 · No Peeking Into the Future (§28–§29)</div>
+        <h2>The Causal Mask &amp; Why Training Is Parallel While Inference Is Sequential</h2>
+
+        <p>
+          <strong>Break the Naive Idea First:</strong> Wait—if we feed all 3 tokens <code>[&lt;BOS&gt;, Je, mange]</code>
+          into Decoder Self-Attention at once, position 1 (<code>&lt;BOS&gt;</code>) can attend directly to position 2
+          (<code>Je</code>)—which is <em>literally its own answer!</em> The model would cheat its way to <code>0.00</code>
+          training loss and completely fail at test time when future words don't exist yet!
+        </p>
+
+        <p>
+          <strong>The Fix — <span class="glossary-term" data-def="Causal Mask (C): an upper-triangular matrix containing 0 on and below the diagonal (j <= i) and -∞ above the diagonal (j > i), added before Softmax so token i can never attend to future tokens.">The Causal Mask ($C$)</span>:</strong>
+          Add $C_{ij} = 0$ for allowed positions ($j \le i$) and $C_{ij} = -\infty$ for future positions ($j &gt; i$)
+          <strong>before Softmax</strong>! Since $e^{-\infty} = 0$, every future column gets exact `0.0` weight!
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Masked Decoder Self-Attention</span>
+            <span class="eq-num-badge">Eq. (2) · Causal Lower Triangle</span>
+          </div>
+          <div class="eq-card-body">
+            $$\operatorname{MaskedAttn}(Q, K, V) = \operatorname{Softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}} + C\right) V,
+            \qquad C_{ij} = \begin{cases} 0 & j \le i \\ -\infty & j &gt; i \end{cases}$$
+            <div class="plain-english">
+              <strong>In words:</strong> Block every upper-triangle future score with $-\infty$ before Softmax so every
+              position $i$ only reads itself and earlier words $1 \dots i$.
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Numerical Check ($3\times 3$)</td><td>Scores <code>[[2, 1, 3], [1, 2, 0], [0, 1, 2]]</code> $+ C \xrightarrow{\text{Softmax}}$ <code>[[1.000, 0, 0], [0.2689, 0.7311, 0], [0.0900, 0.2447, 0.6652]]</code> ✓</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td>$Q, K, V$: $(T_{\text{tgt}} \times d_k)$; Mask $C$: $(T_{\text{tgt}} \times T_{\text{tgt}})$ → Output: $\mathbf{(T_{\text{tgt}} \times d_k)}$.</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>Adding $-\infty$ <em>before</em> Softmax guarantees zero forward AND zero backward gradient leakage from future tokens!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trap-Buster #1 -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">🚨 Trap-Buster #1 ("Don't Fall For This!"): Why Training Is 1 Parallel Pass, While Generation Is $T$ Sequential Steps!</div>
+          <p>
+            Students often ask: <em>"If Transformers are parallel, why does ChatGPT stream one word at a time?"</em>
+            Because during <strong>Training</strong>, all ground-truth inputs <code>[&lt;BOS&gt;, Je, mange]</code> exist
+            up front, so the Causal Mask lets one giant matrix multiply train all $T$ positions simultaneously! During
+            <strong>Inference</strong>, there is no answer key—word $t+1$ literally does not exist until step $t$ finishes!
+          </p>
+        </div>
+
+        <!-- Figure 1 SVG: 1-Pass Training vs T-Step Inference -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 186" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1-pass parallel masked training vs T-step sequential inference">
+            <rect width="880" height="186" rx="14" fill="#f8fafc" />
+            <text x="440" y="24" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0f172a">
+              Figure 1 — Training (1 Parallel Masked Pass) vs. Inference (T Sequential Steps)
+            </text>
+
+            <!-- Left: Training -->
+            <g transform="translate(24, 42)">
+              <rect x="0" y="0" width="406" height="126" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8" />
+              <text x="203" y="22" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#6d28d9">TRAINING: All Tokens Known → 1 Parallel Pass ✓</text>
+              <rect x="26" y="38" width="112" height="36" rx="7" fill="#f5f3ff" stroke="#7c3aed" />
+              <text x="82" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#5b21b6">[&lt;BOS&gt;, Je, mange]</text>
+              <line x1="138" y1="56" x2="162" y2="56" stroke="#7c3aed" stroke-width="2" />
+              <rect x="162" y="38" width="106" height="36" rx="7" fill="#7c3aed" />
+              <text x="215" y="60" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.8" font-weight="800" fill="#ffffff">Causal Decoder</text>
+              <line x1="268" y1="56" x2="292" y2="56" stroke="#7c3aed" stroke-width="2" />
+              <rect x="292" y="38" width="94" height="36" rx="7" fill="#f0fdf4" stroke="#059669" />
+              <text x="339" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#047857">[Je, mange, &lt;EOS&gt;]</text>
+              <text x="203" y="102" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">Causal mask blocks future slots so all 3 positions train at once!</text>
+            </g>
+
+            <!-- Right: Inference -->
+            <g transform="translate(450, 42)">
+              <rect x="0" y="0" width="406" height="126" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="1.8" />
+              <text x="203" y="22" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#c2410c">INFERENCE: No Answer Key → T Sequential Steps</text>
+              <rect x="22" y="38" width="106" height="36" rx="7" fill="#fff7ed" stroke="#ea580c" />
+              <text x="75" y="53" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="700" fill="#c2410c">Step 1: &lt;BOS&gt;</text>
+              <text x="75" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#0f172a">→ "Je"</text>
+              <line x1="128" y1="56" x2="148" y2="56" stroke="#ea580c" stroke-width="2" />
+              <rect x="148" y="38" width="110" height="36" rx="7" fill="#fff7ed" stroke="#ea580c" />
+              <text x="203" y="53" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="700" fill="#c2410c">Step 2: &lt;BOS&gt; Je</text>
+              <text x="203" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#0f172a">→ "mange"</text>
+              <line x1="258" y1="56" x2="278" y2="56" stroke="#ea580c" stroke-width="2" />
+              <rect x="278" y="38" width="108" height="36" rx="7" fill="#fff7ed" stroke="#ea580c" />
+              <text x="332" y="53" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="700" fill="#c2410c">Step 3: ...mange</text>
+              <text x="332" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#0f172a">→ "&lt;EOS&gt;"</text>
+              <text x="203" y="102" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">Must wait for each new word before computing the next step!</text>
+            </g>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 1:</strong> Teacher Forcing + Causal Masking makes training 100% parallel, while test-time
+            generation must step sequentially one token at a time.
+          </figcaption>
+        </figure>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            The $-\infty$ Causal Mask prevents future tokens from leaking during parallel training, while leaving the
+            lower triangle intact so every word can freely read all words generated before it.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 3: CROSS-ATTENTION & COMPLETE DECODER LAYER
+           =================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <div class="layer-badge">Step 3 · Bridging Encoder to Decoder (§30–§32)</div>
+        <h2>Cross-Attention &amp; Assembling the Complete Decoder Layer</h2>
+
+        <p>
+          How does the French Decoder actually read the English sentence <code>"I eat"</code>? Through
+          <span class="glossary-term" data-def="Cross-Attention: attention where Queries come from the Decoder (what I am writing next) and Keys/Values come from the Encoder's final memory M_enc (the source sentence), creating a rectangular T_tgt × T_src score matrix.">Cross-Attention</span>!
+          Picture a library: the <strong>Decoder</strong> walks up to the desk with a question
+          ($Q_{\text{dec}} = X_{\text{dec}} W_Q$), while the <strong>Encoder's memory $M_{\text{enc}}$</strong> provides
+          both the catalogue tags ($K_{\text{enc}} = M_{\text{enc}} W_K$) and the source text
+          ($V_{\text{enc}} = M_{\text{enc}} W_V$).
+        </p>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Encoder–Decoder Cross-Attention</span>
+            <span class="eq-num-badge">Eq. (3) · Rectangular Attention</span>
+          </div>
+          <div class="eq-card-body">
+            $$\operatorname{CrossAttn}(X_{\text{dec}}, M_{\text{enc}})
+            = \operatorname{Softmax}\!\left(\frac{(X_{\text{dec}} W_Q)(M_{\text{enc}} W_K)^\top}{\sqrt{d_k}}\right)(M_{\text{enc}} W_V)$$
+            <div class="plain-english">
+              <strong>In words:</strong> Every target word in the Decoder asks a Query against <em>all</em> source words in
+              $M_{\text{enc}}$—with <strong>no causal mask</strong> (the whole English sentence is already known; only a
+              source <code>&lt;PAD&gt;</code> mask if padded!).
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Rectangular Shape Check</td><td>For target <code>["&lt;BOS&gt;", "Le"]</code> ($T_{\text{tgt}}=2$) reading source <code>["The", "cat", "is", "sleeping"]</code> ($T_{\text{src}}=4$): scores have rectangular shape <strong>$2 \times 4$</strong>! Output $= (2 \times 4)(4 \times d_k) = \mathbf{(2 \times d_k)}$!</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>Cross-Attention is the <em>only</em> bridge sending gradients from French translation errors all the way back into the English Encoder!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Figure 2 SVG: Three Attention Patterns + Complete 3-Sublayer Decoder Block -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three attention patterns compared side by side plus the complete 3-sublayer Decoder block">
+            <rect width="880" height="278" rx="14" fill="#f8fafc" />
+            <text x="440" y="24" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0f172a">
+              Figure 2 — The Three Attention Patterns Compared + Complete 3-Sublayer Decoder Block
+            </text>
+
+            <!-- Top Strip: 3 Patterns -->
+            <!-- 1. Encoder Self-Attn (Full 3x3) -->
+            <g transform="translate(36, 40)">
+              <text x="66" y="14" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#1d4ed8">1. Encoder Self-Attn (Full Square)</text>
+              <rect x="24" y="24" width="26" height="24" rx="3" fill="#3b82f6" /><rect x="53" y="24" width="26" height="24" rx="3" fill="#3b82f6" /><rect x="82" y="24" width="26" height="24" rx="3" fill="#3b82f6" />
+              <rect x="24" y="51" width="26" height="24" rx="3" fill="#3b82f6" /><rect x="53" y="51" width="26" height="24" rx="3" fill="#3b82f6" /><rect x="82" y="51" width="26" height="24" rx="3" fill="#3b82f6" />
+              <rect x="24" y="78" width="26" height="24" rx="3" fill="#3b82f6" /><rect x="53" y="78" width="26" height="24" rx="3" fill="#3b82f6" /><rect x="82" y="78" width="26" height="24" rx="3" fill="#3b82f6" />
+              <text x="66" y="118" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#475569">Q,K,V: Enc · T_src × T_src</text>
+            </g>
+
+            <!-- 2. Decoder Masked Self-Attn (Lower Triangle) -->
+            <g transform="translate(340, 40)">
+              <text x="90" y="14" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#6d28d9">2. Decoder Masked Self-Attn (Triangle)</text>
+              <rect x="48" y="24" width="26" height="24" rx="3" fill="#7c3aed" /><rect x="77" y="24" width="26" height="24" rx="3" fill="#cbd5e1" /><rect x="106" y="24" width="26" height="24" rx="3" fill="#cbd5e1" />
+              <rect x="48" y="51" width="26" height="24" rx="3" fill="#7c3aed" /><rect x="77" y="51" width="26" height="24" rx="3" fill="#7c3aed" /><rect x="106" y="51" width="26" height="24" rx="3" fill="#cbd5e1" />
+              <rect x="48" y="78" width="26" height="24" rx="3" fill="#7c3aed" /><rect x="77" y="78" width="26" height="24" rx="3" fill="#7c3aed" /><rect x="106" y="78" width="26" height="24" rx="3" fill="#7c3aed" />
+              <text x="90" y="40" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#475569">-∞</text>
+              <text x="119" y="40" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#475569">-∞</text>
+              <text x="119" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#475569">-∞</text>
+              <text x="90" y="118" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#475569">Q,K,V: Dec · T_tgt × T_tgt</text>
+            </g>
+
+            <!-- 3. Decoder Cross-Attn (Rectangle 2x4) -->
+            <g transform="translate(650, 40)">
+              <text x="92" y="14" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0f766e">3. Cross-Attention (Rectangle)</text>
+              <rect x="34" y="36" width="26" height="24" rx="3" fill="#0d9488" /><rect x="63" y="36" width="26" height="24" rx="3" fill="#0d9488" /><rect x="92" y="36" width="26" height="24" rx="3" fill="#0d9488" /><rect x="121" y="36" width="26" height="24" rx="3" fill="#0d9488" />
+              <rect x="34" y="64" width="26" height="24" rx="3" fill="#0d9488" /><rect x="63" y="64" width="26" height="24" rx="3" fill="#0d9488" /><rect x="92" y="64" width="26" height="24" rx="3" fill="#0d9488" /><rect x="121" y="64" width="26" height="24" rx="3" fill="#0d9488" />
+              <text x="92" y="118" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#475569">Q: Dec · K,V: Enc (T_tgt × T_src)</text>
+            </g>
+
+            <!-- Bottom Strip: Complete 3-Sublayer Decoder Block -->
+            <rect x="24" y="176" width="832" height="84" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="440" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#5b21b6">Complete 3-Sublayer Decoder Layer (Each Wrapped in Add &amp; Norm)</text>
+
+            <rect x="44" y="208" width="186" height="38" rx="8" fill="#7c3aed" />
+            <text x="137" y="231" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#ffffff">1. Masked Self-Attn</text>
+            <line x1="230" y1="227" x2="274" y2="227" stroke="#7c3aed" stroke-width="2" />
+            <polygon points="274,222 282,227 274,232" fill="#7c3aed" />
+
+            <rect x="282" y="208" width="224" height="38" rx="8" fill="#0d9488" />
+            <text x="394" y="231" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#ffffff">2. Cross-Attn (Reads M_enc)</text>
+            <line x1="506" y1="227" x2="550" y2="227" stroke="#7c3aed" stroke-width="2" />
+            <polygon points="550,222 558,227 550,232" fill="#7c3aed" />
+
+            <rect x="558" y="208" width="142" height="38" rx="8" fill="#d97706" />
+            <text x="629" y="231" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#ffffff">3. FFN (D→4D→D)</text>
+            <line x1="700" y1="227" x2="736" y2="227" stroke="#7c3aed" stroke-width="2" />
+            <polygon points="736,222 744,227 736,232" fill="#7c3aed" />
+
+            <rect x="744" y="208" width="94" height="38" rx="8" fill="#0f172a" />
+            <text x="791" y="231" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="#38bdf8">X_dec</text>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 2:</strong> Top: The three attention patterns side by side. Bottom: The 3-sublayer Decoder block
+            combining Masked Self-Attention, Cross-Attention reading $M_{\text{enc}}$, and Position-Wise FFN.
+          </figcaption>
+        </figure>
+
+        <!-- Trap-Buster #2 -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">🚨 Trap-Buster #2 ("Don't Fall For This!"): Every Decoder Layer Reads the SAME Final $M_{\text{enc}}$!</div>
+          <p>
+            A classic exam mistake is assuming Decoder Layer 1 connects to Encoder Layer 1, and Decoder Layer 2 connects to
+            Encoder Layer 2. <strong>Wrong!</strong> The entire Encoder stack finishes completely first to produce ONE final
+            memory matrix $M_{\text{enc}}$, and <em>every single Decoder layer</em> reads that same final $M_{\text{enc}}$!
+          </p>
+        </div>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Each Decoder layer has three sublayers: Masked Self-Attention (reads past French words), Cross-Attention
+            (queries the final English memory $M_{\text{enc}}$), and FFN (thinks privately).
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 4: VOCABULARY LOGITS, CROSS-ENTROPY LOSS & CLEAN GRADIENT
+           =================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <div class="layer-badge">Step 4 · Grading Predictions (§33–§35)</div>
+        <h2>Vocabulary Logits, Cross-Entropy Loss &amp; The Cleanest Gradient in DL</h2>
+
+        <p>
+          After $N$ Decoder layers, we have one $D$-dim vector per target position ($X_{\text{dec}} \in \mathbb{R}^{T_{\text{tgt}} \times D}$).
+          A single linear head $W_{\text{vocab}} \in \mathbb{R}^{D \times N_{\text{vocab}}}$ (often
+          <span class="glossary-term" data-def="Weight Tying (W_vocab = E^T): reusing the transpose of the input embedding table as the output vocabulary projection, saving millions of parameters.">weight-tied</span>
+          as $E^\top$) turns each vector into raw scores (<span class="glossary-term" data-def="Logits (Z): unnormalized real scores—one per dictionary word—before Softmax converts them into probabilities.">logits</span>)
+          $Z = X_{\text{dec}} W_{\text{vocab}} + b$, and Softmax turns each row into probabilities $P_t$:
+          for example, logits <code>[2.0, 1.0, 0.1]</code> become probabilities <strong><code>[0.659, 0.242, 0.099]</code></strong>.
+        </p>
+
+        <p>
+          How do we score those probabilities against the true label $y_t$? With
+          <span class="glossary-term" data-def="Cross-Entropy Loss (-log P_t[y_t]): penalizes the model based on the probability it assigned to the true next word—zero penalty at p=1, smoothly rising to +∞ as p approaches 0.">Cross-Entropy Loss</span>
+          $\mathcal{L}_t = -\log P_t[y_t]$! Why $-\log p$? Because taking $-\log$ turns the Chain Rule product
+          $\prod_t P_t[y_t]$ into a clean <strong>sum</strong> $\sum_t (-\log P_t[y_t])$ and punishes confident mistakes steeply:
+        </p>
+        <ul>
+          <li><code>p = 0.90 → 0.105</code> (great!) · <code>p = 0.50 → 0.693</code> · <code>p = 0.10 → 2.303</code> · <code>p = 0.01 → 4.605</code> (ouch!).</li>
+          <li><strong><span class="glossary-term" data-def="Know-Nothing Baseline (log N_vocab): the exact Cross-Entropy loss of an untrained model that guesses every word with equal probability 1 / N_vocab. Useful sanity check at step 0 of training.">Know-nothing baseline</span>:</strong> uniform guessing over $N_{\text{vocab}}$ words always gives $\log N_{\text{vocab}}$ (<code>log 5 = 1.609</code>; <code>log 32,000 ≈ 10.37</code>).</li>
+        </ul>
+
+        <div class="eq-card">
+          <div class="eq-card-header">
+            <span>Cross-Entropy Loss &amp; The Cleanest Gradient in Deep Learning</span>
+            <span class="eq-num-badge">Eq. (4) · Loss &amp; Logit Gradient</span>
+          </div>
+          <div class="eq-card-body">
+            $$\mathcal{L} = \frac{1}{T_{\text{tgt}}}\sum_{t=1}^{T_{\text{tgt}}} -\log P_t[y_t],
+            \qquad
+            \frac{\partial \mathcal{L}_t}{\partial Z_t} = P_t - \operatorname{onehot}(y_t)$$
+            <div class="plain-english">
+              <strong>In words:</strong> The gradient with respect to every logit is literally <em>(predicted probability minus
+              <span class="glossary-term" data-def="One-Hot Target Vector: a vector of length N_vocab with 1 at the true label index y_t and 0 everywhere else.">one-hot target</span>)</em>—pushing the right word's logit UP (negative gradient) and every wrong word's logit DOWN in
+              exact proportion to its error!
+            </div>
+            <div class="symbol-decoder">
+              <div class="symbol-decoder-title">Equation Quad — Numbers · Shapes · Gradients</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td class="sym-col">Numerical Check</td><td>If $P = [0.5, 0.3, 0.2]$ and true label is word 0 (<code>[1, 0, 0]</code>): gradient $= \mathbf{[-0.5,\; +0.3,\; +0.2]}$!</td></tr>
+                    <tr><td class="sym-col">Shape Check</td><td>$Z, P, \partial\mathcal{L}/\partial Z$: $(T_{\text{tgt}} \times N_{\text{vocab}})$; Loss $\mathcal{L}$: scalar.</td></tr>
+                    <tr><td class="sym-col">Why Gradients Care</td><td>No vanishing sigmoid derivatives—when the model is confidently wrong ($p \approx 0$), the gradient reaches full strength $-1.0$!</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: 4-Line Calculus Proof of $\partial \mathcal{L}_t / \partial Z_{t,k} = P_{t,k} - \mathbb{I}[k=y_t]$</summary>
+          <div class="proof-body">
+            Write $\mathcal{L}_t = -\log \frac{e^{Z_y}}{\sum_j e^{Z_j}} = -Z_y + \log\!\left(\sum_j e^{Z_j}\right)$.
+            Differentiating with respect to any logit $Z_k$:
+            $$\frac{\partial \mathcal{L}_t}{\partial Z_k} = -\mathbb{I}[k = y] + \frac{e^{Z_k}}{\sum_j e^{Z_j}} = P_k - \mathbb{I}[k = y]$$
+            <div class="proof-qed">∎</div>
+          </div>
+        </details>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Cross-Entropy grades every position with $-\log P_t[y_t]$, and its derivative w.r.t. the logits simplifies to
+            $P_t - \operatorname{onehot}(y_t)$—the cleanest error signal in deep learning.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 5: INFERENCE LOOP & THE TWO KV CACHES
+           =================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <div class="layer-badge">Step 5 · Fast Generation Without Redoing Old Work (§36–§39)</div>
+        <h2>The Inference Loop &amp; The Two KV Caches</h2>
+
+        <p>
+          At test time, we run the 5-step <strong>Generation Loop</strong>:
+          (1) run Encoder <em>once</em> → $M_{\text{enc}}$; (2) feed <code>&lt;BOS&gt;</code>; (3) read logits from the
+          <em>last</em> row; (4) pick the next word (<span class="glossary-term" data-def="Greedy Decoding: always picks the single highest-probability word (argmax). Simple and deterministic, though sampling (Temperature/Top-p) or Beam Search often yields better fluency.">greedy</span>,
+          sampling, or <span class="glossary-term" data-def="Beam Search: keeps the top B highest-scoring partial translations alive at every decoding step instead of committing to just 1 greedy guess—standard in neural machine translation.">beam search</span>); (5) append and repeat until <code>&lt;EOS&gt;</code>.
+        </p>
+
+        <p>
+          <strong>Break the Naive Inference Loop First:</strong> If you re-run the entire growing prefix from scratch at
+          every step, generating $T$ words recomputes $1 + 2 + \dots + T = \frac{T(T+1)}{2}$ token positions!
+          At $T=10$ that is `55` vs. `10`; at $T=100$ that is `5,050` vs. `100`; at $T=1{,}000$ that is
+          <strong>`500,500` vs. `1,000`</strong> (500× wasted work!).
+        </p>
+
+        <p>
+          <strong>The Fix — <span class="glossary-term" data-def="KV Cache: saves previously computed Key and Value vectors in memory so each new generation step only projects the 1 newest token and attends against the cached history.">The KV Cache</span>:</strong>
+          Because the causal mask guarantees earlier tokens never depend on later tokens, their Keys $k_j$ and Values $v_j$
+          <strong>never change</strong>! At step $t$, we project <em>only</em> the single new token (`q_t, k_t, v_t`),
+          append `(k_t, v_t)` to the cache, and compute $1 \times t$ scores—with <strong>no causal mask needed</strong>
+          because every cached token is already in the past!
+        </p>
+
+        <!-- Trap-Buster #3 -->
+        <div class="what-breaks">
+          <div class="what-breaks-title">🚨 Trap-Buster #3 ("Don't Fall For This!"): Why Do We Cache $K$ and $V$ — NEVER $Q$?</div>
+          <p>
+            Past Queries $q_1, q_2, \dots, q_{t-1}$ already asked their questions and produced their output words—they will
+            <strong>never be used again</strong>! Each new token brings a brand-new Query $q_t$ that needs to match against
+            all past Keys $K_{\text{cache}}$ and blend all past Values $V_{\text{cache}}$.
+          </p>
+        </div>
+
+        <!-- Figure 3 SVG: Two Caches Side-by-Side -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 206" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Decoder self-attention growing KV cache vs cross-attention frozen KV cache">
+            <rect width="880" height="206" rx="14" fill="#f8fafc" />
+            <text x="440" y="24" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0f172a">
+              Figure 3 — The Two Decoder Caches: One Grows Every Step, One Is Frozen Forever!
+            </text>
+
+            <!-- Left: Self-Attn Cache (Grows) -->
+            <g transform="translate(24, 42)">
+              <rect x="0" y="0" width="406" height="146" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8" />
+              <text x="203" y="22" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#6d28d9">1. Self-Attention KV Cache (Grows +1 / Step)</text>
+              <text x="22" y="54" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Step 1:</text>
+              <rect x="78" y="38" width="72" height="22" rx="5" fill="#ea580c" /><text x="114" y="53" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#ffffff">KV(&lt;BOS&gt;)</text>
+
+              <text x="22" y="86" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Step 2:</text>
+              <rect x="78" y="70" width="72" height="22" rx="5" fill="#ffedd5" stroke="#ea580c" stroke-dasharray="4 2" /><text x="114" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#c2410c">cached</text>
+              <rect x="158" y="70" width="72" height="22" rx="5" fill="#ea580c" /><text x="194" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#ffffff">+ KV(Je)</text>
+
+              <text x="22" y="118" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Step 3:</text>
+              <rect x="78" y="102" width="152" height="22" rx="5" fill="#ffedd5" stroke="#ea580c" stroke-dasharray="4 2" /><text x="154" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#c2410c">cached (2 pairs)</text>
+              <rect x="238" y="102" width="84" height="22" rx="5" fill="#ea580c" /><text x="280" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#ffffff">+ KV(mange)</text>
+            </g>
+
+            <!-- Right: Cross-Attn Cache (Frozen) -->
+            <g transform="translate(450, 42)">
+              <rect x="0" y="0" width="406" height="146" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" />
+              <text x="203" y="22" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#0f766e">2. Cross-Attention KV Cache (Computed ONCE!)</text>
+              <text x="22" y="54" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Step 1:</text>
+              <rect x="78" y="38" width="160" height="22" rx="5" fill="#0d9488" /><text x="158" y="53" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#ffffff">Project K,V from M_enc ("I eat")</text>
+
+              <text x="22" y="86" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Step 2:</text>
+              <rect x="78" y="70" width="160" height="22" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-dasharray="4 2" /><text x="158" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#0f766e">Reused unchanged ✓</text>
+
+              <text x="22" y="118" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">Step 3:</text>
+              <rect x="78" y="102" width="160" height="22" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-dasharray="4 2" /><text x="158" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#0f766e">Reused unchanged ✓</text>
+            </g>
+          </svg>
+          <figcaption class="figure-caption">
+            <strong>Figure 3:</strong> Solid = newly computed; dashed = read from cache. Memory formula for the self-attention
+            cache: $2 \cdot \text{layers} \cdot B \cdot H \cdot T \cdot d_k \cdot \text{bytes}$ (base model: $2 \times 6 \times 1 \times 8 \times 100 \times 64 \times 2 = \mathbf{1.23\text{ MB}}$).
+          </figcaption>
+        </figure>
+
+        <div class="intuition-bridge">
+          <div class="intuition-bridge-title">⏸️ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Caching past $K, V$ eliminates the $T(T+1)/2$ recomputation staircase. In an Encoder–Decoder, the self-attention
+            cache grows by 1 pair per step while the cross-attention cache is computed once from $M_{\text{enc}}$ and frozen.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 6: COMPLETE 12-STAGE NUMERICAL WALKTHROUGH ("I eat" -> "Je mange")
+           =================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <div class="layer-badge">Step 6 · Part III Complete Walkthrough (§43–§56)</div>
+        <h2>Complete 12-Stage Numerical Pass: <code>"I eat" → "Je mange"</code></h2>
+
+        <p>
+          Click any of the 12 stages below to inspect the exact class walkthrough numbers ($D=4, H=1, d_{\text{ff}}=8$,
+          $W_Q=W_K=I$, $W_V = \text{pair-swap } P$, $\operatorname{FFN}(x) = |x|$, Post-LN, 5-word vocab
+          <code>[Je, mange, &lt;EOS&gt;, pomme, chat]</code>):
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-toolbar" id="stage-btns">
+            <button type="button" class="sim-btn active" data-st="1">1–2. Embed+PE</button>
+            <button type="button" class="sim-btn" data-st="2">3–5. Encoder → M_enc</button>
+            <button type="button" class="sim-btn" data-st="3">6–7. Dec Masked Attn</button>
+            <button type="button" class="sim-btn" data-st="4">8–9. Cross-Attn + FFN</button>
+            <button type="button" class="sim-btn" data-st="5">10–11. Logits, Loss &amp; Grad</button>
+            <button type="button" class="sim-btn" data-st="6">12. KV-Cache Exactness ✓</button>
+          </div>
+          <div id="stage-panel" style="padding:0.9rem 1rem;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);font-size:0.92rem;line-height:1.65;"></div>
+        </div>
+
+        <div class="table-wrap" style="margin-top:1.1rem;">
+          <table class="data-table">
+            <thead>
+              <tr><th>Stage</th><th>Tensor</th><th>Exact Shape</th><th>Key Verified Value</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1–2</td><td>$X_{\text{src}},\; X_{\text{tgt}}$</td><td class="mono">(2×4), (3×4)</td><td class="mono">Row 1 ("I"): [1.0, 0.0, 0.0, 2.0]</td></tr>
+              <tr><td>3–5</td><td>$M_{\text{enc}}$</td><td class="mono">(2×4)</td><td class="mono">Encoder memory built once from "I eat"</td></tr>
+              <tr><td>6</td><td>$A_{\text{masked}},\; O_{\text{self}}$</td><td class="mono">(3×3), (3×4)</td><td class="mono">Row 2: [0.3202, 0.6798, 0] → [1.6875, 0.2124, 1.0, 0.3664]</td></tr>
+              <tr><td>8</td><td>Cross-Attn Scores</td><td class="mono">(3×2)</td><td class="mono">Rectangular T_tgt × T_src (no causal mask!)</td></tr>
+              <tr><td>10–11</td><td>$Z,\; P,\; \mathcal{L}$</td><td class="mono">(3×5), scalar</td><td class="mono">Mean Loss = 1.3476 (&lt; log 5 = 1.6094)</td></tr>
+              <tr><td>12</td><td>Cached Step 2 ("Je")</td><td class="mono">(1×2), (1×4)</td><td class="mono">[0.3202, 0.6798] → [1.6875, 0.2124, 1.0, 0.3664] (0.0 error!)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 7: INTERACTIVE DUAL-TAB LAB + LIVE TINY TRANSFORMER TRAINER
+           =================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <div class="layer-badge">Step 7 · Interactive Labs &amp; Live Browser Trainer</div>
+        <h2>Causal Mask, KV-Cache Staircase &amp; Live Tiny Transformer Trainer</h2>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 2.4 Interactive Tabs">
+            <button type="button" class="sim-tab-btn active" data-tab="kv" role="tab">Tab 1 · Causal Mask &amp; KV-Cache Staircase</button>
+            <button type="button" class="sim-tab-btn" data-tab="tiny" role="tab">Tab 2 · Live Tiny Transformer (Reverse Sequence!)</button>
+          </div>
+
+          <!-- TAB 1: Causal Mask & KV-Cache Staircase -->
+          <div class="sim-tab-pane active" id="pane-kv">
+            <div class="sim-toolbar">
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn active" id="cmask-btn">Causal Mask: ON ✓</button>
+                <button type="button" class="sim-btn active" data-qrow="0">Row 1 (&lt;BOS&gt;)</button>
+                <button type="button" class="sim-btn" data-qrow="1">Row 2 (Je)</button>
+                <button type="button" class="sim-btn" data-qrow="2">Row 3 (mange)</button>
+              </div>
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn active" id="kvc-btn">KV Cache: ON ✓</button>
+                <label class="sim-label" for="kv-t">Steps $T$: <strong id="kv-t-val">5</strong></label>
+                <div class="slider-row"><input type="range" id="kv-t" min="1" max="6" step="1" value="5" /></div>
+              </div>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="kv-canvas" width="760" height="310"></canvas>
+            </div>
+            <p class="sim-hint" id="kv-readout"></p>
+          </div>
+
+          <!-- TAB 2: Live Trainable Tiny Transformer (Reverse Sequence) -->
+          <div class="sim-tab-pane" id="pane-tiny">
+            <div class="sim-toolbar">
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn active" data-seq="a b c">Input: a b c</button>
+                <button type="button" class="sim-btn" data-seq="c a b">Input: c a b</button>
+                <button type="button" class="sim-btn" data-seq="a b c d">Input: a b c d</button>
+              </div>
+              <div class="sim-control-group">
+                <button type="button" class="sim-btn" id="train-1">+1 Step</button>
+                <button type="button" class="sim-btn active" id="train-100">▶ Train (100 steps)</button>
+                <button type="button" class="sim-btn" id="train-reset">Reset</button>
+              </div>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="tiny-canvas" width="760" height="320"></canvas>
+            </div>
+            <p class="sim-hint" id="tiny-readout"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 8: LINE-MAPPED PYTORCH CODE + 6 CONCEPT CHECKS
+           =================================================================== -->
+      <section class="chapter-section" id="step-8">
+        <div class="layer-badge">Step 8 · PyTorch Implementation &amp; Concept Checks</div>
+        <h2>From-Scratch Decoder Layer With Both KV Caches (Exactness Verified!)</h2>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-title">decoder_with_kv_cache.py — TransformerDecoderLayer (Self-Attn + Frozen Cross-Attn Caches)</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class TransformerDecoderLayer(nn.Module):
+    """Eq. (2)-(3): 3-Sublayer Decoder with Self-Attn KV Cache & Frozen Cross-Attn KV Cache."""
+    def __init__(self, d_model: int, n_heads: int, d_ff: int):
+        super().__init__()
+        assert d_model % n_heads == 0
+        self.H, self.d_k = n_heads, d_model // n_heads
+        # Masked Self-Attention projections
+        self.sq, self.sk, self.sv, self.so = [nn.Linear(d_model, d_model, bias=False) for _ in range(4)]
+        # Cross-Attention projections (Q from Decoder, K/V from Encoder M_enc)
+        self.cq, self.ck, self.cv, self.co = [nn.Linear(d_model, d_model, bias=False) for _ in range(4)]
+        self.ffn = nn.Sequential(nn.Linear(d_model, d_ff), nn.ReLU(), nn.Linear(d_ff, d_model))
+        self.ln1, self.ln2, self.ln3 = nn.LayerNorm(d_model), nn.LayerNorm(d_model), nn.LayerNorm(d_model)
+
+    def _split(self, x: torch.Tensor) -> torch.Tensor:
+        B, T, _ = x.shape
+        return x.view(B, T, self.H, self.d_k).transpose(1, 2)           # [B, H, T, d_k]
+
+    def _merge(self, x: torch.Tensor) -> torch.Tensor:
+        B, _, T, _ = x.shape
+        return x.transpose(1, 2).contiguous().view(B, T, self.H * self.d_k)
+
+    def forward(self, x: torch.Tensor, m_enc: torch.Tensor, self_cache=None, cross_cache=None):
+        B, T, _ = x.shape
+        # 1. Masked Self-Attention (with growing Self-Attention KV Cache)
+        q, k, v = self._split(self.sq(x)), self._split(self.sk(x)), self._split(self.sv(x))
+        if self_cache is not None:                                       # Append new token's K, V
+            k = torch.cat([self_cache[0], k], dim=2)
+            v = torch.cat([self_cache[1], v], dim=2)
+        new_self_cache = (k, v)
+
+        scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.d_k)        # [B, H, T, T_total]
+        if T > 1:                                                        # Eq. (2): Causal Mask (-inf)
+            t_tot = k.shape[2]
+            mask = torch.triu(torch.ones(T, t_tot, device=x.device, dtype=torch.bool), diagonal=t_tot - T + 1)
+            scores = scores.masked_fill(mask, float("-inf"))
+        x = self.ln1(x + self.so(self._merge(F.softmax(scores, dim=-1) @ v)))
+
+        # 2. Cross-Attention (with FROZEN Cross-Attention KV Cache from M_enc)
+        qc = self._split(self.cq(x))                                     # [B, H, T, d_k]
+        if cross_cache is None:                                          # Project M_enc ONCE!
+            kc, vc = self._split(self.ck(m_enc)), self._split(self.cv(m_enc))
+            cross_cache = (kc, vc)
+        else:
+            kc, vc = cross_cache
+        c_scores = (qc @ kc.transpose(-2, -1)) / math.sqrt(self.d_k)     # [B, H, T, T_src]
+        x = self.ln2(x + self.co(self._merge(F.softmax(c_scores, dim=-1) @ vc)))
+
+        # 3. Position-Wise FFN
+        x = self.ln3(x + self.ffn(x))                                    # [B, T, D]
+        return x, new_self_cache, cross_cache
+
+
+if __name__ == "__main__":
+    torch.manual_seed(0)
+    dec = TransformerDecoderLayer(d_model=8, n_heads=2, d_ff=16).eval()
+    m_enc = torch.randn(1, 4, 8)
+    x_tgt = torch.randn(1, 3, 8)
+
+    # Full parallel masked pass vs. step-by-step KV-cached decode
+    full_out, _, _ = dec(x_tgt, m_enc)
+    s_cache, c_cache, step_outs = None, None, []
+    for t in range(3):
+        out_t, s_cache, c_cache = dec(x_tgt[:, t:t+1, :], m_enc, s_cache, c_cache)
+        step_outs.append(out_t)
+    cached_out = torch.cat(step_outs, dim=1)
+    assert torch.allclose(full_out, cached_out, atol=1e-6)               # Exact match!</code></pre>
+        </div>
+
+        <h3>Six Calm Concept Checks (Part II Mastery)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q1.</span> Why does an autoregressive Transformer need the special <code>&lt;EOS&gt;</code> token?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Because translations and answers have variable lengths! Without <code>&lt;EOS&gt;</code> in the vocabulary, the generation loop has no learned stopping signal and would keep emitting tokens forever until hitting a hard length cap.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q2.</span> How do Teacher Forcing and the Causal Mask work together to make training parallel without cheating?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Teacher Forcing supplies the entire ground-truth shifted prefix <code>[&lt;BOS&gt;, Je, mange]</code> at once so the GPU processes all $T$ positions in one matrix multiply; the $-\infty$ Causal Mask blocks every upper-triangle future entry before Softmax so position $i$ can never peek at its own label $y_i$ sitting in slot $i+1$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q3.</span> In Cross-Attention, why do Queries come from the Decoder while Keys and Values come from the Encoder $M_{\text{enc}}$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              The Decoder is deciding what French word to write next (so it asks the question: $Q_{\text{dec}}$), while the Encoder's memory $M_{\text{enc}}$ holds the English source sentence being searched (providing the searchable tags $K_{\text{enc}}$ and the source meaning $V_{\text{enc}}$).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q4.</span> For vocabulary logits <code>[2.0, 1.0, 0.1]</code>, why is the Cross-Entropy loss for Word A equal to <code>0.417</code>?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Softmax converts <code>[2.0, 1.0, 0.1]</code> into <code>[0.659, 0.242, 0.099]</code>. Taking the negative natural log of Word A's probability gives $-\ln(0.659) = \mathbf{0.417}$ nats!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q5.</span> Why do we cache Keys $K$ and Values $V$ during decoding, but NEVER Queries $Q$?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              Old Queries already produced their output words at earlier steps and are never needed again. Only the single newest token's Query $q_t$ is computed at step $t$ to match against all cached Keys $K_{\text{cache}}$ and blend all cached Values $V_{\text{cache}}$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><span><span class="viva-q-num">Q6.</span> How do the Decoder's Self-Attention KV Cache and Cross-Attention KV Cache differ during generation?</span><span class="viva-toggle-label">Reveal</span></summary>
+            <div class="viva-answer">
+              The <strong>Self-Attention KV Cache</strong> grows by `+1` `(k, v)` pair at every generation step as the target prefix lengthens. The <strong>Cross-Attention KV Cache</strong> is projected from the fixed Encoder memory $M_{\text{enc}}$ <em>once</em> at step 1 and reused completely unchanged at every subsequent step!
+            </div>
+          </details>
+        </div>
+
+        <div class="intuition-bridge" style="margin-top:1.5rem;">
+          <div class="intuition-bridge-title">➡️ What Comes Next?</div>
+          <p>
+            You have now mastered the <strong>entire 2017 Encoder–Decoder Transformer</strong> from raw text to KV-cached
+            generation! Next in <strong>Lesson 2.5 (Pretraining, Three Families &amp; The Modern Block)</strong>, we see how
+            BERT, GPT, and T5 split this machine into three families and why modern LLMs upgraded to Pre-RMSNorm and SwiGLU.
+            Return to the <a href="index.html">Unit 02 Hub</a> anytime!
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Lesson 2.4 — Decoder, Causal Mask, Cross-Attention, Loss &amp; KV Cache · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Unit 02 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // --- 12-Stage Walkthrough Stepper ---
+      const STAGES_HTML = {
+        1: '<strong>Stages 1–2 · Embeddings × √D + Positional Encoding:</strong> Source <code>"I eat"</code> ($D=4, \\sqrt{D}=2$) scales <code>E["I"]</code> and adds $PE(0)=[0,1,0,1]$ → Row 1 = <code>[1.0, 0.0, 0.0, 2.0]</code> ($X_{\\text{src}}: 2\\times 4$). Shifted target <code>[&lt;BOS&gt;, Je, mange]</code> forms $X_{\\text{tgt}}$ ($3\\times 4$).',
+        2: '<strong>Stages 3–5 · Encoder Self-Attn → Add &amp; Norm → |x| FFN → $M_{\\text{enc}}$:</strong> With $W_Q=W_K=I$ and pair-swap $W_V=P$, Row 1 attention gives <code>[0.1712, 0.9824, 1.7777, 0.1122]</code>. Post-LN gives <code>[-0.7469, -1.1619, 0.5867, 1.3221]</code>, then $|x|$ FFN flips negatives positive and second Add &amp; Norm outputs final Encoder memory $M_{\\text{enc}}$ ($2\\times 4$).',
+        3: '<strong>Stages 6–7 · Decoder Masked Self-Attention + Add &amp; Norm:</strong> $Q=K=X_{\\text{tgt}}$, $V=X_{\\text{tgt}}P$ with causal mask $C$. Row 1 (<code>&lt;BOS&gt;</code>) puts <code>100%</code> on itself. Row 2 (<code>Je</code>) computes <code>Softmax([1.456, 2.2088, -∞]) = [0.3202, 0.6798, 0]</code> → Output Row 2 = <code>[1.6875, 0.2124, 1.0000, 0.3664]</code>! (Save this row for Stage 12!)',
+        4: '<strong>Stages 8–9 · Rectangular Cross-Attention (3×2) + Decoder FFN:</strong> Decoder queries $X_1$ ($3\\times 4$) attend to $M_{\\text{enc}}$ ($2\\times 4$) with a <strong>3×2</strong> rectangular score matrix (no causal mask!). Passing through $|x|$ FFN and final Add &amp; Norm produces $X_{\\text{dec}}$ ($3\\times 4$).',
+        5: '<strong>Stages 10–11 · Logits, Probabilities, Loss &amp; Gradient:</strong> $Z = X_{\\text{dec}} W_{\\text{vocab}}$ ($3\\times 5$) → Softmax probabilities on true labels <code>[Je, mange, &lt;EOS&gt;]</code> are <code>[0.4653, 0.1014, 0.3720]</code> → Per-step losses <code>[0.7650, 2.2890, 0.9889]</code> → <strong>Mean Loss = 1.3476</strong> (vs. uniform $\\log 5 = 1.6094$). Position 1 logit gradient $= P_1 - \\text{onehot}(\\text{Je}) = \\mathbf{[-0.5347,\\; 0.1941,\\; 0.0449,\\; 0.0173,\\; 0.2783]}$.',
+        6: '<strong>Stage 12 · KV-Cache Exactness Check (0.0 Error!):</strong> During inference step 2 (<code>"Je"</code>), we project ONLY 1 row $q_2$ ($1\\times 4$) against the 2-row cache $[k_1, k_2]$ ($2\\times 4$), with NO causal mask needed. Scores <code>[1.456, 2.2088]</code> → Softmax <code>[0.3202, 0.6798]</code> → Output <code>[1.6875, 0.2124, 1.0000, 0.3664]</code> — <strong>matches Stage 6 Row 2 to 0.0000 error!</strong>'
+      };
+      const stagePanel = document.getElementById('stage-panel');
+      function showStage(id) {
+        stagePanel.innerHTML = STAGES_HTML[id];
+        if (window.renderMathInElement) {
+          window.renderMathInElement(stagePanel, {
+            delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }]
+          });
+        }
+      }
+      document.querySelectorAll('[data-st]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-st]').forEach((x) => x.classList.toggle('active', x === b));
+          showStage(b.getAttribute('data-st'));
+        });
+      });
+      showStage('1');
+
+      // --- Tabs ---
+      const tabBtns = Array.from(document.querySelectorAll('.sim-tab-btn'));
+      const panes = { kv: document.getElementById('pane-kv'), tiny: document.getElementById('pane-tiny') };
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-tab');
+          tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          Object.keys(panes).forEach((k) => panes[k].classList.toggle('active', k === t));
+          if (t === 'kv') drawKV();
+          else drawTiny();
+        });
+      });
+
+      // --- TAB 1: Causal Mask & KV-Cache Staircase ---
+      const kvCanvas = document.getElementById('kv-canvas');
+      const kCtx = kvCanvas.getContext('2d');
+      const kvReadout = document.getElementById('kv-readout');
+      const kvTSlider = document.getElementById('kv-t');
+      let maskOn = true, qRow = 0, cacheOn = true;
+      const rawS = [[2, 1, 3], [1, 2, 0], [0, 1, 2]];
+      const rToks = ['<BOS>', 'Je', 'mange'];
+
+      function sm(arr) {
+        const mx = Math.max.apply(null, arr);
+        const ex = arr.map((v) => Math.exp(v - mx));
+        const s = ex.reduce((a, b) => a + b, 0);
+        return ex.map((e) => e / s);
+      }
+
+      function drawKV() {
+        const T = Number(kvTSlider.value);
+        document.getElementById('kv-t-val').textContent = String(T);
+        const W = kvCanvas.width, H = kvCanvas.height;
+        kCtx.clearRect(0, 0, W, H);
+        kCtx.fillStyle = '#ffffff';
+        kCtx.fillRect(0, 0, W, H);
+
+        // LEFT: 3x3 Causal Mask Heatmap
+        kCtx.fillStyle = '#0f172a';
+        kCtx.font = '800 12px system-ui, sans-serif';
+        kCtx.textAlign = 'center';
+        kCtx.fillText(maskOn ? 'Causal Mask ON (No Future Leakage ✓)' : 'Causal Mask OFF (Future Cheating!)', 176, 24);
+
+        const ox = 80, oy = 58, cw = 68, ch = 56;
+        rToks.forEach((t, j) => {
+          kCtx.fillStyle = '#475569';
+          kCtx.font = '700 10px ui-monospace, monospace';
+          kCtx.fillText(t, ox + j * cw + cw / 2, oy - 8);
+        });
+        for (let i = 0; i < 3; i++) {
+          kCtx.fillStyle = i === qRow ? '#7c3aed' : '#475569';
+          kCtx.textAlign = 'right';
+          kCtx.fillText(rToks[i], ox - 8, oy + i * ch + ch / 2 + 4);
+          const row = rawS[i].map((v, j) => (maskOn && j > i ? -1e9 : v));
+          const probs = sm(row);
+          for (let j = 0; j < 3; j++) {
+            const x = ox + j * cw, y = oy + i * ch;
+            const blocked = maskOn && j > i;
+            const leak = !maskOn && j > i;
+            kCtx.fillStyle = blocked ? '#e2e8f0' : leak ? 'rgba(225,29,72,' + (0.18 + 0.72 * probs[j]).toFixed(2) + ')' : 'rgba(124,58,237,' + (0.12 + 0.78 * probs[j]).toFixed(2) + ')';
+            kCtx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+            if (i === qRow) {
+              kCtx.strokeStyle = '#0f172a';
+              kCtx.lineWidth = 2;
+              kCtx.strokeRect(x + 2, y + 2, cw - 4, ch - 4);
+            }
+            kCtx.fillStyle = blocked ? '#64748b' : (probs[j] > 0.45 ? '#ffffff' : '#0f172a');
+            kCtx.textAlign = 'center';
+            kCtx.fillText(blocked ? '0.00' : probs[j].toFixed(3), x + cw / 2, y + ch / 2 + 4);
+          }
+        }
+        kCtx.fillStyle = maskOn ? '#047857' : '#be123c';
+        kCtx.font = '700 10px system-ui, sans-serif';
+        kCtx.textAlign = 'center';
+        kCtx.fillText(maskOn ? 'Upper triangle = exact 0.00' : 'RED cells = cheating on future tokens!', 176, 250);
+
+        // RIGHT: KV-Cache Staircase (T steps)
+        const rx = 382;
+        kCtx.fillStyle = '#0f172a';
+        kCtx.font = '800 12px system-ui, sans-serif';
+        kCtx.fillText(cacheOn ? 'KV Cache ON: Only ' + T + ' Token Computations ✓' : 'KV Cache OFF: ' + (T * (T + 1) / 2) + ' Wasted Recomputations!', rx + 180, 24);
+
+        const cellW = 46, cellH = 26, sx = rx + 54, sy = 48;
+        for (let step = 1; step <= T; step++) {
+          const y = sy + (step - 1) * 34;
+          kCtx.fillStyle = '#475569';
+          kCtx.font = '700 9.5px ui-monospace, monospace';
+          kCtx.textAlign = 'right';
+          kCtx.fillText('t=' + step, sx - 8, y + 17);
+          for (let pos = 1; pos <= step; pos++) {
+            const x = sx + (pos - 1) * (cellW + 4);
+            const isNew = pos === step;
+            if (cacheOn && !isNew) {
+              kCtx.fillStyle = '#f0fdfa';
+              kCtx.strokeStyle = '#0d9488';
+              kCtx.setLineDash([3, 2]);
+              kCtx.fillRect(x, y, cellW, cellH);
+              kCtx.strokeRect(x, y, cellW, cellH);
+              kCtx.setLineDash([]);
+              kCtx.fillStyle = '#0f766e';
+              kCtx.textAlign = 'center';
+              kCtx.fillText('cache', x + cellW / 2, y + 16);
+            } else {
+              kCtx.fillStyle = isNew ? '#2563eb' : '#f97316';
+              kCtx.fillRect(x, y, cellW, cellH);
+              kCtx.fillStyle = '#ffffff';
+              kCtx.textAlign = 'center';
+              kCtx.fillText(isNew ? 'new' : 'redo!', x + cellW / 2, y + 16);
+            }
+          }
+        }
+        const naive = (T * (T + 1)) / 2;
+        kCtx.fillStyle = cacheOn ? '#047857' : '#c2410c';
+        kCtx.font = '800 11px ui-monospace, monospace';
+        kCtx.textAlign = 'center';
+        kCtx.fillText('Work: ' + (cacheOn ? T + ' steps (O(T))' : naive + ' steps (O(T²)) — ' + (naive / T).toFixed(1) + '× slower!'), rx + 180, 276);
+
+        kvReadout.innerHTML = 'Toggle <strong>Causal Mask OFF</strong> to see future tokens leak in red; toggle <strong>KV Cache OFF</strong> to watch the orange recomputation staircase grow quadratically!';
+      }
+
+      document.getElementById('cmask-btn').addEventListener('click', (e) => {
+        maskOn = !maskOn;
+        e.target.classList.toggle('active', maskOn);
+        e.target.textContent = maskOn ? 'Causal Mask: ON ✓' : 'Causal Mask: OFF (Leak!)';
+        drawKV();
+      });
+      document.getElementById('kvc-btn').addEventListener('click', (e) => {
+        cacheOn = !cacheOn;
+        e.target.classList.toggle('active', cacheOn);
+        e.target.textContent = cacheOn ? 'KV Cache: ON ✓' : 'KV Cache: OFF (Staircase!)';
+        drawKV();
+      });
+      document.querySelectorAll('[data-qrow]').forEach((b) => {
+        b.addEventListener('click', () => {
+          qRow = Number(b.getAttribute('data-qrow'));
+          document.querySelectorAll('[data-qrow]').forEach((x) => x.classList.toggle('active', x === b));
+          drawKV();
+        });
+      });
+      kvTSlider.addEventListener('input', drawKV);
+
+      // --- TAB 2: Live Trainable Tiny Sequence-Reversing Transformer ---
+      const tCanvas = document.getElementById('tiny-canvas');
+      const tCtx = tCanvas.getContext('2d');
+      const tReadout = document.getElementById('tiny-readout');
+
+      // Vocab: 0:<s>, 1:</s>, 2:a, 3:b, 4:c, 5:d, 6:e
+      const VOCAB = ['<s>', '</s>', 'a', 'b', 'c', 'd', 'e'];
+      const V2I = { '<s>': 0, '</s>': 1, 'a': 2, 'b': 3, 'c': 4, 'd': 5, 'e': 6 };
+      const MAX_L = 5;
+      let curSeq = ['a', 'b', 'c'];
+
+      // Miniature differentiable Cross-Attention + Output Copy model (learns positional alignment + token mapping!)
+      let Wpos, Wout, stepNum, lossHist;
+      function resetTiny() {
+        Wpos = Array.from({ length: MAX_L }, () => Array.from({ length: MAX_L }, () => (Math.random() - 0.5) * 0.4));
+        Wout = Array.from({ length: VOCAB.length }, () => Array.from({ length: VOCAB.length }, () => (Math.random() - 0.5) * 0.3));
+        stepNum = 0;
+        lossHist = [];
+      }
+
+      function forwardSeq(seqWords) {
+        const src = seqWords.map((w) => V2I[w]).concat([1]); // append </s>
+        const tgt = seqWords.slice().reverse().map((w) => V2I[w]).concat([1]);
+        const Ts = src.length, Tt = tgt.length;
+        const attn = [], probs = [];
+        let loss = 0;
+
+        for (let i = 0; i < Tt; i++) {
+          const scores = [];
+          for (let j = 0; j < Ts; j++) scores.push(Wpos[i][j]);
+          const a = sm(scores);
+          attn.push(a);
+
+          // Context = sum_j a[j] * onehot(src[j]) -> logits = context @ Wout
+          const logits = new Array(VOCAB.length).fill(0);
+          for (let j = 0; j < Ts; j++) {
+            const sj = src[j];
+            for (let v = 0; v < VOCAB.length; v++) logits[v] += a[j] * Wout[sj][v];
+          }
+          const p = sm(logits);
+          probs.push(p);
+          loss -= Math.log(Math.max(p[tgt[i]], 1e-9));
+        }
+        return { src, tgt, attn, probs, loss: loss / Tt };
+      }
+
+      function trainSteps(nSteps) {
+        const trainSet = [['a', 'b'], ['a', 'b', 'c'], ['c', 'a', 'b'], ['a', 'b', 'c', 'd'], ['d', 'b', 'e']];
+        const lr = 0.65;
+        for (let s = 0; s < nSteps; s++) {
+          const seq = trainSet[(stepNum + s) % trainSet.length];
+          const res = forwardSeq(seq);
+          const Ts = res.src.length, Tt = res.tgt.length;
+          for (let i = 0; i < Tt; i++) {
+            const dZ = res.probs[i].map((p, v) => (p - (v === res.tgt[i] ? 1 : 0)) / Tt);
+            const dA = new Array(Ts).fill(0);
+            for (let j = 0; j < Ts; j++) {
+              const sj = res.src[j];
+              let dot = 0;
+              for (let v = 0; v < VOCAB.length; v++) {
+                dot += dZ[v] * Wout[sj][v];
+                Wout[sj][v] -= lr * res.attn[i][j] * dZ[v];
+              }
+              dA[j] = dot;
+            }
+            const sumAdA = res.attn[i].reduce((acc, aj, j) => acc + aj * dA[j], 0);
+            for (let j = 0; j < Ts; j++) {
+              const dScore = res.attn[i][j] * (dA[j] - sumAdA);
+              Wpos[i][j] -= lr * 1.4 * dScore;
+            }
+          }
+          stepNum++;
+          if (stepNum % 2 === 0 || nSteps === 1) {
+            lossHist.push(forwardSeq(curSeq).loss);
+            if (lossHist.length > 90) lossHist.shift();
+          }
+        }
+        drawTiny();
+      }
+
+      function drawTiny() {
+        const res = forwardSeq(curSeq);
+        const preds = res.probs.map((p) => VOCAB[p.indexOf(Math.max.apply(null, p))]);
+        const targetWords = res.tgt.map((id) => VOCAB[id]);
+        const srcWords = res.src.map((id) => VOCAB[id]);
+
+        const W = tCanvas.width, H = tCanvas.height;
+        tCtx.clearRect(0, 0, W, H);
+        tCtx.fillStyle = '#ffffff';
+        tCtx.fillRect(0, 0, W, H);
+
+        // LEFT: Live Cross-Attention Heatmap (Self-Organizes to Anti-Diagonal!)
+        tCtx.fillStyle = '#0f172a';
+        tCtx.font = '800 12px system-ui, sans-serif';
+        tCtx.textAlign = 'center';
+        tCtx.fillText('Live Cross-Attention (Watches Anti-Diagonal Emerge!)', 195, 24);
+
+        const Ts = srcWords.length, Tt = targetWords.length;
+        const cw = Math.min(54, 240 / Ts), ch = Math.min(44, 200 / Tt);
+        const ox = 86, oy = 56;
+        srcWords.forEach((w, j) => {
+          tCtx.fillStyle = '#1d4ed8';
+          tCtx.font = '700 10.5px ui-monospace, monospace';
+          tCtx.fillText(w, ox + j * cw + cw / 2, oy - 8);
+        });
+        for (let i = 0; i < Tt; i++) {
+          tCtx.fillStyle = '#6d28d9';
+          tCtx.textAlign = 'right';
+          tCtx.fillText('t' + (i + 1) + ':' + targetWords[i], ox - 8, oy + i * ch + ch / 2 + 4);
+          for (let j = 0; j < Ts; j++) {
+            const a = res.attn[i][j];
+            const x = ox + j * cw, y = oy + i * ch;
+            tCtx.fillStyle = 'rgba(13, 148, 136, ' + (0.08 + 0.88 * a).toFixed(2) + ')';
+            tCtx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+            tCtx.fillStyle = a > 0.48 ? '#ffffff' : '#0f172a';
+            tCtx.textAlign = 'center';
+            tCtx.fillText(a.toFixed(2), x + cw / 2, y + ch / 2 + 4);
+          }
+        }
+
+        // Prediction strip under heatmap
+        const match = preds.join(' ') === targetWords.join(' ');
+        tCtx.fillStyle = match ? '#f0fdf4' : '#fff7ed';
+        tCtx.strokeStyle = match ? '#059669' : '#ea580c';
+        tCtx.fillRect(28, 256, 332, 46);
+        tCtx.strokeRect(28, 256, 332, 46);
+        tCtx.fillStyle = match ? '#047857' : '#c2410c';
+        tCtx.font = '800 11px ui-monospace, monospace';
+        tCtx.textAlign = 'center';
+        tCtx.fillText('Pred: ' + preds.join(' ') + (match ? '  ✓ EXACT!' : ''), 194, 276);
+        tCtx.fillStyle = '#475569';
+        tCtx.font = '600 10px ui-monospace, monospace';
+        tCtx.fillText('Target: ' + targetWords.join(' ') + '  |  Step ' + stepNum, 194, 294);
+
+        // RIGHT: Live Training Loss Curve
+        const gx = 420, gy = 46, gw = 316, gh = 224;
+        tCtx.fillStyle = '#f8fafc';
+        tCtx.strokeStyle = '#cbd5e1';
+        tCtx.fillRect(gx, gy, gw, gh);
+        tCtx.strokeRect(gx, gy, gw, gh);
+        tCtx.fillStyle = '#0f172a';
+        tCtx.font = '800 12px system-ui, sans-serif';
+        tCtx.fillText('Live Cross-Entropy Loss (Current: ' + res.loss.toFixed(3) + ')', gx + gw / 2, 24);
+
+        // Uniform baseline log(7) ≈ 1.946
+        const yMax = 2.4;
+        const yBase = gy + gh - (Math.log(VOCAB.length) / yMax) * gh;
+        tCtx.strokeStyle = '#94a3b8';
+        tCtx.setLineDash([4, 3]);
+        tCtx.beginPath(); tCtx.moveTo(gx, yBase); tCtx.lineTo(gx + gw, yBase); tCtx.stroke();
+        tCtx.setLineDash([]);
+        tCtx.fillStyle = '#64748b';
+        tCtx.font = '600 9.5px ui-monospace, monospace';
+        tCtx.textAlign = 'left';
+        tCtx.fillText('log(7) = 1.95 (random)', gx + 8, yBase - 5);
+
+        if (lossHist.length > 1) {
+          tCtx.strokeStyle = '#7c3aed';
+          tCtx.lineWidth = 2.6;
+          tCtx.beginPath();
+          lossHist.forEach((lv, idx) => {
+            const x = gx + 10 + (idx / Math.max(1, lossHist.length - 1)) * (gw - 20);
+            const y = gy + gh - (Math.min(lv, yMax) / yMax) * gh;
+            if (idx === 0) tCtx.moveTo(x, y);
+            else tCtx.lineTo(x, y);
+          });
+          tCtx.stroke();
+        }
+
+        tReadout.innerHTML = 'Click <strong>▶ Train (100 steps)</strong> to watch Cross-Entropy loss plunge and Cross-Attention self-organize into a sharp <strong>anti-diagonal reversal alignment</strong>!';
+      }
+
+      document.querySelectorAll('[data-seq]').forEach((b) => {
+        b.addEventListener('click', () => {
+          curSeq = b.getAttribute('data-seq').split(' ');
+          document.querySelectorAll('[data-seq]').forEach((x) => x.classList.toggle('active', x === b));
+          drawTiny();
+        });
+      });
+      document.getElementById('train-1').addEventListener('click', () => trainSteps(1));
+      document.getElementById('train-100').addEventListener('click', () => trainSteps(100));
+      document.getElementById('train-reset').addEventListener('click', () => { resetTiny(); drawTiny(); });
+
+      resetTiny();
+      drawKV();
+      drawTiny();
+    })();
+  </script>
+</body>
+</html>
