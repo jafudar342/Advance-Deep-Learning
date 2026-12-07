@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02 · Lesson 2.7: Vision Transformers (ViT) &amp; Fine-Tuning — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.81rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .stage-panel-box {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.95rem 1.05rem;
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+    .sim-light-panel {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.7rem;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.65rem;
+    }
+    .vit-lab-split {
+      display: grid;
+      grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
+      gap: 0.95rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .vit-lab-split { grid-template-columns: 1fr; }
+    }
+    .vit-mono-box {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.79rem;
+      line-height: 1.6;
+      color: #1e293b;
+    }
+  </style>
+</head>
+<body class="theme-unit2" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Unit 02</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 2.7 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Images as Tensors &amp; Pixel Explosion</a></li>
+        <li><a href="#step-2">2. Patchify &amp; Linear Embedding</a></li>
+        <li><a href="#step-3">3. Learned Positions &amp; [CLS] Token</a></li>
+        <li><a href="#step-4">4. Unchanged Block, Head &amp; Params</a></li>
+        <li><a href="#step-5">5. CNNs vs. ViTs &amp; High-Res Fine-Tuning</a></li>
+        <li><a href="#step-6">6. 7-Stage Tiny ViT Walkthrough</a></li>
+        <li><a href="#step-7">7. Dual Interactive ViT Lab</a></li>
+        <li><a href="#step-8">8. PyTorch Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 02 · Lesson 2.7</span>
+          <span class="meta-pill">Beyond-Textbook Slow-Tutor</span>
+          <span class="meta-pill">Part V · §94–§112</span>
+        </div>
+        <h1>Vision Transformers (ViT) &amp; Fine-Tuning</h1>
+        <p class="chapter-abstract">
+          In <a href="06-long-context-and-efficient-attention.html">Lesson 2.6</a>, we finished the modern text Transformer. Now comes the biggest plot twist in modern vision: <strong>a Vision Transformer (Dosovitskiy et al., 2021) changes almost nothing about the Transformer!</strong> It is the exact same Encoder you already mastered—just fed with $16\times 16$ image patches instead of subword tokens. We trace every step from raw RGB pixels to 2D bicubic high-resolution fine-tuning and run an exact, live-editable <code>8×8</code> Tiny ViT in your browser.
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Term Used in Lesson 2.7</summary>
+        <div class="warmup-col">
+          <p>Every symbol below is also defined in plain English when it first appears.</p>
+          <ul>
+            <li><strong>$H_{\text{im}}, W_{\text{im}}, C$</strong> — Image height in pixels, width in pixels, and color channels ($C = 3$ for RGB, $C = 1$ for grayscale).</li>
+            <li><strong>$P$ and $N = \frac{H_{\text{im}} W_{\text{im}}}{P^2}$</strong> — Patch side length in pixels (e.g., $P = 16$) and total number of non-overlapping patches (e.g., $N = 196$ for a $224\times 224$ photo).</li>
+            <li><strong>$X_p \in \mathbb{R}^{N \times P^2 C}$ &amp; $W_{\text{patch}} \in \mathbb{R}^{P^2 C \times D}$</strong> — The matrix of flattened pixel patches and the single linear projection that turns every patch into a $D$-dimensional token $Z = X_p W_{\text{patch}} + b$.</li>
+            <li><strong>$x_{\text{cls}}, y_{\text{cls}}, E_{\text{pos}}$</strong> — Learned whole-image summary token prepended at row 0 ($x_{\text{cls}} \in \mathbb{R}^{1\times D}$), its final output vector after $L$ blocks ($y_{\text{cls}}$), and the learned position table $E_{\text{pos}} \in \mathbb{R}^{(N+1)\times D}$.</li>
+            <li><strong>$W_{\text{head}} \in \mathbb{R}^{D \times N_{\text{class}}}$</strong> — Linear classification head mapping final normalized $h = \mathrm{LN}(y_{\text{cls}})$ to class logits over $N_{\text{class}}$ categories.</li>
+            <li><strong>Role Color Key (Unit 02):</strong> <span style="color:#2563eb;font-weight:700;">Query = Blue</span> · <span style="color:#ea580c;font-weight:700;">Key / Patch = Orange</span> · <span style="color:#0d9488;font-weight:700;">Value = Teal</span> · <span style="color:#3b82f6;font-weight:700;">Encoder = Steel Blue</span> · <span style="color:#7c3aed;font-weight:700;">[CLS] / Weights = Violet</span> · <span style="color:#d97706;font-weight:700;">FFN = Amber</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — An Image as Numbers &amp; Breaking the Naive "One Pixel = One Token" Idea</h2>
+
+        <p>
+          To a computer, a color photograph is not magic—it is a <span class="glossary-term" data-def="Image Tensor (H_im × W_im × C): a 3D array storing pixel intensities across height, width, and color channels (C=3 for RGB, C=1 for grayscale).">3D grid of numbers</span> $I \in \mathbb{R}^{H_{\text{im}} \times W_{\text{im}} \times C}$: literally <strong>3 stacked spreadsheets</strong> for Red, Green, and Blue intensity (integers <code>0..255</code>). Take a tiny <code>2×2</code> RGB image:
+        </p>
+        <ul>
+          <li>Top-left <strong>Red</strong>: <code>(255, 0, 0)</code> · Top-right <strong>White</strong>: <code>(255, 255, 255)</code></li>
+          <li>Bottom-left <strong>Black</strong>: <code>(0, 0, 0)</code> · Bottom-right <strong>Blue-ish</strong>: <code>(51, 102, 204)</code> → divide by <code>255</code> → <strong><code>(0.2, 0.4, 0.8)</code></strong>.</li>
+        </ul>
+        <p>
+          Before feeding images to a neural network, we scale integers by <code>/255</code> into <code>[0, 1]</code> (and in ImageNet pipelines, <span class="glossary-term" data-def="Channel Standardization: subtracting each R/G/B channel's dataset mean and dividing by its standard deviation so input features enter the network zero-centered with unit variance.">standardize</span> each R/G/B channel by its dataset mean and standard deviation; note also that math notation writes $H_{\text{im}} \times W_{\text{im}} \times C$, whereas PyTorch tensors store channels first as $C \times H_{\text{im}} \times W_{\text{im}}$). A standard <code>224×224</code> RGB image therefore contains $224 \times 224 \times 3 = \mathbf{150{,}528}$ numbers.
+        </p>
+
+        <h3>Break the Naive Idea First: "Just Make Every Pixel a Token!"</h3>
+        <p>
+          You might think: <em>"Text Transformers take a list of word tokens—why not just flatten the <code>224×224</code> image into a list of <code>50,176</code> pixel tokens and run Self-Attention?"</em> Two fatal walls smash that idea immediately:
+        </p>
+        <div class="callout what-breaks">
+          <div class="callout-title">💥 Why One-Token-Per-Pixel Fails Catastrophically</div>
+          <ul>
+            <li><strong>Wall 1 — $O(T^2)$ Memory Explosion:</strong> With $T = 224 \times 224 = \mathbf{50{,}176}$ pixel tokens, one attention head computes $T^2 = \mathbf{2{,}517{,}630{,}976}$ scores! In <code>fp16</code> (2 bytes each), that is <code>4.69 GiB</code> for <em>one head</em>, and <strong><code>56.3 GiB</code></strong> for a single 12-head layer—roughly <strong><code>150×</code> larger</strong> than a <code>4,096</code>-token text document!</li>
+            <li><strong>Wall 2 — Zero Semantic Meaning:</strong> One isolated pixel <code>(0.2, 0.4, 0.8)</code> only says "a blue-ish dot." Is it sky, a denim jacket, or an eye? Visual meaning lives in <em>local neighborhoods</em> of pixels (edges, textures, corners), not single dots.</li>
+          </ul>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            A color image is a $H_{\text{im}}\times W_{\text{im}}\times C$ tensor of scaled numbers. Treating every single pixel as a Transformer token blows up $T^2$ attention to <code>56.3 GiB</code> per layer on a small `224×224` photo—and a single pixel carries almost no meaning on its own.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — Patchify &amp; Linear Patch Embedding (Plus the <code>Conv2d</code> Equivalence)</h2>
+
+        <p>
+          How do we shrink $T$ dramatically while giving every token a meaningful local neighborhood—without throwing away a single pixel? Slice the image like a chocolate bar into non-overlapping $P \times P$ squares (<span class="glossary-term" data-def="Patchify: slicing an H_im × W_im × C image into N = (H_im · W_im) / P² non-overlapping P × P squares and flattening each square into a vector of P²C numbers."><strong>Patchify</strong></span>):
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1) — Patchify &amp; The $P^4$ Attention Miracle</div>
+          $$N = \frac{H_{\text{im}}\,W_{\text{im}}}{P^2}, \qquad X_p \in \mathbb{R}^{N \times (P^2 C)}, \qquad \frac{(H_{\text{im}} W_{\text{im}})^2}{N^2} = P^4$$
+          <p><strong>In words:</strong> Cut the image into $N$ square tiles of side $P$, flatten each tile into $P^2 C$ numbers, and stack the $N$ rows into $X_p$. Total pixel count is <strong>100% conserved</strong> ($N \cdot P^2 C = H_{\text{im}} W_{\text{im}} C$): for `224×224×3` with $P=16$, $196 \times 768 = \mathbf{150{,}528}$—not a single pixel is lost!</p>
+          <p><strong>Numbers (The $P^4$ Miracle):</strong> On `224×224` with $P=16$, token count drops $P^2 = 256\times$ (`50,176 → 196`), so $T^2$ attention drops by <strong>$16^4 = \mathbf{65{,}536\times}$</strong>: from `2.52 billion` scores (`4.69 GiB/head`) down to just <strong><code>38,416</code> scores (`75 KiB/head`!)</strong>.</p>
+          <p><strong>Tiny <code>4×4</code> Grayscale Example ($P = 2, C = 1 \implies N = 4$ patches of 4 pixels):</strong>
+            Patch 1 (flat grey) = <code>[2, 2, 2, 2]</code> · Patch 2 (vertical edge) = <code>[9, 1, 9, 1]</code> · Patch 3 (horizontal edge) = <code>[5, 5, 1, 1]</code> · Patch 4 (mixed) = <code>[8, 3, 6, 1]</code>.</p>
+        </div>
+
+        <h3>Linear Patch Embedding: Why Not a Word Lookup Table?</h3>
+        <p>
+          In text models, token ID <code>42</code> looks up row 42 of an embedding table $E$. Why can't we do that for image patches? Because even a tiny `16×16` RGB patch has $256^{768}$ possible pixel combinations—you would never see the same exact patch twice! Instead, <span class="glossary-term" data-def="Patch Embedding: multiplies each flattened continuous pixel patch row by a shared linear matrix W_patch (P²C × D) plus bias b to produce D-dimensional patch tokens Z."><strong>Patch Embedding</strong></span> generalizes one-hot lookup to continuous vectors with one linear layer:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (2) — Linear Patch Embedding (Equivalent to Strided <code>Conv2d</code>)</div>
+          $$Z = X_p W_{\text{patch}} + b$$
+          <p><strong>In words:</strong> Multiply every flattened patch row by the same $P^2 C \times D$ matrix $W_{\text{patch}}$ to extract $D$ learned visual features (edges, colors, textures).</p>
+          <p><strong>Numbers (Exact <code>4×3</code> Hand-Chosen $W_{\text{patch}}$ on Our 4 Patches):</strong> Let column 1 measure <em>brightness</em> ($\frac{1}{4}[1,1,1,1]$), column 2 measure <em>left − right</em> ($\frac{1}{2}[1,-1,1,-1]$), and column 3 measure <em>top − bottom</em> ($\frac{1}{2}[1,1,-1,-1]$). Then:
+            Patch 1 → <code>[2, 0, 0]</code> (flat) · Patch 2 → <code>[5, 8, 0]</code> (strong vertical edge!) · Patch 3 → <code>[3, 0, 4]</code> (strong horizontal edge!) · Patch 4 → <code>[4.5, 5, 2]</code> (both!).</p>
+          <p><strong>Shape Check:</strong> $(N \times P^2 C)(P^2 C \times D) = N \times D$ (`196 × 768` in ViT-B/16).</p>
+          <p><strong>Pro Implementation Equivalence:</strong> Applying a 2D convolution <code>nn.Conv2d(C, D, kernel_size=P, stride=P)</code> slides $D$ filters of size $P\times P\times C$ across the image in non-overlapping jumps of $P$—computing the <strong>exact same dot products</strong> as flattening into $X_p$ and multiplying by $W_{\text{patch}}$!</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — The <code>768 × 768</code> Coincidence in ViT-B/16!</div>
+          <p>
+            In ViT-Base/16, each patch has $P^2 C = 16 \times 16 \times 3 = \mathbf{768}$ pixels, and the model dimension happens to be $D = \mathbf{768}$—so $W_{\text{patch}}$ is a square <code>768 × 768</code> matrix (`590,592` params including bias). Don't be fooled into thinking $P^2 C$ must equal $D$! In <strong>ViT-L/16</strong>, $W_{\text{patch}}$ maps <code>768 → 1024</code>; in grayscale microscopy, it maps <code>256 → 768</code>.
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Cutting a `224×224` photo into `16×16` patches shrinks $T^2$ attention by $16^4 = 65{,}536\times$ while preserving every single pixel. One linear layer $W_{\text{patch}}$ (implemented cleanly as <code>Conv2d(C, D, kernel_size=P, stride=P)</code>) turns each patch into a $D$-dimensional token.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — Learned Position Embeddings &amp; The <code>[CLS]</code> Summary Token</h2>
+
+        <p>
+          Just like in text Transformers (Lesson 2.2), Self-Attention is <span class="glossary-term" data-def="Permutation Equivariance: shuffling the order of input tokens produces the exact same output vectors in the same shuffled order—so without position embeddings, a ViT treats an image as a scrambled bag of patches."><strong>permutation-equivariant</strong></span>: without position information, swapping the top-right and bottom-left patches would be invisible to the model!
+        </p>
+        <p>
+          ViT fixes this with a learned table <span class="glossary-term" data-def="Learned Position Embeddings (E_pos): a trainable (N+1) × D table added directly to the patch tokens + [CLS] so the ViT learns 2D spatial layout from data."><strong>$E_{\text{pos}} \in \mathbb{R}^{(N+1) \times D}$</strong></span> added element-by-element to the token sequence. Look at the left side of Figure 1: when we flatten a <code>4×4</code> patch grid into a 1D list, left/right neighbors sit <code>±1</code> index apart, whereas top/bottom neighbors sit <strong><code>±4</code></strong> indices apart (<strong><code>±14</code></strong> in ViT-B/16's `14×14` grid!). Remarkably, ViT does not need hard-coded 2D coordinates—its learned 1D $E_{\text{pos}}$ vectors automatically self-organize into a smooth 2D cosine-similarity grid during pretraining!
+        </p>
+
+        <!-- FIGURE 1 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 265" width="100%" role="img" aria-label="Flattened 2D Patch Grid Geometry and Complete Vision Transformer Pipeline">
+            <rect x="0" y="0" width="880" height="265" rx="12" fill="#f8fafc" />
+
+            <!-- Left Panel: 4x4 Grid -> 1D Neighbor Distances -->
+            <rect x="16" y="16" width="290" height="233" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="1.8" />
+            <text x="161" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#9a3412">2D Grid Flattened to 1D Slots</text>
+            <g transform="translate(81, 52)">
+              <!-- 4x4 cells -->
+              <rect x="0" y="0" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="19" y="21" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">1</text>
+              <rect x="40" y="0" width="38" height="34" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" /><text x="59" y="21" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1d4ed8">2</text>
+              <rect x="80" y="0" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="99" y="21" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">3</text>
+              <rect x="120" y="0" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="139" y="21" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">4</text>
+
+              <rect x="0" y="36" width="38" height="34" rx="4" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" /><text x="19" y="57" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0f766e">5</text>
+              <rect x="40" y="36" width="38" height="34" rx="4" fill="#ffedd5" stroke="#ea580c" stroke-width="2.2" /><text x="59" y="57" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#9a3412">6</text>
+              <rect x="80" y="36" width="38" height="34" rx="4" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" /><text x="99" y="57" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0f766e">7</text>
+              <rect x="120" y="36" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="139" y="57" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">8</text>
+
+              <rect x="0" y="72" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="19" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">9</text>
+              <rect x="40" y="72" width="38" height="34" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" /><text x="59" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1d4ed8">10</text>
+              <rect x="80" y="72" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="99" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">11</text>
+              <rect x="120" y="72" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="139" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">12</text>
+
+              <rect x="0" y="108" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="19" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">13</text>
+              <rect x="40" y="108" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="59" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">14</text>
+              <rect x="80" y="108" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="99" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">15</text>
+              <rect x="120" y="108" width="38" height="34" rx="4" fill="#f1f5f9" stroke="#cbd5e1" /><text x="139" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#334155">16</text>
+            </g>
+            <text x="161" y="216" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#0f766e">Left/Right of 6: ±1 (5, 7)</text>
+            <text x="161" y="233" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#1d4ed8">Up/Down of 6: ±4 (2, 10) · ±14 in ViT-B/16</text>
+
+            <!-- Right Panel: Complete ViT Pipeline -->
+            <rect x="322" y="16" width="542" height="233" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1.8" />
+            <text x="593" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#1d4ed8">Complete Vision Transformer (ViT) Pipeline</text>
+
+            <!-- Row 1 boxes -->
+            <rect x="340" y="62" width="96" height="52" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6" />
+            <text x="388" y="83" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#9a3412">Image</text>
+            <text x="388" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#9a3412">224×224×3</text>
+            <line x1="436" y1="88" x2="458" y2="88" stroke="#64748b" stroke-width="2" />
+
+            <rect x="458" y="62" width="114" height="52" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+            <text x="515" y="83" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#92400e">Patchify+W_p</text>
+            <text x="515" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#92400e">196 × 768</text>
+            <line x1="572" y1="88" x2="594" y2="88" stroke="#64748b" stroke-width="2" />
+
+            <rect x="594" y="62" width="122" height="52" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="655" y="83" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#5b21b6">+[CLS] +E_pos</text>
+            <text x="655" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#5b21b6">197 × 768</text>
+            <line x1="716" y1="88" x2="738" y2="88" stroke="#64748b" stroke-width="2" />
+
+            <rect x="738" y="62" width="110" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+            <text x="793" y="83" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#1d4ed8">L × Encoder</text>
+            <text x="793" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1d4ed8">Pre-LN (98.3%)</text>
+
+            <!-- Arrow down & left to Head -->
+            <path d="M 793 114 L 793 152 L 722 152" fill="none" stroke="#7c3aed" stroke-width="2" />
+            <rect x="576" y="132" width="146" height="44" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="649" y="151" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#5b21b6">Take Row 0 (y_cls)</text>
+            <text x="649" y="167" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6d28d9">Final LN → 1 × 768</text>
+
+            <line x1="576" y1="154" x2="544" y2="154" stroke="#7c3aed" stroke-width="2" />
+            <rect x="340" y="132" width="204" height="44" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.8" />
+            <text x="442" y="151" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#0f766e">Linear Head + Softmax</text>
+            <text x="442" y="167" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0f766e">h W_head + b → N_class probs</text>
+
+            <text x="593" y="214" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#334155">Only the orange/amber left edge is "vision" (0.86% of params)!</text>
+            <text x="593" y="232" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#64748b">Every Encoder block in the middle is identical to a bidirectional text Transformer.</text>
+          </svg>
+          <figcaption><strong>Figure 1 — 2D-to-1D Patch Geometry (Left) &amp; Complete ViT Architecture (Right).</strong> Notice how vertical neighbors in a 2D image jump by $\pm\sqrt{N}$ slots in 1D, and how <code>[CLS]</code> sits at row 0 to gather a global summary.</figcaption>
+        </figure>
+
+        <h3>Why Prepend a Blank <code>[CLS]</code> Token?</h3>
+        <p>
+          After $L$ Encoder blocks, you have $N$ patch vectors—which one should feed the classifier? Picking "patch 1" is naive: the dog might sit in patch 140 while patch 1 is empty sky! Borrowed directly from BERT, ViT prepends one learned blank vector <span class="glossary-term" data-def="[CLS] Token (x_cls): a single learned vector prepended at row 0 of the patch sequence whose job is to attend across all N patches and aggregate a whole-image summary vector y_cls."><strong>$x_{\text{cls}} \in \mathbb{R}^{1 \times D}$</strong></span>:
+          $$X = \left[\,x_{\text{cls}};\; Z\,\right] + E_{\text{pos}} \in \mathbb{R}^{(N+1) \times D}$$
+          In ViT-B/16, that gives `197 × 768`. Because <code>[CLS]</code> has no fixed pixel patch of its own, it is free to attend wherever the object sits! (<em>Modern alternative:</em> many newer ViTs skip <code>[CLS]</code> and use <span class="glossary-term" data-def="Global Average Pooling (Mean Pooling): averaging all N final patch output vectors into one 1 × D image summary instead of using a dedicated [CLS] token."><strong>Global Average Pooling</strong></span>—averaging all $N$ final patch vectors—which performs just as well.)
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Adding $E_{\text{pos}}$ breaks permutation blindness so the ViT can learn 2D space from flattened 1D slots, and prepending a learned <code>[CLS]</code> vector at row 0 creates a neutral "summary bucket" that collects evidence from every patch via Self-Attention.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — The Unchanged Encoder Block, Classification Head &amp; Exact Parameter Split</h2>
+
+        <p>
+          Now comes the punchline: compare <strong>BERT</strong> (Lesson 2.5) and <strong>ViT</strong> side by side. Literally <em>only the very first row</em>—where tokens come from—differs!
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Component</th><th>BERT (Text Encoder)</th><th>ViT (Vision Encoder)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Input Tokens</strong></td><td>Subword IDs → lookup table $E$</td><td><strong>$P\times P$ pixel patches → linear $W_{\text{patch}}$</strong></td></tr>
+              <tr><td><strong>Positions + Summary</strong></td><td>Learned $E_{\text{pos}}$ + prepended <code>[CLS]</code></td><td>Learned $E_{\text{pos}}$ + prepended <code>[CLS]</code></td></tr>
+              <tr><td><strong>Attention Mask</strong></td><td>Full bidirectional (no causal mask)</td><td>Full bidirectional (no causal mask)</td></tr>
+              <tr><td><strong>Block Internals</strong></td><td>Multi-Head Self-Attn + GELU MLP + LN + Residuals</td><td>Multi-Head Self-Attn + GELU MLP + Pre-LN + Residuals</td></tr>
+              <tr><td><strong>Classification Head</strong></td><td>Row 0 (<code>[CLS]</code>) → Linear → Softmax</td><td>Final LN(Row 0) → Linear $W_{\text{head}}$ → Softmax</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <strong>Worked <code>[CLS]</code> Attention + 3-Class Head Example:</strong> Suppose <code>[CLS]</code> emits query $q = [0,\; 0.5,\; 0.5]$ looking for strong edges across our 4 patch tokens from Step 2. Its attention weights concentrate <strong><code>79.3%</code></strong> on the two edge-heavy patches (Patches 2 &amp; 4), updating <code>[CLS]</code> to $y_{\text{cls}} = [4.6791,\; 3.0000,\; 0.9334]$. Next, because ViT uses <strong>Pre-LN</strong> (remember Lesson 2.5 Trap-Buster #1!), we apply one <strong>Final LayerNorm</strong> before the classifier:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (3) — ViT Final LayerNorm &amp; Classification Head</div>
+          $$h = \mathrm{LN}(y_{\text{cls}}), \qquad l = h W_{\text{head}} + b_{\text{head}}, \qquad p = \mathrm{softmax}(l)$$
+          <p><strong>In words:</strong> Normalize row 0 one last time, project from $D$ features to $N_{\text{class}}$ class logits, and convert logits to probabilities.</p>
+          <p><strong>Numbers:</strong> Normalizing $y_{\text{cls}} = [4.6791, 3.0000, 0.9334]$ gives $h = \mathbf{[1.1804,\; 0.0843,\; -1.2647]}$. Multiplying by a 3-class head produces logits $l = [2.4451,\; 0.0843,\; -2.4030]$ → Softmax probabilities $p = \mathbf{[0.9073,\; 0.0856,\; 0.0071]}$ (90.7% confident in Class 1!).</p>
+          <p><strong>Shape Check:</strong> $1 \times D \to 1 \times N_{\text{class}}$ (`1 × 768 → 1 × 1000` on ImageNet).</p>
+        </div>
+
+        <h3>The Surprising Parameter Split of ViT-B/16</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ViT-B/16 Piece ($D=768, L=12, N=196, N_{\text{class}}=1000$)</th><th>Exact Parameters</th><th>Share of Model</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Visual front-end ($W_{\text{patch}} + b$, $x_{\text{cls}}$, $E_{\text{pos}}$)</td><td><code>742,656</code></td><td><strong><code>0.86%</code></strong></td></tr>
+              <tr><td><strong>12 Ordinary Pre-LN Transformer Encoder Blocks</strong></td><td><strong><code>85,054,464</code></strong></td><td><strong><code>98.25%</code></strong></td></tr>
+              <tr><td>Final LN + 1,000-Class Head ($W_{\text{head}} + b_{\text{head}}$)</td><td><code>770,536</code></td><td><code>0.89%</code></td></tr>
+              <tr><td><strong>Total ViT-B/16</strong> (vs. ViT-L/16 <code>304.3M</code> · ViT-H/14 <code>632.0M</code>)</td><td><strong><code>86,567,656</code></strong></td><td><strong><code>100.0%</code></strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Over <strong>98%</strong> of ViT-B/16's parameters live inside completely standard Transformer Encoder blocks. Less than 1% of the network knows it is looking at an image instead of English text!
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — CNNs vs. ViTs (Inductive Bias) &amp; High-Resolution Fine-Tuning</h2>
+
+        <h3>Why ViTs Need More Data Than CNNs: Inductive Bias</h3>
+        <p>
+          Convolutional Neural Networks (CNNs) bake two powerful assumptions—called <span class="glossary-term" data-def="Inductive Bias: built-in architectural assumptions about the structure of data (such as spatial locality and translation equivariance in CNNs) that help a model generalize from smaller datasets."><strong>inductive biases</strong></span>—directly into every layer:
+        </p>
+        <ul>
+          <li><strong><span class="glossary-term" data-def="Locality: the assumption that nearby pixels in 2D space are strongly correlated; a 3×3 CNN kernel only ever multiplies immediate neighbors.">Locality</span>:</strong> A `3×3` kernel only ever touches immediate neighbor pixels.</li>
+          <li><strong><span class="glossary-term" data-def="Translation Equivariance: sliding the same convolution weights across every (x, y) location so a cat ear is detected identically whether it sits at top-left or bottom-right.">Translation Equivariance</span>:</strong> The exact same filter weights slide across every $(x, y)$ location, so a cat ear looks the same anywhere in the frame.</li>
+        </ul>
+        <p>
+          A ViT has <em>almost none</em> of those built-in biases—in Layer 1, every patch attends globally to every other patch! On small datasets (e.g., training from scratch on ImageNet-1K without heavy augmentation), CNNs like ResNet win easily because they don't have to learn 2D locality from scratch. Once pretrained on large datasets (ImageNet-21K, JFT-300M, CLIP) or trained with strong augmentation and distillation (<span class="glossary-term" data-def="DeiT (Data-efficient Image Transformers): showed ViTs can match CNNs on ImageNet-1K alone using heavy data augmentation, regularization, and a distillation token."><strong>DeiT</strong></span>), ViTs surpass CNNs because Layer 1 can immediately connect distant regions across the entire image!
+        </p>
+
+        <!-- FIGURE 2 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 215" width="100%" role="img" aria-label="CNN Local 3x3 Receptive Field vs ViT Layer-1 Global Attention">
+            <rect x="0" y="0" width="880" height="215" rx="12" fill="#f8fafc" />
+
+            <!-- Left: CNN Local -->
+            <rect x="16" y="16" width="414" height="183" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.8" />
+            <text x="223" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#334155">CNN Layer 1 — Strict Local 3×3 Receptive Field</text>
+            <g transform="translate(153, 52)">
+              <!-- 5x5 grid with 3x3 highlighted around (1,1) -->
+              <rect x="0" y="0" width="24" height="22" fill="#fef3c7" stroke="#d97706" />
+              <rect x="26" y="0" width="24" height="22" fill="#fef3c7" stroke="#d97706" />
+              <rect x="52" y="0" width="24" height="22" fill="#fef3c7" stroke="#d97706" />
+              <rect x="78" y="0" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+              <rect x="104" y="0" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+
+              <rect x="0" y="24" width="24" height="22" fill="#fef3c7" stroke="#d97706" />
+              <rect x="26" y="24" width="24" height="22" fill="#ea580c" stroke="#9a3412" stroke-width="2" />
+              <rect x="52" y="24" width="24" height="22" fill="#fef3c7" stroke="#d97706" />
+              <rect x="78" y="24" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+              <rect x="104" y="24" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+
+              <rect x="0" y="48" width="24" height="22" fill="#fef3c7" stroke="#d97706" />
+              <rect x="26" y="48" width="24" height="22" fill="#fef3c7" stroke="#d97706" />
+              <rect x="52" y="48" width="24" height="22" fill="#fef3c7" stroke="#d97706" />
+              <rect x="78" y="48" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+              <rect x="104" y="48" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+
+              <rect x="0" y="72" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+              <rect x="26" y="72" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+              <rect x="52" y="72" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+              <rect x="78" y="72" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+              <rect x="104" y="72" width="24" height="22" fill="#f1f5f9" stroke="#cbd5e1" />
+            </g>
+            <text x="223" y="168" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#475569">Strong inductive bias → shines on small data</text>
+            <text x="223" y="185" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#64748b">Needs many deep layers to connect opposite corners</text>
+
+            <!-- Right: ViT Global -->
+            <rect x="450" y="16" width="414" height="183" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2" />
+            <text x="657" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#1d4ed8">ViT Layer 1 — Instant Global Self-Attention</text>
+            <g transform="translate(587, 52)">
+              <rect x="0" y="0" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="26" y="0" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="52" y="0" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="78" y="0" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="104" y="0" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+
+              <rect x="0" y="24" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="26" y="24" width="24" height="22" fill="#2563eb" stroke="#1e3a8a" stroke-width="2" />
+              <rect x="52" y="24" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="78" y="24" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="104" y="24" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+
+              <rect x="0" y="48" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="26" y="48" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="52" y="48" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="78" y="48" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="104" y="48" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+
+              <rect x="0" y="72" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="26" y="72" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="52" y="72" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="78" y="72" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+              <rect x="104" y="72" width="24" height="22" fill="#dbeafe" stroke="#3b82f6" />
+
+              <!-- Global attention rays -->
+              <line x1="38" y1="35" x2="116" y2="11" stroke="#7c3aed" stroke-width="1.4" opacity="0.7" />
+              <line x1="38" y1="35" x2="116" y2="83" stroke="#7c3aed" stroke-width="1.4" opacity="0.7" />
+              <line x1="38" y1="35" x2="12" y2="83" stroke="#7c3aed" stroke-width="1.4" opacity="0.7" />
+            </g>
+            <text x="657" y="168" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#1d4ed8">Weak bias → needs large pretraining, wins at scale</text>
+            <text x="657" y="185" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#64748b">Every patch connects directly to every other patch in Layer 1</text>
+          </svg>
+          <figcaption><strong>Figure 2 — CNN vs. ViT Receptive Fields.</strong> CNNs enforce local 3×3 neighborhoods by design; ViTs attend globally across the entire canvas from the very first block.</figcaption>
+        </figure>
+
+        <h3>Transfer Learning &amp; High-Resolution Fine-Tuning</h3>
+        <p>
+          To adapt a pretrained ViT to your own $N_{\text{class,new}}$-class task, replace only $W_{\text{head}}$ (`D × N_class_new`): either run <span class="glossary-term" data-def="Linear Probing: freezing the entire pretrained ViT backbone and training ONLY the newly replaced linear classification head W_head."><strong>Linear Probing</strong></span> (freeze the backbone, train only $W_{\text{head}}$—fast and great for tiny datasets) or <span class="glossary-term" data-def="Full Fine-Tuning: unfreezing the entire pretrained ViT backbone plus the new head and updating all weights with a small learning rate."><strong>Full Fine-Tuning</strong></span> (unfreeze all layers with a smaller learning rate). Often, practitioners also fine-tune at a <strong>higher image resolution</strong> (say `384×384` instead of `224×224`) to capture finer details—which triggers one famous shape crash:
+        </p>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — Fine-Tuning at <code>384×384</code> Crashes Your <code>197×768</code> Position Table!</div>
+          <p>
+            A ViT-B/16 pretrained at `224×224` has $14 \times 14 = 196$ patches, so its learned table $E_{\text{pos}}$ has shape <strong><code>197 × 768</code></strong>. Feed it a `384×384` image (keeping $P=16$) and Patchify now produces $24 \times 24 = \mathbf{576}$ patches (`577 × 768` with `[CLS]`)—crashing on <code>X + E_pos</code>!
+            <br /><strong>The Exact Fix (<span class="glossary-term" data-def="2D Bicubic Position Interpolation: keeps row 0 ([CLS]) fixed, reshapes the N patch position vectors into a 2D grid, resizes it smoothly to the new grid via bicubic interpolation, flattens back, and re-prepends [CLS].">2D Bicubic Interpolation</span>):</strong> Keep row 0 (`[CLS]`) untouched; reshape rows `1..196` back into a `14 × 14 × D` 2D grid; smoothly resize that grid to `24 × 24 × D` with 2D bicubic interpolation; flatten to `576 × D`; and re-prepend row 0 (`577 × D`)!
+          </p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — Don't Confuse $P=16$ Patching With Lossy Downsampling!</div>
+          <p>
+            Patching an image with $P = 16$ does <strong>not</strong> blur or throw away pixels—every single one of the $150{,}528$ pixel values still enters $W_{\text{patch}}$ ($196 \times 768 = 150{,}528$). Only shrinking the input image resolution <em>before</em> Patchify discards pixel information!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            CNNs bake in locality and translation equivariance (winning on small data), while ViTs attend globally from Layer 1 (winning at scale). When fine-tuning a ViT at higher resolution, keep `[CLS]` fixed and apply 2D bicubic interpolation to the reshaped patch position grid.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6: 7-STAGE TINY VIT WALKTHROUGH -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — 7-Stage Numerical Walkthrough: Tiny ViT (<code>8×8</code>, <code>252</code> Parameters)</h2>
+        <p>
+          Let's push one real <code>8×8</code> grayscale image ($P=4 \implies N=4$ patches of $16$ pixels, $D=4, H=2, d_k=2, d_{\text{ff}}=8$, GELU, 1 Pre-LN block, 3 classes, <strong>252 total parameters</strong>) through every single stage! Click through all 7 stages + 2 exact consistency checks below—and then edit the exact same <code>8×8</code> image live in Step 7!
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="7-Stage Tiny ViT Walkthrough">
+            <button type="button" class="sim-tab-btn active" data-vstage="1">Stage 1–2 · Patches &amp; [CLS]</button>
+            <button type="button" class="sim-tab-btn" data-vstage="2">Stage 3–4 · Pre-LN &amp; 2 Heads</button>
+            <button type="button" class="sim-tab-btn" data-vstage="3">Stage 5–6 · Residual &amp; MLP</button>
+            <button type="button" class="sim-tab-btn" data-vstage="4">Stage 7 · Final LN &amp; Probs</button>
+            <button type="button" class="sim-tab-btn" data-vstage="5">Stage 8 · 2 Exact Checks</button>
+          </div>
+          <div id="vit-walk-panel" class="stage-panel-box"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7: DUAL INTERACTIVE LAB -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Dual Interactive ViT Lab: Patchify Complexity + Live Editable <code>8×8</code> Tiny ViT</h2>
+        <p>
+          Switch between Tab 1 (interactive $P^4$ savings &amp; CNN vs. ViT receptive field) and Tab 2 (the exact Python-verified <code>8×8</code> Tiny ViT from Step 6, running live in your browser!).
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 2.7 Interactive Labs">
+            <button type="button" class="sim-tab-btn active" data-vtab="patch" role="tab" aria-selected="true">Tab 1 · Patchify (P⁴ Savings) &amp; CNN vs. ViT Grid</button>
+            <button type="button" class="sim-tab-btn" data-vtab="tiny" role="tab" aria-selected="false">Tab 2 · Live Editable 8×8 Tiny ViT Runner</button>
+          </div>
+
+          <!-- TAB 1: PATCHIFY & RECEPTIVE FIELD -->
+          <div class="sim-tab-pane active" id="vpane-patch">
+            <div class="sim-row">
+              <strong style="font-size:0.82rem;">Resolution:</strong>
+              <button type="button" class="sim-tab-btn" data-res="128">128×128</button>
+              <button type="button" class="sim-tab-btn active" data-res="224">224×224</button>
+              <button type="button" class="sim-tab-btn" data-res="384">384×384</button>
+              <strong style="font-size:0.82rem;margin-left:0.5rem;">Patch $P$:</strong>
+              <button type="button" class="sim-tab-btn" data-ps="1">P=1 (Pixel)</button>
+              <button type="button" class="sim-tab-btn" data-ps="8">P=8</button>
+              <button type="button" class="sim-tab-btn active" data-ps="16">P=16</button>
+              <button type="button" class="sim-tab-btn" data-ps="32">P=32</button>
+            </div>
+            <div class="sim-row">
+              <strong style="font-size:0.82rem;">Click any patch on the grid to inspect Layer-1 reach:</strong>
+              <button type="button" class="sim-tab-btn active" data-rf="vit">ViT Global Attention</button>
+              <button type="button" class="sim-tab-btn" data-rf="cnn">CNN 3×3 Local Kernel</button>
+            </div>
+            <div class="vit-lab-split">
+              <canvas id="patch-grid-canvas" width="280" height="280" style="width:100%;max-width:280px;height:auto;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;cursor:pointer;display:block;"></canvas>
+              <div id="patch-stats-box" class="sim-light-panel vit-mono-box" style="margin-top:0;"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: LIVE EDITABLE 8x8 TINY VIT -->
+          <div class="sim-tab-pane" id="vpane-tiny">
+            <div class="sim-row">
+              <button type="button" class="sim-tab-btn active" id="tv-pos-toggle">Position E_pos: ON</button>
+              <button type="button" class="sim-tab-btn" id="tv-shuffle">Shuffle Patches (2,1,4,3)</button>
+              <button type="button" class="sim-tab-btn" id="tv-reset">Reset to Walkthrough</button>
+            </div>
+            <div class="vit-lab-split">
+              <div>
+                <canvas id="tiny-vit-canvas" width="264" height="264" style="width:100%;max-width:264px;height:auto;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;cursor:pointer;display:block;"></canvas>
+                <div style="font-size:0.78rem;color:var(--ink-muted);margin-top:0.35rem;">Click any pixel to cycle grey level (0 → 9). Orange borders mark the 4 patches ($P=4$).</div>
+              </div>
+              <div id="tiny-vit-out" class="sim-light-panel vit-mono-box" style="margin-top:0;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 8: PYTORCH CODE & 6 CHECKS -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-8">
+        <h2>Step 8 — Line-Mapped PyTorch Implementation &amp; 6 Concept Checks</h2>
+        <p>
+          Clean, self-contained PyTorch implementing <code>PatchEmbedding</code> via strided <code>Conv2d</code>, <code>interpolate_pos_embed_2d</code> (exact 2D bicubic resize preserving <code>[CLS]</code>), <code>ViTEncoderBlock</code>, and <code>VisionTransformer</code>—verified by three runnable assertions at the bottom.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>vision_transformer.py — PatchEmbedding, 2D Bicubic Pos-Embed Resize &amp; ViT</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class PatchEmbedding(nn.Module):
+    """Eq. (2): Non-overlapping Conv2d(C, D, P, stride=P) == Patchify + Linear(P^2 C, D)."""
+    def __init__(self, in_chans: int = 3, d_model: int = 768, patch_size: int = 16):
+        super().__init__()
+        self.patch_size = patch_size
+        self.proj = nn.Conv2d(in_chans, d_model, kernel_size=patch_size, stride=patch_size)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: [B, C, H_im, W_im] -> [B, D, H_im/P, W_im/P] -> [B, N, D]
+        return self.proj(x).flatten(2).transpose(1, 2)
+
+
+def interpolate_pos_embed_2d(pos_embed: torch.Tensor, new_h: int, new_w: int) -> torch.Tensor:
+    """Trap-Buster #2: Keep row 0 ([CLS]) fixed; 2D-bicubic resize patch grid to (new_h, new_w)."""
+    cls_pos = pos_embed[:, :1, :]                              # [1, 1, D]
+    patch_pos = pos_embed[:, 1:, :]                            # [1, N_old, D]
+    n_old, d_model = patch_pos.shape[1], patch_pos.shape[2]
+    old_g = int(math.isqrt(n_old))
+    if old_g == new_h and old_g == new_w:
+        return pos_embed
+    grid = patch_pos.reshape(1, old_g, old_g, d_model).permute(0, 3, 1, 2)
+    grid = F.interpolate(grid, size=(new_h, new_w), mode="bicubic", align_corners=False)
+    patch_pos_new = grid.permute(0, 2, 3, 1).reshape(1, new_h * new_w, d_model)
+    return torch.cat([cls_pos, patch_pos_new], dim=1)          # [1, new_h*new_w + 1, D]
+
+
+class ViTEncoderBlock(nn.Module):
+    """Step 4: Standard Pre-LN Bidirectional Encoder Block (MHA + GELU MLP)."""
+    def __init__(self, d_model: int, n_heads: int, mlp_ratio: int = 4):
+        super().__init__()
+        self.norm1 = nn.LayerNorm(d_model)
+        self.attn = nn.MultiheadAttention(d_model, n_heads, batch_first=True)
+        self.norm2 = nn.LayerNorm(d_model)
+        self.mlp = nn.Sequential(
+            nn.Linear(d_model, d_model * mlp_ratio),
+            nn.GELU(),
+            nn.Linear(d_model * mlp_ratio, d_model),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = self.norm1(x)
+        attn_out, _ = self.attn(h, h, h, need_weights=False)   # Full bidirectional attention
+        x = x + attn_out
+        x = x + self.mlp(self.norm2(x))
+        return x
+
+
+class VisionTransformer(nn.Module):
+    """Complete ViT: PatchEmbedding + [CLS] + E_pos + L Encoder Blocks + Final LN + Head."""
+    def __init__(self, img_size=224, patch_size=16, in_chans=3, num_classes=1000, d_model=768, depth=12, n_heads=12):
+        super().__init__()
+        self.patch_size = patch_size
+        n_patches = (img_size // patch_size) ** 2
+        self.patch_embed = PatchEmbedding(in_chans, d_model, patch_size)
+        self.cls_token = nn.Parameter(torch.zeros(1, 1, d_model))
+        self.pos_embed = nn.Parameter(torch.randn(1, n_patches + 1, d_model) * 0.02)
+        self.blocks = nn.ModuleList([ViTEncoderBlock(d_model, n_heads) for _ in range(depth)])
+        self.final_norm = nn.LayerNorm(d_model)                # Mandatory in Pre-LN!
+        self.head = nn.Linear(d_model, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, _, H_im, W_im = x.shape
+        z = self.patch_embed(x)                                # [B, N, D]
+        cls = self.cls_token.expand(B, -1, -1)                 # [B, 1, D]
+        pos = interpolate_pos_embed_2d(self.pos_embed, H_im // self.patch_size, W_im // self.patch_size)
+        x = torch.cat([cls, z], dim=1) + pos                   # [B, N+1, D]
+        for blk in self.blocks:
+            x = blk(x)
+        return self.head(self.final_norm(x[:, 0]))             # Eq. (3): [B, num_classes]
+
+
+if __name__ == "__main__":
+    torch.manual_seed(0)
+    # 1. Verify Conv2d PatchEmbedding == manual unfold + Linear (< 1e-6)
+    img = torch.randn(1, 3, 32, 32)
+    pe = PatchEmbedding(in_chans=3, d_model=16, patch_size=16)
+    out_conv = pe(img)
+    patches = F.unfold(img, kernel_size=16, stride=16).transpose(1, 2)  # [1, 4, 768]
+    w_flat = pe.proj.weight.reshape(16, -1)
+    out_lin = patches @ w_flat.T + pe.proj.bias
+    assert torch.allclose(out_conv, out_lin, atol=1e-6)
+
+    # 2. Verify permutation invariance of [CLS] when pos_embed == 0
+    vit = VisionTransformer(img_size=32, patch_size=16, d_model=16, depth=1, n_heads=2, num_classes=3)
+    vit.pos_embed.data.zero_()
+    z = vit.patch_embed(img)
+    z_shuf = z[:, [2, 0, 3, 1], :]
+    cls = vit.cls_token
+    y1 = vit.blocks[0](torch.cat([cls, z], dim=1))[:, 0]
+    y2 = vit.blocks[0](torch.cat([cls, z_shuf], dim=1))[:, 0]
+    assert torch.allclose(y1, y2, atol=1e-6)
+
+    # 3. Verify 224x224 ViT seamlessly runs 384x384 via 2D bicubic interpolation
+    vit_hi = VisionTransformer(img_size=224, patch_size=16, d_model=32, depth=1, n_heads=4, num_classes=10)
+    logits_384 = vit_hi(torch.randn(1, 3, 384, 384))
+    assert logits_384.shape == (1, 10)
+    print("Verified! Conv2d==Linear, [CLS] permutation invariance, and 224->384 bicubic resize.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Part V · §94–§112 Review)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1:</strong> For a small <code>64×64</code> RGB image, how many pixel tokens and attention scores per head would a naive pixel-token Transformer require?</summary>
+            <div class="viva-answer">
+              Token count $T = 64 \times 64 = \mathbf{4{,}096}$ pixel tokens (each of 3 RGB numbers), requiring $T^2 = \mathbf{16{,}777{,}216}$ attention scores per head (`32 MiB/head` in `fp16`)—already as long as an entire 4K-token book chapter for a tiny thumbnail!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2:</strong> On a <code>384×384</code> image with patch size $P = 16$, how many patches $N$ are created, and by what factor $P^4$ does $T^2$ attention shrink compared to raw pixels?</summary>
+            <div class="viva-answer">
+              $N = (384 / 16)^2 = 24^2 = \mathbf{576}$ patches (`577` tokens with `[CLS]`). Sequence length drops $P^2 = 256\times$ (`147,456 → 576`), so $T^2$ attention shrinks by $P^4 = 16^4 = \mathbf{65{,}536\times}$!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3:</strong> Why can't ViT use a discrete word lookup table for patches, and what does our Step 2 hand-chosen $W_{\text{patch}}$ output on the flat top-bright patch <code>[4, 4, 0, 0]</code>?</summary>
+            <div class="viva-answer">
+              Continuous pixel patches have $256^{P^2 C}$ possible combinations, so almost no two patches are ever identical. On <code>[4, 4, 0, 0]</code>, brightness $= \frac{4+4+0+0}{4} = \mathbf{2}$, left−right $= \frac{4-4+0-0}{2} = \mathbf{0}$, and top−bottom $= \frac{4+4-0-0}{2} = \mathbf{4}$ → token <strong><code>[2, 0, 4]</code></strong>.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4:</strong> In ViT-B/16 (`224×224`, `14×14` grid), how many slots apart are two vertically adjacent patches once flattened into a 1D list?</summary>
+            <div class="viva-answer">
+              Left/right neighbors are <code>±1</code> slot apart, while vertically adjacent (up/down) neighbors sit exactly one full row width apart: <strong><code>±14</code> slots</strong>!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> Why does ViT prepend a blank <code>[CLS]</code> token instead of classifying directly from Patch 1, and what is the common modern alternative?</summary>
+            <div class="viva-answer">
+              Patch 1 sits in the top-left corner and might contain only background sky while the object sits elsewhere. Prepending a neutral learned <code>[CLS]</code> vector gives the network a dedicated summary slot free to attend anywhere. The common modern alternative is <strong>Global Average Pooling (Mean Pooling)</strong> across all $N$ final patch outputs.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> What fraction of ViT-B/16's <code>86.6M</code> parameters live in the 12 ordinary Transformer blocks, and why is a Final LayerNorm mandatory before $W_{\text{head}}$?</summary>
+            <div class="viva-answer">
+              <strong><code>98.25%</code></strong> (`85.05M` of `86.57M`) live in the 12 standard Transformer blocks (visual front-end is only `0.86%`). Because ViT uses <strong>Pre-LN</strong>, the main residual stream is never normalized inside the blocks—so one Final LayerNorm on $y_{\text{cls}}$ is mandatory to keep logit magnitudes well-scaled.
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🚀 What's Next?</div>
+          <p>
+            You now see how a single Transformer Encoder reads images just like sentences! Next in <strong>Lesson 2.8 (Vision-Language Models: CLIP &amp; Generative Connectors)</strong>, we connect a Vision Transformer to a Language Transformer—both contrastively (CLIP zero-shot recognition) and generatively (LLaVA-style visual tokens fed into an LLM). Return to the <a href="index.html">Unit 02 Hub</a> anytime!
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Lesson 2.7 — Vision Transformers (ViT) &amp; Fine-Tuning · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Unit 02 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // STEP 6: 7-STAGE TINY VIT WALKTHROUGH STEPPER
+      // =====================================================================
+      const V_STAGES = {
+        1: '<strong>Stages 1–2 · Patchify, W_patch, +[CLS] &amp; E_pos:</strong> Cut the <code>8×8</code> grayscale image (4 regions: vertical stripe, top-bright, dark flat, bright center dot) with $P=4$ into $N=4$ patches of 16 pixels (scaled by $1/9$). Hand-chosen $W_{\\text{patch}}$ ($16\\times 4$: brightness, L−R, T−B, C−B) produces $Z$: Patch 1 = <code>[0.5556, 0.8889, 0, 0]</code>, Patch 2 = <code>[0.5, 0, 0.7778, 0]</code>, Patch 3 = <code>[0.2222, 0, 0, 0]</code>, Patch 4 = <code>[0.2778, 0, 0, 0.6667]</code>. Prepending $x_{\\text{cls}}$ and adding $E_{\\text{pos}}$ gives $X$ ($5\\times 4$) with <code>[CLS]</code> row <code>[0.1, -0.3, 0.3, 0.2]</code>.',
+        2: '<strong>Stages 3–4 · Pre-LN → Q, K, V → Two Specialist Heads ($H=2, d_k=2$):</strong> Normalize $X$ row-by-row ($\\varepsilon=10^{-5}$) and project via $W_Q, W_K, W_V$ ($4\\times 4$). Even in one untrained block, the two heads behave completely differently: <strong>Head 1</strong> locks <code>[CLS]</code> sharply onto Patch 2 (score <code>3.1326</code> → weight <strong><code>0.8095</code></strong>!), whereas <strong>Head 2</strong> spreads <code>[CLS]</code> broadly: <code>[0.4427, 0.0048, 0.1958, 0.1974, 0.1594]</code>.',
+        3: '<strong>Stages 5–6 · Merge Heads + W_O + Residual → Pre-LN + GELU MLP ($d_{\\text{ff}}=8$):</strong> Concatenate both head outputs ($5\\times 4$), multiply by $W_O$, and add to $X$ to get $X\'$. Apply second Pre-LN, expand $4\\to 8$ through GELU, project $8\\to 4$, and add back to $X\'$ to obtain block output $X\'\'$ with <code>[CLS]</code> row $y_{\\text{cls}} = \\mathbf{[-0.3334,\\; -1.3167,\\; -0.9365,\\; -0.8435]}$.',
+        4: '<strong>Stage 7 · Final LayerNorm &amp; 3-Class Classification Head:</strong> Apply mandatory Pre-LN Final LayerNorm to row 0: $h = \\mathrm{LN}(y_{\\text{cls}}) = \\mathbf{[1.4944,\\; -1.3093,\\; -0.2251,\\; 0.0399]}$. Multiply by $W_{\\text{head}}$ ($4\\times 3$) → logits <code>[-1.7221, -0.0068, 0.2181]</code> → Softmax probabilities <strong><code>[0.0740, 0.4112, 0.5149]</code></strong> (untrained teaching weights, <strong>252</strong> total parameters!).',
+        5: '<strong>Stage 8 · Two Exact Consistency Checks:</strong> (1) <strong>Split-Head Sum Check:</strong> $A_1 V_1 W_O[1:2,:] + A_2 V_2 W_O[3:4,:]$ matches concatenated $O W_O$ to <code>~1e-16</code>. (2) <strong>Permutation Test (2,1,4,3):</strong> Turning $E_{\\text{pos}}$ OFF keeps <code>[CLS]</code> identical at <code>[-0.4197, -0.9809, -1.0140, -0.8649]</code> (diff <code>0.0</code>!); turning $E_{\\text{pos}}$ ON changes <code>[CLS]</code> by up to <strong><code>0.5064</code></strong> — proving $E_{\\text{pos}}$ is the <em>only</em> thing giving a ViT a sense of 2D space!'
+      };
+      const vPanel = document.getElementById('vit-walk-panel');
+      function showVStage(id) {
+        vPanel.innerHTML = V_STAGES[id];
+        if (window.renderMathInElement) {
+          window.renderMathInElement(vPanel, {
+            delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }]
+          });
+        }
+      }
+      document.querySelectorAll('[data-vstage]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-vstage]').forEach((x) => x.classList.toggle('active', x === b));
+          showVStage(b.getAttribute('data-vstage'));
+        });
+      });
+      showVStage('1');
+
+      // =====================================================================
+      // STEP 7: DUAL INTERACTIVE VIT LAB
+      // =====================================================================
+      document.querySelectorAll('[data-vtab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-vtab');
+          document.querySelectorAll('[data-vtab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.getElementById('vpane-patch').classList.toggle('active', t === 'patch');
+          document.getElementById('vpane-tiny').classList.toggle('active', t === 'tiny');
+          if (t === 'patch') drawPatchGrid();
+          else drawTinyViT();
+        });
+      });
+
+      // --- Tab 1: Patchify Complexity & Receptive Field ---
+      let curRes = 224, curP = 16, curRF = 'vit', selR = 2, selC = 2;
+      const pCanvas = document.getElementById('patch-grid-canvas');
+      const pCtx = pCanvas.getContext('2d');
+      const pStats = document.getElementById('patch-stats-box');
+
+      function drawPatchGrid() {
+        const gActual = curRes / curP;
+        const gDraw = Math.min(gActual, 16); // visual grid capped at 16x16 for P=1 clarity
+        selR = Math.min(selR, gDraw - 1);
+        selC = Math.min(selC, gDraw - 1);
+
+        const w = pCanvas.width, pad = 12, cell = (w - 2 * pad) / gDraw;
+        pCtx.clearRect(0, 0, w, w);
+        pCtx.fillStyle = '#ffffff';
+        pCtx.fillRect(0, 0, w, w);
+
+        for (let r = 0; r < gDraw; r++) {
+          for (let c = 0; c < gDraw; c++) {
+            const x = pad + c * cell, y = pad + r * cell;
+            const isSel = (r === selR && c === selC);
+            const isNeighbor = Math.abs(r - selR) <= 1 && Math.abs(c - selC) <= 1;
+            if (isSel) {
+              pCtx.fillStyle = curRF === 'vit' ? '#2563eb' : '#ea580c';
+            } else if (curRF === 'vit') {
+              pCtx.fillStyle = '#dbeafe';
+            } else {
+              pCtx.fillStyle = isNeighbor ? '#fef3c7' : '#f1f5f9';
+            }
+            pCtx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+            pCtx.strokeStyle = isSel ? '#0f172a' : '#cbd5e1';
+            pCtx.lineWidth = isSel ? 1.8 : 0.8;
+            pCtx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+          }
+        }
+
+        const N = gActual * gActual;
+        const T = N + 1;
+        const scores = T * T;
+        const memBytes = scores * 2;
+        const memStr = memBytes >= 1024 ** 3
+          ? (memBytes / (1024 ** 3)).toFixed(2) + ' GiB'
+          : memBytes >= 1024 ** 2
+          ? (memBytes / (1024 ** 2)).toFixed(2) + ' MiB'
+          : (memBytes / 1024).toFixed(1) + ' KiB';
+        const p4 = Math.pow(curP, 4);
+
+        pStats.innerHTML =
+          '<strong>Image:</strong> ' + curRes + '×' + curRes + ' RGB (' + (curRes * curRes * 3).toLocaleString() + ' numbers)<br/>' +
+          '<strong>Patch Grid:</strong> ' + gActual + '×' + gActual + ' = <strong>' + N.toLocaleString() + ' patches</strong><br/>' +
+          '<strong>Sequence Length (N+1):</strong> <strong>' + T.toLocaleString() + '</strong> tokens<br/>' +
+          '<strong>Scores / Head ((N+1)²):</strong> ' + scores.toLocaleString() + '<br/>' +
+          '<strong>Score VRAM / Head (fp16):</strong> <strong style="color:' + (curP === 1 ? '#dc2626' : '#0f766e') + ';">' + memStr + '</strong><br/>' +
+          '<strong>P⁴ Attention Saving vs. Pixels:</strong> <strong style="color:#2563eb;">' + p4.toLocaleString() + '×</strong><br/>' +
+          '<strong>Layer-1 Receptive Field:</strong> ' + (curRF === 'vit' ? '<span style="color:#1d4ed8;">100% of image (all ' + N.toLocaleString() + ' patches!)</span>' : '<span style="color:#c2410c;">Local 3×3 neighborhood only</span>');
+      }
+
+      pCanvas.addEventListener('click', (e) => {
+        const rect = pCanvas.getBoundingClientRect();
+        const gDraw = Math.min(curRes / curP, 16);
+        const px = ((e.clientX - rect.left) / rect.width) * pCanvas.width;
+        const py = ((e.clientY - rect.top) / rect.height) * pCanvas.height;
+        const cell = (pCanvas.width - 24) / gDraw;
+        selC = Math.max(0, Math.min(gDraw - 1, Math.floor((px - 12) / cell)));
+        selR = Math.max(0, Math.min(gDraw - 1, Math.floor((py - 12) / cell)));
+        drawPatchGrid();
+      });
+
+      document.querySelectorAll('[data-res]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-res]').forEach((x) => x.classList.toggle('active', x === b));
+          curRes = parseInt(b.getAttribute('data-res'), 10);
+          drawPatchGrid();
+        });
+      });
+      document.querySelectorAll('[data-ps]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-ps]').forEach((x) => x.classList.toggle('active', x === b));
+          curP = parseInt(b.getAttribute('data-ps'), 10);
+          drawPatchGrid();
+        });
+      });
+      document.querySelectorAll('[data-rf]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-rf]').forEach((x) => x.classList.toggle('active', x === b));
+          curRF = b.getAttribute('data-rf');
+          drawPatchGrid();
+        });
+      });
+
+      // --- Tab 2: Live Editable 8x8 Tiny ViT (Exact Walkthrough Weights!) ---
+      const DEFAULT_IMG = [
+        [9,9,1,1, 8,8,8,8],
+        [9,9,1,1, 8,8,8,8],
+        [9,9,1,1, 1,1,1,1],
+        [9,9,1,1, 1,1,1,1],
+        [2,2,2,2, 1,1,1,1],
+        [2,2,2,2, 1,7,7,1],
+        [2,2,2,2, 1,7,7,1],
+        [2,2,2,2, 1,1,1,1]
+      ];
+      let liveImg = DEFAULT_IMG.map((r) => r.slice());
+      let usePos = true;
+
+      const W_PATCH = [];
+      for (let idx = 0; idx < 16; idx++) {
+        const r = Math.floor(idx / 4), c = idx % 4;
+        W_PATCH.push([
+          1 / 16,
+          c < 2 ? 1 / 8 : -1 / 8,
+          r < 2 ? 1 / 8 : -1 / 8,
+          (r >= 1 && r <= 2 && c >= 1 && c <= 2) ? 1 / 4 : -1 / 12
+        ]);
+      }
+      const X_CLS = [0.3, -0.1, 0.1, 0.2];
+      const E_POS = [
+        [-0.2, -0.2,  0.2,  0.0],
+        [-0.2,  0.0,  0.0, -0.2],
+        [ 0.1, -0.2, -0.1,  0.0],
+        [ 0.0,  0.1,  0.1,  0.3],
+        [-0.1,  0.1,  0.1, -0.1]
+      ];
+      const WQ = [[-1.0, 0.9, -0.4, -0.4], [0.8, 0.2, -0.1, 0.5], [-0.9, 0.4, -0.3, -0.8], [0.3, 0.9, -0.6, 0.3]];
+      const WK = [[-0.4, 0.5,  0.4, -0.6], [0.7, 0.3,  0.4, 0.6], [-0.1, 0.5,  0.8, -0.8], [0.7,-0.2,  0.0,-0.7]];
+      const WV = [[ 0.4,-0.4,  0.7, -0.4], [0.1,-0.2,  0.2,-0.6], [-0.6, 0.5,  0.5,  0.1], [0.8,-0.6,  0.7,-0.7]];
+      const WO = [[ 0.9, 0.2,  0.2,  0.9], [0.6, 0.6, -0.9,-0.3], [-0.8,-0.6, -0.6,  0.7], [-0.7,-0.4, 0.0, 0.7]];
+      const W1 = [
+        [ 0.9,  0.4, -0.6,  0.1,  0.4, -0.9,  0.4, -0.3],
+        [ 0.2,  0.3,  0.3,  0.0,  0.1, -0.6,  0.0, -0.7],
+        [ 0.0,  0.1,  0.5, -0.2, -1.0,  0.1, -0.6,  0.5],
+        [-0.2, -0.2,  0.8, -0.2, -0.3, -0.3,  0.0, -0.8]
+      ];
+      const W2 = [
+        [ 0.1,  0.8,  0.1,  0.5],
+        [ 0.9,  0.7,  0.5,  0.6],
+        [ 0.6, -0.5,  0.0, -0.3],
+        [-0.5,  0.1, -0.4,  0.2],
+        [ 0.2, -0.8, -0.1, -0.2],
+        [ 0.4, -0.8, -0.7,  0.0],
+        [-0.2,  0.3, -0.3, -0.6],
+        [ 0.9, -0.5, -0.7, -0.4]
+      ];
+      const WHEAD = [[-0.3, -0.5, 0.1], [0.9, -0.7, -0.2], [0.3, 0.8, 1.0], [-0.7, 0.1, 0.8]];
+
+      function erfA(z) {
+        const sign = z < 0 ? -1 : 1, x = Math.abs(z);
+        const t = 1 / (1 + 0.3275911 * x);
+        const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+        return sign * y;
+      }
+      function geluFn(x) { return x * 0.5 * (1 + erfA(x / Math.SQRT2)); }
+      function mm(A, B) {
+        return A.map((row) => B[0].map((_, j) => row.reduce((s, v, k) => s + v * B[k][j], 0)));
+      }
+      function ln(X) {
+        return X.map((row) => {
+          const mu = row.reduce((a, b) => a + b, 0) / row.length;
+          const v = row.reduce((a, b) => a + (b - mu) * (b - mu), 0) / row.length;
+          const sd = Math.sqrt(v + 1e-5);
+          return row.map((x) => (x - mu) / sd);
+        });
+      }
+      function sm(r) {
+        const m = Math.max(...r);
+        const ex = r.map((v) => Math.exp(v - m));
+        const s = ex.reduce((a, b) => a + b, 0);
+        return ex.map((v) => v / s);
+      }
+
+      function forwardTinyViT() {
+        const patches = [];
+        for (const br of [0, 4]) {
+          for (const bc of [0, 4]) {
+            const vec = [];
+            for (let r = br; r < br + 4; r++) {
+              for (let c = bc; c < bc + 4; c++) vec.push(liveImg[r][c] / 9.0);
+            }
+            patches.push(vec);
+          }
+        }
+        const Z = mm(patches, W_PATCH);
+        let X = [X_CLS.slice()].concat(Z);
+        if (usePos) X = X.map((row, i) => row.map((v, j) => v + E_POS[i][j]));
+        const Xln = ln(X);
+        const Q = mm(Xln, WQ), K = mm(Xln, WK), V = mm(Xln, WV);
+        const outs = [], clsAttn = [];
+        for (let h = 0; h < 2; h++) {
+          const s0 = h * 2;
+          const Qh = Q.map((r) => [r[s0], r[s0 + 1]]);
+          const Kh = K.map((r) => [r[s0], r[s0 + 1]]);
+          const Vh = V.map((r) => [r[s0], r[s0 + 1]]);
+          const A = Qh.map((qi) => sm(Kh.map((kj) => (qi[0] * kj[0] + qi[1] * kj[1]) / Math.SQRT2)));
+          clsAttn.push(A[0]);
+          outs.push(mm(A, Vh));
+        }
+        const O = outs[0].map((r, i) => r.concat(outs[1][i]));
+        const proj = mm(O, WO);
+        const Xp = X.map((row, i) => row.map((v, j) => v + proj[i][j]));
+        const H1 = mm(ln(Xp), W1).map((row) => row.map(geluFn));
+        const mlp = mm(H1, W2);
+        const Xpp = Xp.map((row, i) => row.map((v, j) => v + mlp[i][j]));
+        const hCls = ln([Xpp[0]])[0];
+        const logits = mm([hCls], WHEAD)[0];
+        const probs = sm(logits);
+        return { Z, clsAttn, yCls: Xpp[0], hCls, logits, probs };
+      }
+
+      const tvCanvas = document.getElementById('tiny-vit-canvas');
+      const tvCtx = tvCanvas.getContext('2d');
+      const tvOut = document.getElementById('tiny-vit-out');
+
+      function fmtVec(v) { return '[' + v.map((x) => x.toFixed(4)).join(', ') + ']'; }
+
+      function drawTinyViT() {
+        const sz = 31, pad = 8;
+        tvCtx.clearRect(0, 0, tvCanvas.width, tvCanvas.height);
+        tvCtx.fillStyle = '#ffffff';
+        tvCtx.fillRect(0, 0, tvCanvas.width, tvCanvas.height);
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const val = liveImg[r][c];
+            const g = Math.round((val / 9) * 235 + 15);
+            const x = pad + c * sz, y = pad + r * sz;
+            tvCtx.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')';
+            tvCtx.fillRect(x, y, sz - 1, sz - 1);
+            tvCtx.fillStyle = val > 4 ? '#0f172a' : '#f8fafc';
+            tvCtx.font = 'bold 11px JetBrains Mono, monospace';
+            tvCtx.textAlign = 'center';
+            tvCtx.fillText(String(val), x + sz / 2, y + sz / 2 + 4);
+          }
+        }
+        // Orange 4x4 patch boundaries
+        tvCtx.strokeStyle = '#ea580c';
+        tvCtx.lineWidth = 2.4;
+        tvCtx.strokeRect(pad, pad, 4 * sz - 1, 4 * sz - 1);
+        tvCtx.strokeRect(pad + 4 * sz, pad, 4 * sz - 1, 4 * sz - 1);
+        tvCtx.strokeRect(pad, pad + 4 * sz, 4 * sz - 1, 4 * sz - 1);
+        tvCtx.strokeRect(pad + 4 * sz, pad + 4 * sz, 4 * sz - 1, 4 * sz - 1);
+
+        const res = forwardTinyViT();
+        tvOut.innerHTML =
+          '<strong>Patch Tokens Z (bright, L−R, T−B, C−B):</strong><br/>' +
+          res.Z.map((row, idx) => 'p' + (idx + 1) + ': ' + fmtVec(row)).join('<br/>') +
+          '<br/><br/><strong>[CLS] Attention Weights ([CLS], p1, p2, p3, p4):</strong><br/>' +
+          '<span style="color:#1d4ed8;">Head 1:</span> ' + fmtVec(res.clsAttn[0]) + '<br/>' +
+          '<span style="color:#0f766e;">Head 2:</span> ' + fmtVec(res.clsAttn[1]) +
+          '<br/><br/><strong>Block Output y_cls:</strong> <span style="color:#6d28d9;">' + fmtVec(res.yCls) + '</span><br/>' +
+          '<strong>Final LN h_cls:</strong> ' + fmtVec(res.hCls) + '<br/>' +
+          '<strong>3-Class Probs:</strong> <strong>' + fmtVec(res.probs) + '</strong>';
+      }
+
+      tvCanvas.addEventListener('click', (e) => {
+        const rect = tvCanvas.getBoundingClientRect();
+        const px = ((e.clientX - rect.left) / rect.width) * tvCanvas.width;
+        const py = ((e.clientY - rect.top) / rect.height) * tvCanvas.height;
+        const c = Math.max(0, Math.min(7, Math.floor((px - 8) / 31)));
+        const r = Math.max(0, Math.min(7, Math.floor((py - 8) / 31)));
+        liveImg[r][c] = (liveImg[r][c] + 1) % 10;
+        drawTinyViT();
+      });
+
+      document.getElementById('tv-pos-toggle').addEventListener('click', (e) => {
+        usePos = !usePos;
+        e.target.textContent = 'Position E_pos: ' + (usePos ? 'ON' : 'OFF');
+        e.target.classList.toggle('active', usePos);
+        drawTinyViT();
+      });
+
+      document.getElementById('tv-shuffle').addEventListener('click', () => {
+        // Swap (p1 <-> p2) and (p3 <-> p4) == [2, 1, 4, 3]
+        const next = Array.from({ length: 8 }, () => new Array(8).fill(0));
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 4; c++) {
+            next[r][c] = liveImg[r][c + 4];
+            next[r][c + 4] = liveImg[r][c];
+          }
+        }
+        liveImg = next;
+        drawTinyViT();
+      });
+
+      document.getElementById('tv-reset').addEventListener('click', () => {
+        liveImg = DEFAULT_IMG.map((r) => r.slice());
+        usePos = true;
+        const btn = document.getElementById('tv-pos-toggle');
+        btn.textContent = 'Position E_pos: ON';
+        btn.classList.add('active');
+        drawTinyViT();
+      });
+
+      drawPatchGrid();
+      drawTinyViT();
+    })();
+  </script>
+</body>
+</html>
