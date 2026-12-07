@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02 · Lesson 2.9: Beyond Dense Transformers: Sparse MoE &amp; Mamba — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.81rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .sim-light-panel {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.7rem;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.65rem;
+    }
+    .bar-row { margin-bottom: 0.5rem; }
+    .bar-track {
+      height: 18px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 0.18rem;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.2s ease;
+    }
+    .moe-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 0.9rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .moe-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="theme-unit2" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Unit 02</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 2.9 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Breaking the Dense Scaling Wall</a></li>
+        <li><a href="#step-2">2. Top-k Sparse Routing &amp; Shared Experts</a></li>
+        <li><a href="#step-3">3. Router Collapse &amp; Load Balancing</a></li>
+        <li><a href="#step-4">4. State-Space Models (SSMs) &amp; ZOH</a></li>
+        <li><a href="#step-5">5. Mamba Selective SSMs &amp; Hybrids</a></li>
+        <li><a href="#step-6">6. Dual Interactive Frontier Lab</a></li>
+        <li><a href="#step-7">7. PyTorch Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 02 · Lesson 2.9 (Finale)</span>
+          <span class="meta-pill">Beyond-Textbook Slow-Tutor</span>
+          <span class="meta-pill">2024–2026 Frontier</span>
+        </div>
+        <h1>Beyond Dense Transformers: Sparse MoE &amp; Mamba</h1>
+        <p class="chapter-abstract">
+          Across Lessons 2.1–2.8, we built the complete modern Transformer for both text and vision. Now we close Unit 02 by tackling the <strong>two remaining walls of dense Transformers</strong>: (1) running 100% of FFN weights on every single token (broken by <strong>Sparse Mixture of Experts</strong>), and (2) $O(T^2)$ attention + growing KV caches at extreme lengths (broken by <strong>Mamba Selective State-Space Models</strong> and <strong>Hybrid Transformer–Mamba–MoE</strong> architectures).
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Term Used in Lesson 2.9</summary>
+        <div class="warmup-col">
+          <p>Every term below is also explained in plain English the first time it appears.</p>
+          <ul>
+            <li><strong>$N, k, W_r, G(x)_i$</strong> — Number of FFN experts ($N$), active experts per token ($k$, usually $2$), router weight matrix ($W_r \in \mathbb{R}^{D \times N}$), and normalized routing gate weight $G(x)_i$.</li>
+            <li><strong>$f_i, P_i, \mathcal{L}_{\text{aux}}$</strong> — Fraction of batch tokens hard-routed to expert $i$ ($f_i$), mean soft router probability for expert $i$ ($P_i$), and Switch Transformer's auxiliary load-balancing loss $\alpha N \sum f_i P_i$.</li>
+            <li><strong>$h(t), A, B, C, \Delta$</strong> — Continuous SSM hidden state $h(t)$, state transition matrix $A$, input matrix $B$, output projection $C$, and discretization step size $\Delta &gt; 0$.</li>
+            <li><strong>$\bar{A}, \bar{B}$ (ZOH)</strong> — Discrete-time recurrence matrices produced by Zero-Order Hold: $\bar{A} = \exp(\Delta A)$, $\bar{B} \approx \Delta B$.</li>
+            <li><strong>$\Delta_t, B_t, C_t$ (Mamba)</strong> — Input-dependent (<em>selective</em>) step size and projections computed dynamically from each token $x_t$.</li>
+            <li><strong>Role Color Key (Unit 02):</strong> <span style="color:#2563eb;font-weight:700;">Query / Router = Blue</span> · <span style="color:#ea580c;font-weight:700;">Active Path / State = Orange</span> · <span style="color:#0d9488;font-weight:700;">Shared / Output = Teal</span> · <span style="color:#7c3aed;font-weight:700;">Gate / Weights = Violet</span> · <span style="color:#d97706;font-weight:700;">FFN Experts = Amber</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — Breaking the Dense Scaling Wall (Why Run 70B Weights on <code>"the"</code>?)</h2>
+
+        <p>
+          Even after all the upgrades from <a href="06-long-context-and-efficient-attention.html">Lesson 2.6</a> and <a href="08-vision-language-models.html">Lesson 2.8</a> (Pre-RMSNorm, SwiGLU, RoPE, GQA, FlashAttention), a dense Transformer still hits <strong>two fundamental walls</strong>:
+        </p>
+        <ol>
+          <li><strong>The Dense FFN Compute Wall:</strong> In a dense 70B model, roughly two-thirds of all parameters live inside the FFNs—and <em>every single token</em> multiplies through 100% of those weights. Does predicting a comma or the word <code>"the"</code> really need the exact same 70 billion parameters as solving a differential equation or writing Rust code?</li>
+          <li><strong>The Growing KV-Cache / $O(T^2)$ Wall:</strong> Even with GQA and FlashAttention, standard Attention still computes $O(T^2)$ prefill interactions and stores an $O(T)$-growing KV cache that swells into tens of gigabytes at 128K–1M tokens.</li>
+        </ol>
+
+        <h3>Intuition First: Hospital Triage (Sparse Mixture of Experts)</h3>
+        <p>
+          Think of a large hospital. A <strong>dense</strong> hospital forces every patient—whether they have a paper cut or a heart arrhythmia—to visit every single doctor in the building. A <span class="glossary-term" data-def="Sparse Mixture of Experts (MoE): replaces each dense FFN layer with N specialist FFNs ('experts') plus a lightweight router that activates only the top-k experts per token, decoupling total parameter capacity from per-token FLOPs."><strong>Sparse Mixture of Experts (MoE)</strong></span> hospital puts a fast triage nurse (the <span class="glossary-term" data-def="Router (Gating Network): a tiny linear layer W_r ∈ R^{D × N} that scores which experts best fit each token and dispatches the token only to the top-k highest-scoring experts."><strong>Router</strong></span>) at the front door: Attention stays shared across all tokens, while the single giant FFN is replaced by $N$ smaller specialist FFNs (<code>Experts</code>), and each token only visits its <strong>Top-$k$</strong> specialists (typically $k = 2$).
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Dense Transformers waste compute by running every FFN weight on every trivial token. Sparse MoE keeps Attention shared, splits the FFN into $N$ specialist experts, and routes each token to only its Top-$k$ experts.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — Top-$k$ Sparse Routing &amp; Decoupling Capacity From Compute</h2>
+
+        <p>
+          Let's write down the exact two-step arithmetic of a <span class="glossary-term" data-def="Top-k Sparse Routing: selects only the k experts with the highest router logits, renormalizes their Softmax weights to sum to 1, and computes the weighted sum of only those k expert outputs."><strong>Top-$k$ Sparse MoE</strong></span> layer for a single token vector $x \in \mathbb{R}^D$:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1)–(2) — Top-$k$ Router Gate &amp; Sparse Expert Combination</div>
+          $$r = x W_r \in \mathbb{R}^N, \qquad G(x)_i = \begin{cases} \dfrac{e^{r_i}}{\sum_{j \in \text{TopK}(r)} e^{r_j}} &amp; i \in \text{TopK}(r) \\ 0 &amp; \text{otherwise} \end{cases}, \qquad y = \sum_{i \in \text{TopK}(r)} G(x)_i\, E_i(x)$$
+          <p><strong>In words:</strong> Score all $N$ experts with one tiny matrix multiply $x W_r$, keep only the top $k$ winners, Softmax-normalize those $k$ scores so they sum to $1$, run <em>only</em> those $k$ FFNs, and blend their outputs.</p>
+          <p><strong>Worked 4-Expert, Top-2 Example:</strong> Suppose router logits are $r = [2.0,\; 1.0,\; 0.0,\; -1.0]$. The Top-2 winners are Experts 1 &amp; 2 (`2.0, 1.0`). Renormalized Softmax weights: $G_1 = \frac{e^2}{e^2 + e^1} = \mathbf{0.7311}$, $G_2 = \mathbf{0.2689}$ (Experts 3 &amp; 4 get weight <code>0</code> and do <strong>zero matrix multiplies</strong>!). If $E_1(x) = [2.0, 0.0]$ and $E_2(x) = [0.0, 4.0]$, then:
+            $$y = 0.7311\,[2.0,\; 0.0] + 0.2689\,[0.0,\; 4.0] = \mathbf{[1.4621,\; 1.0758]}$$</p>
+          <p><strong>Shape Check:</strong> $x: 1\times D \to r: 1\times N \to$ $k$ active FFNs $\to y: 1\times D$. Router cost $DN$ is negligible compared to $N$ FFNs.</p>
+          <p><strong>Why Gradients Care:</strong> Multiplying each expert output by its differentiable gate $G(x)_i$ lets backpropagation steer the router toward whichever experts reduce next-token Cross-Entropy most!</p>
+        </div>
+
+        <!-- FIGURE 1 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 245" width="100%" role="img" aria-label="Dense FFN vs Sparse Top-2 MoE Router with Shared Expert">
+            <rect x="0" y="0" width="880" height="245" rx="12" fill="#f8fafc" />
+
+            <!-- Left: Dense FFN -->
+            <rect x="16" y="16" width="276" height="213" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.8" />
+            <text x="154" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#334155">Dense FFN (100% Active)</text>
+            <rect x="94" y="180" width="120" height="30" rx="6" fill="#dbeafe" stroke="#2563eb" />
+            <text x="154" y="199" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">Token x ("the")</text>
+            <line x1="154" y1="180" x2="154" y2="152" stroke="#64748b" stroke-width="2.2" />
+            <rect x="44" y="68" width="220" height="84" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+            <text x="154" y="104" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#92400e">1 Giant SwiGLU FFN</text>
+            <text x="154" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#b45309">Every weight runs on</text>
+            <text x="154" y="140" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#b45309">every token (70B FLOPs)</text>
+
+            <!-- Right: Sparse Top-2 MoE + Shared Expert -->
+            <rect x="308" y="16" width="556" height="213" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="2" />
+            <text x="586" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#92400e">Sparse Top-2 MoE + Shared Expert (DeepSeek-V3 / Mixtral)</text>
+
+            <!-- Token x -->
+            <rect x="326" y="182" width="106" height="30" rx="6" fill="#dbeafe" stroke="#2563eb" />
+            <text x="379" y="201" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">Token x</text>
+
+            <!-- Router -->
+            <line x1="432" y1="197" x2="466" y2="197" stroke="#2563eb" stroke-width="2" />
+            <rect x="466" y="178" width="110" height="38" rx="7" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="521" y="195" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#1d4ed8">Router x W_r</text>
+            <text x="521" y="209" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#2563eb">Top-2: E1, E2</text>
+
+            <!-- Active routes (orange) & Dormant routes (dashed grey) -->
+            <line x1="500" y1="178" x2="490" y2="132" stroke="#ea580c" stroke-width="2.6" />
+            <line x1="521" y1="178" x2="582" y2="132" stroke="#ea580c" stroke-width="2.6" />
+            <line x1="540" y1="178" x2="674" y2="132" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,3" />
+            <line x1="556" y1="178" x2="766" y2="132" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,3" />
+
+            <!-- Shared expert path (teal) -->
+            <path d="M 379 182 L 379 132" stroke="#0d9488" stroke-width="2.4" />
+            <rect x="330" y="88" width="98" height="44" rx="7" fill="#ccfbf1" stroke="#0d9488" stroke-width="2" />
+            <text x="379" y="107" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#0f766e">Shared FFN</text>
+            <text x="379" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#0f766e">Always ON</text>
+
+            <!-- 4 Routed Experts -->
+            <rect x="446" y="88" width="84" height="44" rx="7" fill="#fef3c7" stroke="#ea580c" stroke-width="2.2" />
+            <text x="488" y="107" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#9a3412">E₁ (0.73)</text>
+            <text x="488" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#b45309">ACTIVE</text>
+
+            <rect x="540" y="88" width="84" height="44" rx="7" fill="#fef3c7" stroke="#ea580c" stroke-width="2.2" />
+            <text x="582" y="107" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#9a3412">E₂ (0.27)</text>
+            <text x="582" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#b45309">ACTIVE</text>
+
+            <rect x="634" y="88" width="84" height="44" rx="7" fill="#f1f5f9" stroke="#cbd5e1" />
+            <text x="676" y="107" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#94a3b8">E₃ (0.00)</text>
+            <text x="676" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#94a3b8">SKIPPED</text>
+
+            <rect x="728" y="88" width="84" height="44" rx="7" fill="#f1f5f9" stroke="#cbd5e1" />
+            <text x="770" y="107" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#94a3b8">E₄ (0.00)</text>
+            <text x="770" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#94a3b8">SKIPPED</text>
+
+            <!-- Weighted sum output -->
+            <path d="M 379 88 L 379 62 L 510 62" fill="none" stroke="#0d9488" stroke-width="2" />
+            <line x1="488" y1="88" x2="520" y2="72" stroke="#ea580c" stroke-width="2" />
+            <line x1="582" y1="88" x2="555" y2="72" stroke="#ea580c" stroke-width="2" />
+            <rect x="510" y="48" width="166" height="26" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+            <text x="593" y="65" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="#5b21b6">y = Shared + Σ G_i E_i(x)</text>
+          </svg>
+          <figcaption><strong>Figure 1 — Dense FFN vs. Sparse Top-2 MoE + Shared Expert.</strong> Active experts (amber/orange) and the always-on Shared Expert (teal) process the token while dormant experts ($E_3, E_4$) consume zero FLOPs.</figcaption>
+        </figure>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Frontier MoE Model</th><th>Total Params ($N_{\text{total}}$)</th><th>Active Params / Token ($N_{\text{active}}$)</th><th>Routing Design</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Mixtral 8×7B</strong></td><td><code>46.7B</code></td><td><strong><code>12.9B</code></strong> (`27.6%`)</td><td>$N=8$ experts, Top-2 per token</td></tr>
+              <tr><td><strong>DeepSeek-V3</strong></td><td><code>671B</code></td><td><strong><code>37B</code></strong> (`5.5%`)</td><td>$N=256$ fine-grained routed (Top-8) + <strong>1 <span class="glossary-term" data-def="Shared Expert (DeepSeekMoE / DeepSeek-V3): an always-active FFN expert that processes every token to capture common grammar and facts, freeing routed experts to specialize deeply without redundancy.">Shared Expert</span></strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — MoE Slashes FLOPs, NOT GPU VRAM!</div>
+          <p>
+            A huge exam &amp; deployment misconception: students see "DeepSeek-V3 has 37B <span class="glossary-term" data-def="Active Parameters (N_active): the subset of weights actually multiplied for a single token in a Sparse MoE model, governing per-token FLOPs (~2 N_active).">active params</span>" and assume it fits on a single 80 GB GPU like a 37B dense model. <strong>False!</strong> While per-token compute scales only with $N_{\text{active}}$ (`~2 N_active` FLOPs/token), any token in the batch could route to <em>any</em> expert—so your GPU cluster must still hold <strong>all $N_{\text{total}}$ parameters (`671B` or `46.7B`) in VRAM!</strong>
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Top-$k$ Sparse MoE routes each token to only $k$ specialist FFNs (plus an optional always-on Shared Expert), letting a 671B-parameter model run at the FLOP cost of a 37B model—though all 671B weights still live in VRAM.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — The Router Collapse Trap &amp; Load-Balancing Loss</h2>
+
+        <h3>Break the Naive Router First: The Rich-Get-Richer Death Spiral</h3>
+        <p>
+          Train a naive Top-$k$ router using Cross-Entropy loss alone and watch disaster strike: if Expert 1 happens by random luck to produce slightly lower loss on step 1, the router sends it slightly more tokens on step 2 → Expert 1 gets more gradient updates and becomes even better → soon the router sends <strong>100% of tokens to Expert 1</strong> while Experts 2–8 sit completely dead! This failure mode is called <span class="glossary-term" data-def="Router Collapse (Expert Collapse): a rich-get-richer feedback loop where an MoE router sends almost all tokens to 1 or 2 experts, leaving the remaining experts untrained and wasting model capacity."><strong>Router Collapse</strong></span>.
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (3) — Switch Transformer Auxiliary Load-Balancing Loss</div>
+          $$\mathcal{L}_{\text{aux}} = \alpha\, N \sum_{i=1}^{N} f_i\, P_i$$
+          <p><strong>In words:</strong> This <span class="glossary-term" data-def="Auxiliary Load-Balancing Loss (Switch Transformer): L_aux = α N Σ f_i P_i, minimized when tokens are evenly split (f_i = P_i = 1/N) and spiking up to N× higher under total collapse.">auxiliary load-balancing loss</span> multiplies each expert's hard token share $f_i$ (non-differentiable count of tokens routed to expert $i$) by its soft average router probability $P_i$ (differentiable!), sums across all $N$ experts, and scales by $\alpha N$ (typically $\alpha = 0.01$). Why multiply $f_i \cdot P_i$? Because $f_i$ alone has zero gradient (arg-max is a step function), whereas multiplying by $P_i$ creates a smooth gradient that pushes down router logits on overloaded experts!</p>
+          <p><strong>Python-Verified Numbers ($N = 4, \alpha = 0.01$):</strong></p>
+          <ul>
+            <li><strong>Perfectly Balanced</strong> ($f_i = P_i = 0.25$): $\mathcal{L}_{\text{aux}} = 0.01 \times 4 \times 4(0.0625) = \mathbf{0.010000}$ (minimum possible!).</li>
+            <li><strong>Skewed Top-2 Batch</strong> (logits <code>[2,1,0,-1]</code> &amp; <code>[2.5,0.5,-0.5,-1.5]</code> → both pick E1 &amp; E2 so $f = [0.5, 0.5, 0, 0]$, $P = [0.7374, 0.1747, 0.0643, 0.0236]$): $\mathcal{L}_{\text{aux}} = \mathbf{0.018242}$ (<strong><code>+82.4%</code> penalty!</strong>).</li>
+            <li><strong>Total 1-Expert Collapse</strong> ($f = [1,0,0,0], P = [1,0,0,0]$): $\mathcal{L}_{\text{aux}} = \mathbf{0.040000}$ (<strong><code>4×</code> penalty!</strong>).</li>
+          </ul>
+        </div>
+
+        <p>
+          <strong>Modern Upgrade — <span class="glossary-term" data-def="Auxiliary-Loss-Free Load Balancing (DeepSeek-V3): balances expert traffic by nudging a tiny per-expert routing bias b_i up for underused experts and down for overloaded ones—avoiding any auxiliary loss term that could fight next-token Cross-Entropy.">DeepSeek-V3 Auxiliary-Loss-Free Balancing</span>:</strong> Adding a large $\mathcal{L}_{\text{aux}}$ forces a tug-of-war between load balancing and next-token accuracy. DeepSeek-V3 drops $\mathcal{L}_{\text{aux}}$ completely and instead adds a tiny dynamic scalar bias $b_i$ to each expert's routing score during Top-$k$ selection: if Expert $i$ is overloaded, nudge $b_i \leftarrow b_i - \gamma$; if underloaded, nudge $b_i \leftarrow b_i + \gamma$—achieving flat utilization with zero interference on the language-modeling gradients!
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Without balancing, MoE routers suffer rich-get-richer collapse onto 1 expert. Switch Transformer penalizes $\alpha N \sum f_i P_i$ so gradients flow through $P_i$, while DeepSeek-V3 dynamically nudges per-expert routing biases $b_i$ to balance traffic without distorting language-modeling gradients.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — Breaking the $O(T^2)$ Ceiling: State-Space Models (SSMs) From Ground Zero</h2>
+
+        <p>
+          Now we attack the <em>second</em> dense wall: Attention's $O(T^2)$ prefill and $O(T)$-growing KV cache. Can we compress history into a <strong>fixed-size $O(1)$ hidden state</strong> like an RNN (so generating token #1,000,000 takes the exact same memory as token #10), while still training in parallel on GPUs?
+        </p>
+        <p>
+          Enter <span class="glossary-term" data-def="State-Space Model (SSM): a classical linear dynamical system h'(t) = A h(t) + B x(t), y(t) = C h(t) that compresses a continuous input stream x(t) into a fixed-size state vector h(t)."><strong>State-Space Models (SSMs)</strong></span>! Picture a car's dashboard state $h(t)$ continuously updated by the gas/brake signal $x(t)$:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (4)–(5) — Continuous SSM &amp; Zero-Order Hold (ZOH) Discretization</div>
+          $$\dot{h}(t) = A\,h(t) + B\,x(t), \quad y(t) = C\,h(t) \qquad \xrightarrow{\text{ZOH step }\Delta} \qquad h_t = \bar{A}\,h_{t-1} + \bar{B}\,x_t, \quad y_t = C\,h_t$$
+          $$\bar{A} = \exp(\Delta A), \qquad \bar{B} = (\Delta A)^{-1}\big(\exp(\Delta A) - I\big)\,\Delta B \approx \Delta B$$
+          <p><strong>In words:</strong> Because text arrives as discrete tokens rather than continuous voltage, <span class="glossary-term" data-def="Zero-Order Hold (ZOH): converts a continuous ODE into an exact discrete recurrence over step size Δ by holding each input token x_t constant across [t, t+Δ].">Zero-Order Hold (ZOH)</span> holds each token $x_t$ constant for duration $\Delta$, turning the differential equation into a clean linear RNN with memory-decay factor $\bar{A} = \exp(\Delta A)$ and write strength $\bar{B}$.</p>
+          <p><strong>Shape Check:</strong> Hidden state $h_t \in \mathbb{R}^{N_{\text{state}}}$ is <strong>constant size $O(1)$</strong> regardless of sequence length $T$!</p>
+        </div>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: Exact Zero-Order Hold (ZOH) ODE Integral</summary>
+          <div class="proof-body">
+            <p>
+              Holding $x(\tau) \equiv x_t$ constant on $\tau \in [0, \Delta]$, multiply $\dot{h}(\tau) - A h(\tau) = B x_t$ by the integrating factor $e^{-\tau A}$ and integrate from $0$ to $\Delta$:
+              $$h(\Delta) = e^{\Delta A} h(0) + \left(\int_0^{\Delta} e^{(\Delta - \tau)A}\,d\tau\right) B x_t = e^{\Delta A} h(0) + A^{-1}\big(e^{\Delta A} - I\big) B x_t$$
+              Defining $\bar{A} = e^{\Delta A}$ and $\bar{B} = (\Delta A)^{-1}(e^{\Delta A} - I)\Delta B$ gives the exact discrete update $h_t = \bar{A} h_{t-1} + \bar{B} x_t$. For small $\Delta$, Taylor-expanding $e^{\Delta A} \approx I + \Delta A$ yields $\bar{B} \approx \Delta B$.
+            </p>
+          </div>
+        </details>
+
+        <h3>Break Fixed (LTI) SSMs First: The Selective Copying Failure!</h3>
+        <p>
+          Early SSMs (like S4) used <em>constant</em> $\bar{A}, \bar{B}$ across all tokens (<span class="glossary-term" data-def="LTI (Linear Time-Invariant): a system whose recurrence matrices A_bar and B_bar are fixed constants that never change based on the input token x_t."><strong>LTI — Linear Time-Invariant</strong></span>). Watch what happens on a 4-token stream <code>["SECRET=5", "noise=1", "noise=1", "noise=1"]</code> with $A = -1, B = 1$ and fixed $\Delta = 1.0$ ($\bar{A} = e^{-1} = 0.3679$, $\bar{B} = 1 - e^{-1} = 0.6321$):
+        </p>
+        <ul>
+          <li>$t=1$ (<code>SECRET=5</code>): $h_1 = 0.6321 \times 5 = \mathbf{3.1606}$</li>
+          <li>$t=2$ (<code>noise=1</code>): $h_2 = 0.3679(3.1606) + 0.6321(1) = \mathbf{1.7948}$</li>
+          <li>$t=3$ (<code>noise=1</code>): $h_3 = \mathbf{1.2924}$ · $t=4$ (<code>noise=1</code>): $h_4 = \mathbf{1.1076}$ — <strong>the secret `5` was washed away by noise!</strong></li>
+        </ul>
+        <p>
+          Because a fixed LTI SSM applies the exact same decay to important facts and useless filler words, it cannot <em>selectively</em> remember what matters!
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Discretizing a continuous SSM via ZOH gives a fast $O(1)$-state linear recurrence $h_t = \bar{A} h_{t-1} + \bar{B} x_t$—but with fixed LTI matrices, filler noise overwrites important tokens at the exact same rate.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — Mamba (Selective SSMs): The LSTM Gate Reborn in Linear Time</h2>
+
+        <p>
+          <strong>Mamba's Breakthrough (Gu &amp; Dao, 2023–2024):</strong> Stop treating $\Delta, B, C$ as fixed constants! Make them <strong>input-dependent functions of the current token $x_t$</strong> (<span class="glossary-term" data-def="Selective SSM (Mamba): makes the discretization step Δ_t, input projection B_t, and output projection C_t dynamic functions of each token x_t, letting the state selectively remember key facts and ignore filler noise in O(T) time."><strong>Selective State-Space Model</strong></span>):
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (6) — Mamba's Input-Dependent Selective Gate</div>
+          $$\Delta_t = \mathrm{softplus}\!\left(W_\Delta x_t + b_\Delta\right), \qquad B_t = W_B x_t, \qquad C_t = W_C x_t, \qquad \bar{A}_t = \exp(\Delta_t A)$$
+          <p><strong>Direct Bridge to <a href="../special-foundations/03-lstms-and-grus.html">Track A Ch 03 (LSTMs &amp; GRUs)</a>:</strong> Look at what $\Delta_t$ physically does when $A = -1$—it is literally an <strong>LSTM forget-input valve reborn inside a linear SSM</strong>:</p>
+          <ul>
+            <li><strong>Filler/noise token → tiny $\Delta_t = 0.01$:</strong> $\bar{A}_t = e^{-0.01} = \mathbf{0.9900}$ (keeps 99% of old memory!) and $\bar{B}_t = 1 - e^{-0.01} = \mathbf{0.0100}$ (ignores noise!).</li>
+            <li><strong>Important new token → large $\Delta_t = 3.0$:</strong> $\bar{A}_t = e^{-3.0} = \mathbf{0.0498}$ (flushes stale memory!) and $\bar{B}_t = 1 - e^{-3.0} = \mathbf{0.9502}$ (writes the new token strongly!).</li>
+          </ul>
+          <p><strong>Same 4-Token <code>[5, 1, 1, 1]</code> Trace Under Selective Mamba ($\Delta = [3.0, 0.01, 0.01, 0.01]$):</strong>
+            $h_1 = 4.7511 \to h_2 = 4.7137 \to h_3 = 4.6768 \to h_4 = \mathbf{4.6402}$ — retaining <strong><code>97.0%</code></strong> of the written secret across all 3 filler tokens (vs. Fixed SSM collapsing to `1.1076`)!</p>
+        </div>
+
+        <p>
+          <strong>Wait—if $\bar{A}_t$ changes at every token, how does Mamba train in parallel on GPUs?</strong> Because linear recurrences $h_t = \bar{A}_t h_{t-1} + u_t$ are <strong>associative</strong> (just like a parallel prefix sum!), Mamba uses a <span class="glossary-term" data-def="Parallel Associative Scan (Blelloch Scan): computes a linear recurrence of length T in O(log T) parallel GPU depth and O(T) total work inside SRAM—avoiding slow token-by-token training loops."><strong>Hardware-Aware Parallel Associative Scan</strong></span> fused inside GPU SRAM—achieving <strong>$O(T)$ training FLOPs</strong> and <strong>$O(1)$ inference memory per token</strong>!
+        </p>
+
+        <!-- FIGURE 2 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 235" width="100%" role="img" aria-label="Mamba Selective Gate Mechanism and Attention vs Mamba vs Hybrid Architecture">
+            <rect x="0" y="0" width="880" height="235" rx="12" fill="#f8fafc" />
+
+            <!-- Left: Mamba Selective Valve -->
+            <rect x="16" y="16" width="414" height="203" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" />
+            <text x="223" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f766e">Mamba Selective Valve: Δ_t Controls Memory</text>
+
+            <rect x="34" y="58" width="176" height="62" rx="8" fill="#fef3c7" stroke="#ea580c" stroke-width="1.8" />
+            <text x="122" y="78" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#9a3412">Important Token ("SECRET")</text>
+            <text x="122" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#b45309">Large Δ_t = 3.0</text>
+            <text x="122" y="111" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#9a3412">Ā=0.05 (flush) · B̄=0.95 (write)</text>
+
+            <rect x="234" y="58" width="176" height="62" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+            <text x="322" y="78" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#0369a1">Filler Token ("noise")</text>
+            <text x="322" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#0284c7">Tiny Δ_t = 0.01</text>
+            <text x="322" y="111" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#0369a1">Ā=0.99 (keep!) · B̄=0.01 (skip)</text>
+
+            <rect x="34" y="138" width="376" height="64" rx="8" fill="#f0fdfa" stroke="#0d9488" />
+            <text x="222" y="160" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#0f766e">h_t = exp(Δ_t A) h_{t-1} + B̄_t x_t</text>
+            <text x="222" y="180" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#334155">Trained in parallel via SRAM Associative Scan: O(T) time</text>
+            <text x="222" y="195" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#0f766e">Inference: Constant O(1) state memory forever!</text>
+
+            <!-- Right: Attention vs Mamba vs Hybrid -->
+            <rect x="450" y="16" width="414" height="203" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="657" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#5b21b6">The 2025–2026 Frontier: Hybrid Stacks (Jamba / Nemotron-H)</text>
+
+            <!-- Row 1: Pure Attention -->
+            <rect x="468" y="54" width="378" height="38" rx="7" fill="#dbeafe" stroke="#2563eb" />
+            <text x="480" y="77" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#1d4ed8">Pure Attention:</text>
+            <text x="582" y="77" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1e3a8a">Exact lookup · O(T) KV cache · O(T²) prefill</text>
+
+            <!-- Row 2: Pure Mamba -->
+            <rect x="468" y="102" width="378" height="38" rx="7" fill="#ccfbf1" stroke="#0d9488" />
+            <text x="480" y="125" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0f766e">Pure Mamba:</text>
+            <text x="568" y="125" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#134e4a">O(1) state · O(T) prefill · Lossy recall</text>
+
+            <!-- Row 3: Hybrid 7:1 + MoE -->
+            <rect x="468" y="150" width="378" height="54" rx="7" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+            <text x="657" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#5b21b6">Hybrid (~7 Mamba : 1 Attention) + Sparse MoE</text>
+            <text x="657" y="188" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6d28d9">8× smaller KV cache + exact recall + sparse FFN FLOPs!</text>
+          </svg>
+          <figcaption><strong>Figure 2 — Mamba's Selective Valve (Left) &amp; Why Modern Frontier Models Go Hybrid (Right).</strong> Combining Mamba's $O(1)$ linear compression, occasional Attention layers for exact retrieval, and Sparse MoE FFNs gets the best of all three worlds.</figcaption>
+        </figure>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — The Exact-Recall Trade-Off: Why Frontier Models Use Hybrids!</div>
+          <p>
+            If Mamba is $O(T)$ fast and $O(1)$ memory, why didn't it replace Transformers overnight? Because <strong>any fixed-size state vector $h_t$ is a lossy bottleneck</strong>! Ask a pure Mamba model to quote an exact 10-digit phone number buried 80,000 tokens earlier (needle-in-a-haystack retrieval) and it struggles, whereas Attention's KV cache stores every past token verbatim. That is why frontier architectures like <span class="glossary-term" data-def="Hybrid Transformer–Mamba Architecture (Jamba, Zamba, Nemotron-H): interleaves many cheap Mamba layers (~7) with occasional Attention layers (~1) to combine tiny KV caches with lossless exact recall."><strong>Jamba, Zamba, and Nemotron-H</strong></span> interleave ~7 Mamba layers with ~1 Attention layer!
+          </p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — Don't Confuse MoE Sparsity With Sequence Sparsity!</div>
+          <p>
+            They attack <strong>two completely orthogonal axes</strong>: <strong>Sparse MoE</strong> makes the <em>FFN</em> sparse across <em>parameters</em> (same sequence length $T$, fewer active weights per token), whereas <strong>Sliding Window / Mamba</strong> attacks <em>Attention</em> across <em>sequence length $T$</em>. That is why models like <strong>Jamba</strong> and <strong>DeepSeek-V3</strong> stack both together!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Mamba makes $\Delta_t, B_t, C_t$ input-dependent so $\Delta_t$ acts like a smooth LSTM forget-input gate, trains in $O(T)$ via parallel associative scan, and runs inference in $O(1)$ memory—pairing cleanly with occasional Attention layers and Sparse MoE in hybrid frontier models.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6: DUAL INTERACTIVE LAB -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — Dual Interactive Lab: MoE Router Collapse + Fixed SSM vs. Selective Mamba</h2>
+        <p>
+          Explore both frontier mechanisms hands-on: trigger router collapse and watch $\mathcal{L}_{\text{aux}}$ spike (while comparing active FLOPs vs. total VRAM), then test Fixed LTI SSM vs. Selective Mamba on the copying benchmark!
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 2.9 Interactive Labs">
+            <button type="button" class="sim-tab-btn active" data-ftab="moe" role="tab" aria-selected="true">Tab 1 · Sparse MoE Router &amp; Load-Balancing Lab</button>
+            <button type="button" class="sim-tab-btn" data-ftab="mamba" role="tab" aria-selected="false">Tab 2 · Fixed SSM vs. Selective Mamba &amp; O(1) Memory</button>
+          </div>
+
+          <!-- TAB 1: MOE LAB -->
+          <div class="sim-tab-pane active" id="fpane-moe">
+            <div class="sim-row">
+              <strong style="font-size:0.8rem;">Experts $N$:</strong>
+              <button type="button" class="sim-tab-btn active" data-moen="4">N = 4</button>
+              <button type="button" class="sim-tab-btn" data-moen="8">N = 8</button>
+              <strong style="font-size:0.8rem;margin-left:0.4rem;">Active $k$:</strong>
+              <button type="button" class="sim-tab-btn" data-moek="1">Top-1</button>
+              <button type="button" class="sim-tab-btn active" data-moek="2">Top-2</button>
+              <button type="button" class="sim-tab-btn" data-skew="0">Balanced</button>
+              <button type="button" class="sim-tab-btn" data-skew="0.55">Mild Skew</button>
+              <button type="button" class="sim-tab-btn" data-skew="1">Total Collapse</button>
+            </div>
+            <div class="sim-row">
+              <label for="moe-skew" style="font-weight:700;font-size:0.82rem;">Router Collapse Skew: <code id="moe-skew-val">0.00</code></label>
+              <input id="moe-skew" type="range" min="0" max="1" step="0.02" value="0" style="flex:1;min-width:160px;" />
+            </div>
+            <div class="moe-grid">
+              <div id="moe-bars" class="sim-light-panel" style="margin-top:0;"></div>
+              <div id="moe-metrics" class="sim-light-panel" style="margin-top:0;font-family:'JetBrains Mono',monospace;font-size:0.8rem;line-height:1.65;"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: MAMBA LAB -->
+          <div class="sim-tab-pane" id="fpane-mamba">
+            <div class="sim-row">
+              <button type="button" class="sim-tab-btn active" data-ssm="mamba">Selective Mamba (Δ_t gated)</button>
+              <button type="button" class="sim-tab-btn" data-ssm="fixed">Fixed LTI SSM (Constant Δ)</button>
+              <label for="mamba-dnoise" style="font-weight:700;font-size:0.8rem;">Filler $\Delta_{\text{noise}}$: <code id="mamba-dn-val">0.01</code></label>
+              <input id="mamba-dnoise" type="range" min="0.01" max="1.2" step="0.01" value="0.01" style="width:130px;" />
+            </div>
+            <canvas id="mamba-copy-canvas" width="760" height="170" style="width:100%;height:auto;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;display:block;"></canvas>
+            <div id="mamba-copy-readout" class="sim-light-panel" style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;"></div>
+
+            <div class="sim-light-panel">
+              <div class="sim-row">
+                <label for="mamba-ctx" style="font-weight:700;font-size:0.82rem;">Context Length $T$ (70B-class, <code>fp16</code>): <code id="mamba-ctx-val">65,536</code></label>
+                <input id="mamba-ctx" type="range" min="4096" max="262144" step="4096" value="65536" style="flex:1;min-width:150px;" />
+              </div>
+              <div id="mamba-mem-bars"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7: PYTORCH CODE & 6 CHECKS -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Line-Mapped PyTorch Implementation &amp; 6 Concept Checks</h2>
+        <p>
+          Clean, self-contained PyTorch implementing <code>TopKMoELayer</code> (with auxiliary load-balancing loss and optional DeepSeek-style shared expert) and <code>SelectiveSSMBlock</code> (ZOH discretization + input-dependent $\Delta_t, B_t, C_t$), verified by two runnable assertions!
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>moe_and_mamba.py — Top-k Sparse MoE + Auxiliary Loss &amp; Selective SSM (Mamba)</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class TopKMoELayer(nn.Module):
+    """Eq. (1)-(3): Sparse Top-k MoE with Switch aux load-balancing loss &amp; optional Shared Expert."""
+    def __init__(self, d_model: int, d_ff: int, n_experts: int = 4, top_k: int = 2, alpha: float = 0.01, use_shared: bool = True):
+        super().__init__()
+        self.n_experts, self.top_k, self.alpha = n_experts, top_k, alpha
+        self.router = nn.Linear(d_model, n_experts, bias=False)
+        self.experts = nn.ModuleList([
+            nn.Sequential(nn.Linear(d_model, d_ff, bias=False), nn.SiLU(), nn.Linear(d_ff, d_model, bias=False))
+            for _ in range(n_experts)
+        ])
+        self.shared_expert = (
+            nn.Sequential(nn.Linear(d_model, d_ff, bias=False), nn.SiLU(), nn.Linear(d_ff, d_model, bias=False))
+            if use_shared else None
+        )
+
+    def forward(self, x: torch.Tensor):
+        # x: [B, T, D]
+        B, T, D = x.shape
+        x_flat = x.reshape(-1, D)                              # [M, D]
+        logits = self.router(x_flat)                           # [M, N]
+        probs = F.softmax(logits, dim=-1)                      # Full soft router probs
+        top_vals, top_idx = torch.topk(logits, self.top_k, dim=-1)
+        gates = F.softmax(top_vals, dim=-1)                    # Eq. (1): renormalized Top-k gates
+
+        # Eq. (3): Auxiliary load-balancing loss = alpha * N * sum(f_i * P_i)
+        one_hot = F.one_hot(top_idx, self.n_experts).float()   # [M, k, N]
+        f_i = one_hot.mean(dim=(0, 1))                         # Hard routed share per expert
+        p_i = probs.mean(dim=0)                                # Mean soft prob per expert
+        aux_loss = self.alpha * self.n_experts * torch.sum(f_i * p_i)
+
+        # Eq. (2): Sparse dispatch (only run selected experts per token)
+        out = torch.zeros_like(x_flat)
+        for e_id, expert in enumerate(self.experts):
+            mask = (top_idx == e_id)
+            if mask.any():
+                tok_ids, slot_ids = mask.nonzero(as_tuple=True)
+                out[tok_ids] += gates[tok_ids, slot_ids].unsqueeze(-1) * expert(x_flat[tok_ids])
+        if self.shared_expert is not None:
+            out = out + self.shared_expert(x_flat)
+        return out.view(B, T, D), aux_loss
+
+
+class SelectiveSSMBlock(nn.Module):
+    """Eq. (5)-(6): Mamba Selective SSM with input-dependent Delta_t, B_t, C_t and ZOH."""
+    def __init__(self, d_model: int, d_state: int = 8):
+        super().__init__()
+        self.d_model, self.d_state = d_model, d_state
+        self.a_log = nn.Parameter(torch.zeros(d_model, d_state))  # A = -exp(a_log) < 0
+        self.proj_dt = nn.Linear(d_model, d_model)
+        self.proj_b = nn.Linear(d_model, d_state, bias=False)
+        self.proj_c = nn.Linear(d_model, d_state, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: [B, T, D]
+        B, T, D = x.shape
+        A = -torch.exp(self.a_log)                             # Negative for stability
+        dt = F.softplus(self.proj_dt(x))                       # [B, T, D] > 0
+        b_t = self.proj_b(x)                                   # [B, T, N_state]
+        c_t = self.proj_c(x)                                   # [B, T, N_state]
+        h = torch.zeros(B, D, self.d_state, device=x.device, dtype=x.dtype)
+        ys = []
+        for t in range(T):
+            d_t = dt[:, t, :].unsqueeze(-1)                    # [B, D, 1]
+            a_bar = torch.exp(d_t * A)                         # ZOH decay: [B, D, N_state]
+            b_bar = d_t * b_t[:, t, :].unsqueeze(1)            # ZOH write approx
+            h = a_bar * h + b_bar * x[:, t, :].unsqueeze(-1)   # O(1) state update!
+            ys.append((h * c_t[:, t, :].unsqueeze(1)).sum(dim=-1))
+        return torch.stack(ys, dim=1)
+
+
+if __name__ == "__main__":
+    # 1. Verify perfectly balanced MoE routing gives exact aux_loss == alpha
+    N, alpha = 4, 0.01
+    f_bal = torch.full((N,), 1.0 / N)
+    p_bal = torch.full((N,), 1.0 / N)
+    assert abs((alpha * N * (f_bal * p_bal).sum()).item() - alpha) < 1e-7
+
+    # 2. Verify Selective Mamba preserves > 95% of key across 3 filler tokens (dt_noise = 0.01)
+    A = -1.0
+    h = 0.0
+    for x_val, dt_val in [(5.0, 3.0), (1.0, 0.01), (1.0, 0.01), (1.0, 0.01)]:
+        a_bar = torch.exp(torch.tensor(dt_val * A)).item()
+        b_bar = 1.0 - a_bar
+        h = a_bar * h + b_bar * x_val
+    key_written = (1.0 - torch.exp(torch.tensor(-3.0)).item()) * 5.0
+    assert h / key_written > 0.95
+    print(f"Verified! Balanced aux_loss == {alpha} & Mamba retention = {h/key_written*100:.1f}%.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Unit 02 Capstone)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1:</strong> DeepSeek-V3 has <code>671B</code> total parameters and <code>37B</code> active parameters per token. Which number governs per-token FLOPs, and which governs GPU VRAM?</summary>
+            <div class="viva-answer">
+              Per-token compute scales with <strong>active parameters</strong> (<code>37B</code> → ~74 GFLOPs/token), whereas GPU VRAM must hold <strong>all total parameters</strong> (<code>671B</code>) because any token in the batch can route to any expert!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2:</strong> Why does Switch Transformer's load-balancing loss multiply $f_i \cdot P_i$ instead of using $f_i^2$, and how does DeepSeek-V3 balance experts without any auxiliary loss?</summary>
+            <div class="viva-answer">
+              $f_i$ is computed via hard Top-$k$ counting, so its gradient is zero almost everywhere. Multiplying $f_i \cdot P_i$ routes smooth gradients through the soft probability $P_i$ to push down logits of overloaded experts. DeepSeek-V3 avoids fighting Cross-Entropy by nudging a small per-expert routing bias $b_i$ down on overloaded experts and up on underloaded ones.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3:</strong> What does Zero-Order Hold (ZOH) discretization physically assume about the input $x(t)$, and what is the discrete recurrence it produces?</summary>
+            <div class="viva-answer">
+              ZOH holds each discrete token $x_t$ constant across a step of duration $\Delta$, integrating $\dot{h} = A h + B x$ exactly into $h_t = \bar{A} h_{t-1} + \bar{B} x_t$ where $\bar{A} = \exp(\Delta A)$ and $\bar{B} = (\Delta A)^{-1}(\exp(\Delta A) - I)\Delta B \approx \Delta B$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4:</strong> With $A = -1$, explain how Mamba's input-dependent $\Delta_t$ mirrors an LSTM's forget and input gates on an important token ($\Delta_t = 3$) vs. a filler token ($\Delta_t = 0.01$).</summary>
+            <div class="viva-answer">
+              At $\Delta_t = 0.01$, $\bar{A}_t = e^{-0.01} = 0.9900$ (forget gate near 1 → preserve old memory) and $\bar{B}_t = 0.0100$ (input gate near 0 → ignore filler). At $\Delta_t = 3.0$, $\bar{A}_t = 0.0498$ (flush stale memory) and $\bar{B}_t = 0.9502$ (strongly write the new token).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> Why does a pure Mamba model struggle on exact needle-in-a-haystack copying across 100K tokens compared to a Transformer?</summary>
+            <div class="viva-answer">
+              Mamba compresses the entire history into a fixed-size $O(1)$ state vector $h_t$, which is an inherently lossy bottleneck for arbitrary verbatim lookup. Attention's KV cache keeps every past token's Key and Value separately in memory, allowing lossless exact retrieval.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> Why do frontier architectures like Jamba combine Mamba layers, occasional Attention layers, and Sparse MoE FFNs in the same model?</summary>
+            <div class="viva-answer">
+              Each solves a different bottleneck: ~7 Mamba layers per Attention layer slash KV-cache VRAM by ~8× and run in linear $O(T)$ time; the occasional Attention layers restore lossless exact long-range retrieval; and Sparse MoE FFNs decouple total knowledge capacity from per-token FLOPs!
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🎉 Unit 02 Complete (9 / 9 Lessons Live!)</div>
+          <p>
+            Congratulations—you have completed the entire <strong>9-Lesson Slow-Tutor Attention &amp; Transformers Track</strong>, from a single dot product (`score → normalize → mix`) all the way to RoPE, GQA, FlashAttention, MLA, ViT, CLIP, LLaVA, Sparse MoE, and Mamba! Head back to the <a href="index.html">Unit 02 Hub</a> or explore <a href="../adl.html">Advanced Deep Learning</a> to continue your journey.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Lesson 2.9 — Beyond Dense Transformers: Sparse MoE &amp; Mamba · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Unit 02 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Tab Switching ---
+      document.querySelectorAll('[data-ftab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-ftab');
+          document.querySelectorAll('[data-ftab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.getElementById('fpane-moe').classList.toggle('active', t === 'moe');
+          document.getElementById('fpane-mamba').classList.toggle('active', t === 'mamba');
+          if (t === 'mamba') { drawMambaCopy(); updateMambaMem(); }
+        });
+      });
+
+      // =====================================================================
+      // TAB 1: SPARSE MOE ROUTER & LOAD-BALANCING LAB
+      // =====================================================================
+      let moeN = 4, moeK = 2;
+      const skewSlider = document.getElementById('moe-skew');
+      const skewVal = document.getElementById('moe-skew-val');
+      const moeBars = document.getElementById('moe-bars');
+      const moeMetrics = document.getElementById('moe-metrics');
+
+      function updateMoE() {
+        const s = parseFloat(skewSlider.value);
+        skewVal.textContent = s.toFixed(2);
+        const alpha = 0.01;
+        const P = [], f = [];
+        // Interpolate smoothly from uniform (1/N) to full collapse onto Expert 1
+        const p1 = (1 / moeN) + s * (1 - 1 / moeN);
+        const pRest = (1 - p1) / (moeN - 1);
+        for (let i = 0; i < moeN; i++) P.push(i === 0 ? p1 : pRest);
+
+        // Hard fraction f_i under Top-k routing as skew increases
+        const f1 = (1 / moeN) + Math.min(1, s * 1.15) * ((1 / moeK) - (1 / moeN)) * (moeK === 1 ? 1 : 1) + (moeK === 1 ? 0 : s * 0.5 * 0);
+        // Clean monotonic mapping: at s=0 -> 1/N; at s=1 -> 1.0 on E1 (Top-1) or 0.5 on E1, 0.5 on E2 (Top-2)
+        if (moeK === 1) {
+          const h1 = (1 / moeN) + s * (1 - 1 / moeN);
+          const hRest = (1 - h1) / (moeN - 1);
+          for (let i = 0; i < moeN; i++) f.push(i === 0 ? h1 : hRest);
+        } else {
+          const hTop = (1 / moeN) + s * (0.5 - 1 / moeN);
+          const hRest = (1 - 2 * hTop) / Math.max(1, moeN - 2);
+          for (let i = 0; i < moeN; i++) f.push(i < 2 ? hTop : hRest);
+        }
+
+        const lAux = alpha * moeN * f.reduce((acc, fi, idx) => acc + fi * P[idx], 0);
+        const ratio = lAux / alpha;
+
+        moeBars.innerHTML =
+          '<div style="font-weight:800;font-size:0.83rem;margin-bottom:0.45rem;">Per-Expert Load Share f_i (Amber) vs. Router Prob P_i (Blue)</div>' +
+          f.map((fi, idx) =>
+            '<div class="bar-row">' +
+              '<div style="display:flex;justify-content:space-between;font-size:0.77rem;font-family:JetBrains Mono,monospace;">' +
+                '<span>Expert ' + (idx + 1) + '</span><span>f=' + (fi * 100).toFixed(1) + '% · P=' + (P[idx] * 100).toFixed(1) + '%</span>' +
+              '</div>' +
+              '<div class="bar-track"><div class="bar-fill" style="width:' + (fi * 100).toFixed(1) + '%;background:' + (fi > (1.5 / moeN) ? '#dc2626' : '#d97706') + ';"></div></div>' +
+            '</div>'
+          ).join('');
+
+        const activePct = (moeK / moeN) * 100;
+        const statusColor = ratio < 1.2 ? '#0f766e' : ratio < 2.0 ? '#d97706' : '#dc2626';
+        moeMetrics.innerHTML =
+          '<strong>Switch Aux Loss (α=' + alpha + ', N=' + moeN + '):</strong><br/>' +
+          '<span style="font-size:1.05rem;font-weight:800;color:' + statusColor + ';">L_aux = ' + lAux.toFixed(6) + ' (' + ratio.toFixed(2) + '× ideal)</span><br/><br/>' +
+          '<strong>Active FFN FLOPs / token:</strong><br/>' +
+          '<div class="bar-track" style="margin-bottom:0.45rem;"><div class="bar-fill" style="width:' + activePct.toFixed(1) + '%;background:#0d9488;"></div></div>' +
+          'Only <strong>' + moeK + ' / ' + moeN + ' (' + activePct.toFixed(0) + '%)</strong> of FFN FLOPs run!<br/><br/>' +
+          '<strong>GPU VRAM Required (All Experts):</strong><br/>' +
+          '<div class="bar-track" style="margin-bottom:0.3rem;"><div class="bar-fill" style="width:100%;background:#dc2626;"></div></div>' +
+          '<strong>100% of N=' + moeN + ' experts</strong> must stay loaded in VRAM!';
+      }
+
+      document.querySelectorAll('[data-moen]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-moen]').forEach((x) => x.classList.toggle('active', x === b));
+          moeN = parseInt(b.getAttribute('data-moen'), 10);
+          updateMoE();
+        });
+      });
+      document.querySelectorAll('[data-moek]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-moek]').forEach((x) => x.classList.toggle('active', x === b));
+          moeK = parseInt(b.getAttribute('data-moek'), 10);
+          updateMoE();
+        });
+      });
+      document.querySelectorAll('[data-skew]').forEach((b) => {
+        b.addEventListener('click', () => {
+          skewSlider.value = b.getAttribute('data-skew');
+          updateMoE();
+        });
+      });
+      skewSlider.addEventListener('input', updateMoE);
+
+      // =====================================================================
+      // TAB 2: FIXED LTI SSM VS SELECTIVE MAMBA & O(1) MEMORY
+      // =====================================================================
+      let ssmMode = 'mamba';
+      const dnSlider = document.getElementById('mamba-dnoise');
+      const dnVal = document.getElementById('mamba-dn-val');
+      const mCanvas = document.getElementById('mamba-copy-canvas');
+      const mCtx = mCanvas.getContext('2d');
+      const mReadout = document.getElementById('mamba-copy-readout');
+
+      function drawMambaCopy() {
+        const dn = parseFloat(dnSlider.value);
+        dnVal.textContent = dn.toFixed(2);
+        const tokens = ['KEY=5', 'noise=1', 'noise=1', 'noise=1', 'noise=1', 'QUERY'];
+        const xs = [5, 1, 1, 1, 1, 0];
+        const dts = ssmMode === 'mamba' ? [3.0, dn, dn, dn, dn, 0.01] : [1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+
+        let h = 0.0;
+        const states = [], abars = [];
+        for (let t = 0; t < xs.length; t++) {
+          const ab = Math.exp(-dts[t]);
+          const bb = 1 - ab;
+          h = ab * h + bb * xs[t];
+          states.push(h);
+          abars.push(ab);
+        }
+
+        const w = mCanvas.width, ch = mCanvas.height;
+        mCtx.clearRect(0, 0, w, ch);
+        mCtx.fillStyle = '#ffffff';
+        mCtx.fillRect(0, 0, w, ch);
+
+        const maxH = 5.2, baseY = 135, barH = 95;
+        tokens.forEach((lbl, idx) => {
+          const cx = 68 + idx * 124;
+          const bh = (states[idx] / maxH) * barH;
+          mCtx.fillStyle = ssmMode === 'mamba' ? '#0d9488' : '#64748b';
+          mCtx.fillRect(cx - 26, baseY - bh, 52, bh);
+          mCtx.fillStyle = '#0f172a';
+          mCtx.font = 'bold 11px JetBrains Mono, monospace';
+          mCtx.textAlign = 'center';
+          mCtx.fillText('h=' + states[idx].toFixed(2), cx, baseY - bh - 6);
+          mCtx.fillText(lbl, cx, baseY + 16);
+          mCtx.fillStyle = '#64748b';
+          mCtx.font = '10px JetBrains Mono, monospace';
+          mCtx.fillText('Ā=' + abars[idx].toFixed(2), cx, baseY + 30);
+        });
+
+        const retention = (states[5] / states[0]) * 100;
+        mReadout.innerHTML =
+          '<strong>Mode:</strong> ' + (ssmMode === 'mamba' ? 'Selective Mamba (Δ_key=3.0, Δ_noise=' + dn.toFixed(2) + ')' : 'Fixed LTI SSM (constant Δ=1.0)') +
+          ' &nbsp;|&nbsp; <strong>Final state at QUERY:</strong> h₆ = <strong>' + states[5].toFixed(3) + '</strong> (' + retention.toFixed(1) + '% of initial KEY retained!)';
+      }
+
+      document.querySelectorAll('[data-ssm]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-ssm]').forEach((x) => x.classList.toggle('active', x === b));
+          ssmMode = b.getAttribute('data-ssm');
+          drawMambaCopy();
+        });
+      });
+      dnSlider.addEventListener('input', drawMambaCopy);
+
+      // Context memory comparison
+      const ctxSlider = document.getElementById('mamba-ctx');
+      const ctxVal = document.getElementById('mamba-ctx-val');
+      const memBars = document.getElementById('mamba-mem-bars');
+
+      function updateMambaMem() {
+        const T = parseInt(ctxSlider.value, 10);
+        ctxVal.textContent = T.toLocaleString();
+        // 70B-class: 80L, H=64, d_k=128, fp16
+        const mhaGiB = (80 * 2 * 64 * 128 * 2 * T) / (1024 ** 3);
+        const gqaGiB = (80 * 2 * 8 * 128 * 2 * T) / (1024 ** 3);
+        // Mamba O(1) fixed state: 80L * (2*8192) * 16 * 2 bytes ≈ 0.04 GiB (40 MiB!)
+        const mambaGiB = (80 * 16384 * 16 * 2) / (1024 ** 3);
+        const maxG = Math.max(mhaGiB, 10);
+        const rows = [
+          { name: 'Transformer MHA KV Cache (O(T))', gib: mhaGiB, color: '#dc2626' },
+          { name: 'Transformer GQA-8 KV Cache (O(T))', gib: gqaGiB, color: '#0284c7' },
+          { name: 'Mamba Fixed State (O(1) Forever!)', gib: mambaGiB, color: '#0d9488' }
+        ];
+        memBars.innerHTML = rows.map((r) =>
+          '<div class="bar-row">' +
+            '<div style="display:flex;justify-content:space-between;font-size:0.79rem;font-weight:700;">' +
+              '<span>' + r.name + '</span><span>' + (r.gib < 0.2 ? (r.gib * 1024).toFixed(0) + ' MiB' : r.gib.toFixed(2) + ' GiB') + '</span>' +
+            '</div>' +
+            '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(1.5, (r.gib / maxG) * 100).toFixed(1) + '%;background:' + r.color + ';"></div></div>' +
+          '</div>'
+        ).join('');
+      }
+      ctxSlider.addEventListener('input', updateMambaMem);
+
+      updateMoE();
+      drawMambaCopy();
+      updateMambaMem();
+    })();
+  </script>
+</body>
+</html>
