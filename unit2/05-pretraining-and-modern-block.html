@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02 · Lesson 2.5: Pretraining, Three Families &amp; The Modern Block — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.46rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .timeline-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.65rem;
+      margin: 1rem 0 1.25rem;
+    }
+    .timeline-node {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-top: 3px solid var(--u2-from);
+      border-radius: 10px;
+      padding: 0.65rem 0.75rem;
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .timeline-year {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      font-size: 0.8rem;
+      color: var(--u2-from);
+      margin-bottom: 0.25rem;
+    }
+    .bpe-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 0.9rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .bpe-grid { grid-template-columns: 1fr; }
+    }
+    .bpe-textarea, .bpe-input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84rem;
+      padding: 0.55rem 0.7rem;
+    }
+    .bpe-word-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 0.45rem;
+    }
+    .bpe-count-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      min-width: 34px;
+    }
+    .bpe-tok {
+      display: inline-block;
+      padding: 0.16rem 0.45rem;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .bpe-tok.bpe-hot {
+      background: #ffedd5;
+      border-color: #ea580c;
+      color: #9a3412;
+      box-shadow: 0 0 0 1px rgba(234, 88, 12, 0.25);
+    }
+    .bpe-tok.bpe-merged {
+      background: #e0f2fe;
+      border-color: #0284c7;
+      color: #0c4a6e;
+    }
+    .bpe-stage {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+    }
+    .bpe-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.65rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: #334155;
+    }
+    .budget-bar-wrap {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.75rem;
+    }
+    .budget-bar-row {
+      margin-bottom: 0.65rem;
+    }
+    .budget-bar-track {
+      height: 22px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+      margin-top: 0.25rem;
+    }
+    .budget-bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.2s ease;
+    }
+  </style>
+</head>
+<body class="theme-unit2" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Unit 02</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 2.5 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. After 2017 &amp; BPE Tokenization</a></li>
+        <li><a href="#step-2">2. Pretraining, 3 Families &amp; SFT</a></li>
+        <li><a href="#step-3">3. Pre-LN &amp; Residual Stream</a></li>
+        <li><a href="#step-4">4. RMSNorm Without Centering</a></li>
+        <li><a href="#step-5">5. Gating, GELU/SiLU &amp; SwiGLU</a></li>
+        <li><a href="#step-6">6. Tied Embeddings &amp; Modern Recipe</a></li>
+        <li><a href="#step-7">7. Dual Interactive Lab</a></li>
+        <li><a href="#step-8">8. PyTorch Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 02 · Lesson 2.5</span>
+          <span class="meta-pill">Beyond-Textbook Slow-Tutor</span>
+          <span class="meta-pill">Part IV · §59–§71</span>
+        </div>
+        <h1>Pretraining, Three Families &amp; The Modern Block</h1>
+        <p class="chapter-abstract">
+          In <a href="04-decoder-cross-attention-and-kv-cache.html">Lesson 2.4</a>, we completed the 2017 Encoder–Decoder Transformer for supervised translation. Today we ask one clear question: <strong>what actually changed between the 2017 paper and modern LLMs like GPT, LLaMA, and DeepSeek?</strong> We walk step by step through subword tokenization (BPE), self-supervised pretraining across the three model families, Pre-LN residual streams, RMSNorm, SwiGLU gating, and tied embeddings—verifying every single number by hand before touching a line of PyTorch.
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Term Used in Lesson 2.5</summary>
+        <div class="warmup-col">
+          <p>Keep this open if any notation looks unfamiliar. Every symbol below is also re-explained in plain English the first time it appears.</p>
+          <ul>
+            <li><strong>$T, D, d_{\text{ff}}, N_{\text{vocab}}$</strong> — $T$ is sequence length (number of tokens), $D$ is hidden vector width (model dimension), $d_{\text{ff}}$ is the FFN intermediate hidden width, and $N_{\text{vocab}}$ is vocabulary size (number of token IDs).</li>
+            <li><strong>$\mathcal{P}$ and $|\mathcal{P}|$</strong> — The set of token positions chosen to be predicted in pretraining, and the count of positions in that set (e.g., $|\mathcal{P}| = 3$ masked slots in a 20-token BERT sentence).</li>
+            <li><strong>$\gamma$ (gamma) &amp; $\beta$ (beta)</strong> — Learnable per-feature scale ($\gamma \in \mathbb{R}^D$) and shift ($\beta \in \mathbb{R}^D$) parameters in normalization layers. RMSNorm keeps $\gamma$ and drops $\beta$.</li>
+            <li><strong>$\mathrm{sigmoid}(z) = \frac{1}{1+e^{-z}}$</strong> — Smooth S-shaped switch mapping any real number $z$ into $(0, 1)$, used as a soft dial for gating and inside SiLU.</li>
+            <li><strong>$\Phi(z)$</strong> — Standard normal Cumulative Distribution Function (CDF): the probability that a bell-curve sample ($\mu=0, \sigma=1$) is $\le z$. Used in $\mathrm{GELU}(x) = x\Phi(x)$.</li>
+            <li><strong>$\odot$ (Hadamard product)</strong> — Element-by-element multiplication of two vectors of identical shape: $[a_1, a_2] \odot [b_1, b_2] = [a_1 b_1, a_2 b_2]$.</li>
+            <li><strong>Role Color Key (Unit 02):</strong> <span style="color:#2563eb;font-weight:700;">Query = Blue</span> · <span style="color:#ea580c;font-weight:700;">Key / Target = Orange</span> · <span style="color:#0d9488;font-weight:700;">Value = Teal</span> · <span style="color:#3b82f6;font-weight:700;">Encoder = Steel Blue</span> · <span style="color:#7c3aed;font-weight:700;">Decoder / Weights = Violet</span> · <span style="color:#d97706;font-weight:700;">FFN / Gate = Amber</span> · <span style="color:#64748b;font-weight:700;">Masked = Hatched Grey</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — What Changed After 2017? &amp; Subword Tokenization (BPE)</h2>
+
+        <p>
+          At the end of <a href="04-decoder-cross-attention-and-kv-cache.html">Lesson 2.4</a>, we had a complete, working 2017 Transformer. Here is the most surprising fact in modern deep learning: <strong>almost every core building block from 2017 survived</strong>. Modern LLMs still compute $QK^\top/\sqrt{d_k}$, still pass vectors through residual additions, still normalize every token vector, and still apply a per-token FFN.
+        </p>
+        <p>
+          What changed was <em>how we chop text into tokens</em>, <em>how we train on trillions of unlabeled words instead of tiny translation pairs</em>, and <em>a handful of surgical upgrades inside each layer</em> that make 100-layer networks train smoothly and spend every parameter more effectively.
+        </p>
+
+        <div class="timeline-strip" aria-label="Transformer Evolution Timeline 2017 to 2025">
+          <div class="timeline-node">
+            <div class="timeline-year">2017</div>
+            Original <strong>Transformer</strong> (Vaswani et al.): Encoder–Decoder, Post-LN, ReLU FFN, supervised translation.
+          </div>
+          <div class="timeline-node">
+            <div class="timeline-year">2018</div>
+            <strong>GPT</strong> (decoder-only, next-token) &amp; <strong>BERT</strong> (encoder-only, masked LM) launch self-supervised pretraining.
+          </div>
+          <div class="timeline-node">
+            <div class="timeline-year">2019</div>
+            <strong>GPT-2</strong> (Pre-LN, byte-level BPE), <strong>T5</strong> (span corruption), <strong>RMSNorm</strong>, and Multi-Query Attention.
+          </div>
+          <div class="timeline-node">
+            <div class="timeline-year">2020–21</div>
+            <strong>GPT-3</strong> (in-context learning), <strong>SwiGLU</strong> (Shazeer), <strong>RoPE</strong> &amp; <strong>ALiBi</strong> relative positions.
+          </div>
+          <div class="timeline-node">
+            <div class="timeline-year">2023–25</div>
+            <strong>LLaMA 2/3, Mistral, DeepSeek</strong>: Pre-RMSNorm + SwiGLU + RoPE + GQA becomes the standard recipe.
+          </div>
+        </div>
+
+        <h3>Break Two Naive Tokenizers First</h3>
+        <p>
+          Before a Transformer can look up a single embedding row, it must turn raw text into a list of integer IDs. Two obvious ideas immediately come to mind—and both break catastrophically at web scale:
+        </p>
+        <div class="callout what-breaks">
+          <div class="callout-title">💥 Why Both Naive Tokenizers Fail</div>
+          <ul>
+            <li><strong>Naive Idea A — Whole-Word Vocabulary:</strong> Give every English word its own ID. On open web text (names, code, URLs, typos, plurals, prefixes like <code>"unfriendliest"</code>), the vocabulary explodes into millions of entries, wasting huge memory in the embedding table. Any unseen word crashes into a generic <code>&lt;UNK&gt;</code> (unknown) token—so the model literally cannot tell <code>"unfriendliest"</code> apart from <code>"xqzpt"</code>!</li>
+            <li><strong>Naive Idea B — Single Characters:</strong> Use only ~100 characters (<code>a–z, A–Z, 0–9</code>, punctuation). Now you never get <code>&lt;UNK&gt;</code>, <em>but</em> an average English word is ~5 characters long. Making sequences <strong>$5\times$ longer</strong> makes $O(T^2)$ self-attention <strong>$5^2 = 25\times$ more expensive</strong> and forces the model to spend lower layers just re-spelling words!</li>
+          </ul>
+        </div>
+
+        <h3>The Fix: Byte-Pair Encoding (BPE)</h3>
+        <p>
+          The clean middle ground is <span class="glossary-term" data-def="Subword tokenization splits text into frequent whole words while breaking rare or unseen words into reusable sub-pieces (like 'low' + 'est_').">subword tokenization</span>, and the workhorse algorithm is <span class="glossary-term" data-def="Byte-Pair Encoding (BPE): a greedy bottom-up compression algorithm that starts from characters (or bytes) and repeatedly merges the single most frequent adjacent pair into a new token.">Byte-Pair Encoding (BPE)</span> (Gage, 1994; Sennrich et al., 2016). Its rule fits in one sentence:
+        </p>
+        <div class="callout worked">
+          <div class="callout-title">BPE Training Rule (Greedy Pair Merging)</div>
+          <p>Start with every individual character (plus an end-of-word marker <code>_</code>) as a token. Repeat $k$ times: <strong>count every adjacent pair of symbols in the corpus, glue the single most frequent pair into one new symbol, and add it to the vocabulary.</strong></p>
+        </div>
+
+        <p>
+          Let's trace BPE by hand on the exact class corpus of 4 words with frequencies: <code>"low" × 5</code>, <code>"lower" × 2</code>, <code>"newest" × 6</code>, and <code>"widest" × 3</code>. We append an end-of-word marker <code>_</code> to each word so the tokenizer knows whether a piece ends a word (like <code>est_</code>) or sits in the middle.
+        </p>
+        <p>
+          <strong>Starting state:</strong> The 11 unique symbols are <code>{_, d, e, i, l, n, o, r, s, t, w}</code>. Total symbol length across the corpus is $5\times 4 + 2\times 6 + 6\times 7 + 3\times 7 = 20 + 12 + 42 + 21 = \mathbf{95}$ symbols. Now watch 6 merges unfold:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Merge</th>
+                <th>Pair Glued</th>
+                <th>Count</th>
+                <th>Why This Count?</th>
+                <th>Vocab</th>
+                <th>Corpus Len</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>1</strong></td><td><code>e + s → es</code></td><td><strong>9</strong></td><td><code>newest</code> (6) + <code>widest</code> (3)</td><td>12</td><td>86</td></tr>
+              <tr><td><strong>2</strong></td><td><code>es + t → est</code></td><td><strong>9</strong></td><td>same 9 occurrences</td><td>13</td><td>77</td></tr>
+              <tr><td><strong>3</strong></td><td><code>est + _ → est_</code></td><td><strong>9</strong></td><td><code>est</code> always ends those 9 words</td><td>14</td><td>68</td></tr>
+              <tr><td><strong>4</strong></td><td><code>l + o → lo</code></td><td><strong>7</strong></td><td><code>low</code> (5) + <code>lower</code> (2)</td><td>15</td><td>61</td></tr>
+              <tr><td><strong>5</strong></td><td><code>lo + w → low</code></td><td><strong>7</strong></td><td>same 7 occurrences</td><td>16</td><td>54</td></tr>
+              <tr><td><strong>6</strong></td><td><code>n + e → ne</code></td><td><strong>6</strong></td><td><code>newest</code> (6); ties with <code>e+w</code>, first pair wins</td><td><strong>17</strong></td><td><strong>48</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Look at what just happened in 6 tiny merges: the vocabulary grew modestly from <strong>11 → 17</strong> symbols, while the corpus shrank almost in half from <strong>95 → 48</strong> symbols! Even better, test two words <em>never seen during training</em> by replaying those exact 6 merge rules in order:
+        </p>
+        <ul>
+          <li><strong>Unseen word <code>"lowest"</code></strong> starts as <code>l o w e s t _</code> → merges <code>es→est→est_</code> and <code>lo→low</code> → <strong><code>[low, est_]</code></strong> (just 2 meaningful pieces!).</li>
+          <li><strong>Unseen word <code>"newer"</code></strong> starts as <code>n e w e r _</code> → merges <code>n+e→ne</code> → <strong><code>[ne, w, e, r, _]</code></strong> (falls back cleanly to smaller pieces—zero <code>&lt;UNK&gt;</code>!).</li>
+        </ul>
+
+        <p>
+          <strong>Byte-Level BPE (Zero <code>&lt;UNK&gt;</code> Forever):</strong> GPT-2 pushed this one clever step further: instead of starting from Unicode characters (which can still miss rare emoji or scripts), start from the <strong>256 raw UTF-8 byte values</strong>. Because every digital string on Earth is a sequence of bytes, <span class="glossary-term" data-def="Byte-Level BPE starts its base vocabulary from the 256 possible UTF-8 byte values rather than Unicode characters, guaranteeing any arbitrary text can be encoded with zero unknown (<UNK>) tokens.">Byte-Level BPE</span> eliminates <code>&lt;UNK&gt;</code> completely. Vocabulary size $N_{\text{vocab}}$ is then a pure engineering trade-off: GPT-2 chose <strong>50,257</strong>, while Llama 3 chose <strong>128,256</strong> (shorter sequences across code and multilingual text, at the cost of larger embedding tables).
+        </p>
+        <p>
+          <span class="meta-pill">Shape Check</span> Vocabulary size $N_{\text{vocab}}$ directly fixes the embedding table $E \in \mathbb{R}^{N_{\text{vocab}} \times D}$ and output projection $W_{\text{vocab}} \in \mathbb{R}^{D \times N_{\text{vocab}}}$. Larger $N_{\text{vocab}}$ shortens $T$ (faster attention) but inflates both tables—we will put an exact parameter number on this trade-off in Step 6.
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Whole-word tokenizers choke on unseen words (<code>&lt;UNK&gt;</code>), while character tokenizers make sequences $5\times$ longer and attention $25\times$ slower. BPE greedily glues frequent adjacent pairs so common words become single tokens while rare words gracefully split into reusable subwords—and Byte-Level BPE starts from 256 UTF-8 bytes so <code>&lt;UNK&gt;</code> vanishes forever.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — Self-Supervised Pretraining, The Three Families &amp; SFT</h2>
+
+        <h3>Break the Supervised Bottleneck First</h3>
+        <p>
+          Our 2017 model in Lesson 2.4 learned from human-translated English→French pairs. High-quality labeled pairs are expensive and scarce, so a model trained only on them sees a tiny slice of human language. Raw, unlabeled text on the web, books, and codebases, however, is practically infinite.
+        </p>
+        <p>
+          <span class="glossary-term" data-def="Self-Supervised Pretraining creates training labels automatically from raw unlabeled text by hiding part of a sequence and asking the model to predict the hidden tokens from the visible context.">Self-supervised pretraining</span> breaks the bottleneck with a simple trick: <strong>hide pieces of raw text and train the Transformer to fill them back in</strong> using the exact Cross-Entropy loss from Lesson 2.4:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1) — Universal Self-Supervised Pretraining Loss</div>
+          $$\mathcal{L}_{\text{pretrain}} = -\frac{1}{|\mathcal{P}|} \sum_{t \in \mathcal{P}} \log P\!\left(x_t \mid \text{visible context}\right)$$
+          <p><strong>In words:</strong> Average the cross-entropy surprise over every position $t$ you chose to hide ($\mathcal{P}$), conditioned only on whatever context the model is allowed to see.</p>
+          <p><strong>Numbers:</strong> If $|\mathcal{P}|=3$ hidden slots get true-token probabilities $[0.6, 0.25, 0.1]$, the loss is $\frac{1}{3}(-\log 0.6 - \log 0.25 - \log 0.1) = \frac{1}{3}(0.5108 + 1.3863 + 2.3026) = \mathbf{1.3999}$.</p>
+          <p><strong>Shape Check:</strong> Logits at predicted slots have shape $|\mathcal{P}| \times N_{\text{vocab}}$; the loss $\mathcal{L}_{\text{pretrain}}$ is a single scalar.</p>
+          <p><strong>Why Gradients Care:</strong> Every slot in $\mathcal{P}$ pushes the true token's logit up and all other $N_{\text{vocab}}-1$ logits down; slots <em>not</em> in $\mathcal{P}$ contribute zero direct loss gradient.</p>
+        </div>
+
+        <p>
+          Remarkably, the <strong>three iconic Transformer families</strong>—BERT, GPT/LLaMA, and T5—all use Eq. (1). They differ <em>only</em> in (a) which stack they keep, (b) which positions belong to $\mathcal{P}$, and (c) what attention mask defines the visible context!
+        </p>
+
+        <!-- FIGURE 1 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 315" width="100%" role="img" aria-label="Three Transformer Pretraining Families and Their Attention Masks">
+            <defs>
+              <pattern id="hatch-m" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                <line x1="0" y1="0" x2="0" y2="6" stroke="#94a3b8" stroke-width="2" />
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="880" height="315" rx="12" fill="#f8fafc" />
+
+            <!-- Column 1: Encoder-Only (BERT) -->
+            <rect x="16" y="16" width="272" height="283" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="2" />
+            <rect x="16" y="16" width="272" height="36" rx="10" fill="#eff6ff" />
+            <text x="152" y="39" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#1d4ed8">1. Encoder-Only (BERT)</text>
+            <text x="152" y="69" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#475569">Masked LM · 15% tokens (80/10/10)</text>
+
+            <!-- Token pills BERT -->
+            <rect x="28" y="82" width="44" height="24" rx="5" fill="#dbeafe" stroke="#3b82f6" />
+            <text x="50" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#1e3a8a">the</text>
+            <rect x="78" y="82" width="44" height="24" rx="5" fill="#dbeafe" stroke="#3b82f6" />
+            <text x="100" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#1e3a8a">cat</text>
+            <rect x="128" y="82" width="54" height="24" rx="5" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6" />
+            <text x="155" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#9a3412">[MASK]</text>
+            <rect x="188" y="82" width="38" height="24" rx="5" fill="#dbeafe" stroke="#3b82f6" />
+            <text x="207" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#1e3a8a">on</text>
+            <rect x="232" y="82" width="44" height="24" rx="5" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6" />
+            <text x="254" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#9a3412">[MASK]</text>
+
+            <text x="155" y="121" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ea580c">↑ predict: sat</text>
+            <text x="254" y="121" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ea580c">↑ mat</text>
+
+            <!-- Full 4x4 Bidirectional Mask -->
+            <text x="152" y="144" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1e293b">Full Bidirectional Mask (All Visible)</text>
+            <g transform="translate(104, 154)">
+              <rect x="0" y="0" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="24" y="0" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="48" y="0" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="72" y="0" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="0" y="24" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="24" y="24" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="48" y="24" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="72" y="24" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="0" y="48" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="24" y="48" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="48" y="48" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="72" y="48" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="0" y="72" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="24" y="72" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="48" y="72" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+              <rect x="72" y="72" width="22" height="22" fill="#3b82f6" opacity="0.82" stroke="#ffffff" />
+            </g>
+            <text x="152" y="268" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#334155">Best for: Search embeddings,</text>
+            <text x="152" y="284" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#334155">classification &amp; token tagging</text>
+
+            <!-- Column 2: Decoder-Only (GPT / LLaMA) -->
+            <rect x="304" y="16" width="272" height="283" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2" />
+            <rect x="304" y="16" width="272" height="36" rx="10" fill="#f5f3ff" />
+            <text x="440" y="39" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#6d28d9">2. Decoder-Only (GPT / LLaMA)</text>
+            <text x="440" y="69" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#475569">Causal LM · Every next token is a label</text>
+
+            <rect x="316" y="82" width="48" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" />
+            <text x="340" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#4c1d95">&lt;BOS&gt;</text>
+            <rect x="370" y="82" width="44" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" />
+            <text x="392" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#4c1d95">the</text>
+            <rect x="420" y="82" width="44" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" />
+            <text x="442" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#4c1d95">cat</text>
+            <rect x="470" y="82" width="44" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" />
+            <text x="492" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#4c1d95">sat</text>
+            <rect x="520" y="82" width="44" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" />
+            <text x="542" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#4c1d95">on</text>
+            <text x="440" y="121" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ea580c">→ predict: [the, cat, sat, on, mat]</text>
+
+            <!-- Causal 4x4 Mask -->
+            <text x="440" y="144" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1e293b">Lower-Triangular Causal Mask</text>
+            <g transform="translate(392, 154)">
+              <rect x="0" y="0" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="24" y="0" width="22" height="22" fill="url(#hatch-m)" stroke="#cbd5e1" />
+              <rect x="48" y="0" width="22" height="22" fill="url(#hatch-m)" stroke="#cbd5e1" />
+              <rect x="72" y="0" width="22" height="22" fill="url(#hatch-m)" stroke="#cbd5e1" />
+
+              <rect x="0" y="24" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="24" y="24" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="48" y="24" width="22" height="22" fill="url(#hatch-m)" stroke="#cbd5e1" />
+              <rect x="72" y="24" width="22" height="22" fill="url(#hatch-m)" stroke="#cbd5e1" />
+
+              <rect x="0" y="48" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="24" y="48" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="48" y="48" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="72" y="48" width="22" height="22" fill="url(#hatch-m)" stroke="#cbd5e1" />
+
+              <rect x="0" y="72" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="24" y="72" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="48" y="72" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+              <rect x="72" y="72" width="22" height="22" fill="#7c3aed" opacity="0.85" stroke="#ffffff" />
+            </g>
+            <text x="440" y="268" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#334155">Best for: Chat, code, reasoning,</text>
+            <text x="440" y="284" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#334155">and general-purpose generation</text>
+
+            <!-- Column 3: Encoder-Decoder (T5) -->
+            <rect x="592" y="16" width="272" height="283" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="2" />
+            <rect x="592" y="16" width="272" height="36" rx="10" fill="#f0fdfa" />
+            <text x="728" y="39" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0f766e">3. Encoder–Decoder (T5)</text>
+            <text x="728" y="69" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#475569">Span Corruption · Sentinels &lt;X&gt;, &lt;Y&gt;</text>
+
+            <text x="728" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#1e3a8a">Enc: the cat &lt;X&gt; the &lt;Y&gt;</text>
+            <text x="728" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ea580c">Dec: &lt;X&gt; sat on &lt;Y&gt; mat &lt;Z&gt;</text>
+
+            <text x="728" y="144" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1e293b">Enc Full · Dec Causal · Cross Rect</text>
+            <!-- Mini 3 masks -->
+            <g transform="translate(612, 162)">
+              <rect x="0" y="0" width="56" height="56" rx="4" fill="#3b82f6" opacity="0.8" />
+              <text x="28" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#1d4ed8">Enc Self</text>
+
+              <rect x="86" y="0" width="56" height="56" rx="4" fill="url(#hatch-m)" stroke="#cbd5e1" />
+              <polygon points="86,0 86,56 142,56" fill="#7c3aed" opacity="0.85" />
+              <text x="114" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#6d28d9">Dec Causal</text>
+
+              <rect x="172" y="10" width="60" height="46" rx="4" fill="#ea580c" opacity="0.82" />
+              <text x="202" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#c2410c">Cross-Attn</text>
+            </g>
+            <text x="728" y="268" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#334155">Best for: Translation, summarization,</text>
+            <text x="728" y="284" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#334155">and fixed input→output tasks</text>
+          </svg>
+          <figcaption><strong>Figure 1 — The Three Pretraining Families Side-by-Side.</strong> Every family minimizes Cross-Entropy on hidden tokens (orange), differing only in which stack it keeps and which cells of the attention mask are open vs. hatched.</figcaption>
+        </figure>
+
+        <h3>1. Encoder-Only: BERT &amp; Masked Language Modeling (MLM)</h3>
+        <p>
+          Keep only the 2017 Encoder (full bidirectional self-attention—no causal mask). Because every token sees both left and right context, BERT cannot generate text left-to-right, but it builds rich bidirectional representations:
+        </p>
+        <ol>
+          <li>Pick <strong>15%</strong> of token positions at random—these form $\mathcal{P}$.</li>
+          <li>Apply the <span class="glossary-term" data-def="BERT's 80/10/10 corruption rule: of the 15% chosen positions, 80% become [MASK], 10% become a random vocabulary token, and 10% stay unchanged so the encoder cannot ignore unmasked words."><strong>80/10/10 split</strong></span>: replace 80% of chosen positions with <code>[MASK]</code>, 10% with a random token, and leave 10% unchanged.</li>
+          <li>Predict the original token at every position in $\mathcal{P}$ using Eq. (1).</li>
+        </ol>
+        <p>
+          <strong>Why the 80/10/10 split?</strong> The special <code>[MASK]</code> token <em>never appears in real downstream text</em>! If BERT only ever predicted at <code>[MASK]</code> slots, it could get lazy and "only think hard when it sees <code>[MASK]</code>." Keeping 10% unchanged and corrupting 10% randomly forces BERT to inspect <em>every</em> token carefully. A prepended <code>[CLS]</code> token summarizes the whole sentence for classification; note also that BERT's second objective (Next-Sentence Prediction) was later dropped by <strong>RoBERTa (2019)</strong> with zero loss in quality.
+        </p>
+
+        <h3>2. Decoder-Only: GPT / LLaMA &amp; Causal Language Modeling (CLM)</h3>
+        <p>
+          Keep only the 2017 Decoder and <strong>delete cross-attention</strong> (there is no encoder!). Each layer now has just two sublayers: causal self-attention and FFN. Every token predicts the next token:
+        </p>
+        <div class="callout worked">
+          <div class="callout-title">Eq. (2) — Causal Language Modeling Loss</div>
+          $$\mathcal{L}_{\text{CLM}} = -\frac{1}{T - 1} \sum_{t=2}^{T} \log P\!\left(x_t \mid x_1, \dots, x_{t-1}\right)$$
+          <p><strong>In words:</strong> Shift the raw sentence by one token (teacher forcing) and score the true next token at <em>every</em> position in parallel under the causal mask.</p>
+          <p><strong>Signal Density Contrast:</strong> On a <strong>20-token</strong> sentence, BERT's 15% MLM learns from <strong>3 positions</strong>, whereas Causal LM learns from <strong>19 positions</strong>—that is <strong>$19/3 = 6.33\times$ more training signals per sequence!</strong> (Note: MLM uses bidirectional context while CLM uses left context, so this compares signal count, not per-signal difficulty.)</p>
+        </div>
+
+        <h3>3. Encoder–Decoder: T5 &amp; Span Corruption</h3>
+        <p>
+          <strong>T5 (2019)</strong> keeps the full Encoder–Decoder and pretrains via <span class="glossary-term" data-def="Span Corruption (T5): deletes short contiguous spans (average length 3, ~15% of tokens), replaces each hole with a unique sentinel (<X>, <Y>), and trains the decoder to generate only the missing pieces.">span corruption</span>: delete ~15% of tokens in contiguous spans (average length 3), replace each hole in the encoder input with a sentinel token (<code>&lt;X&gt;, &lt;Y&gt;</code>), and train the decoder to generate only the missing holes (<code>&lt;X&gt; sat on &lt;Y&gt; mat &lt;Z&gt;</code>). Because the target sequence is short, pretraining is fast, and every downstream task is cast as text-to-text.
+        </p>
+
+        <h3>Why Did Decoder-Only Win at Frontier Scale? (+ SFT Bridge)</h3>
+        <p>
+          No single theorem proves decoder-only must dominate—encoder–decoders still shine on fixed input→output workloads like translation—but four practical advantages made decoder-only the default for modern LLMs:
+        </p>
+        <ol>
+          <li><strong>Pretraining matches inference identically:</strong> predicting the next token during training is the exact same loop used during generation (and KV caching applies unchanged).</li>
+          <li><strong>Every token is a label:</strong> 100% of positions ($T-1$ per sequence) supply gradient signal.</li>
+          <li><strong>Universal prompt interface:</strong> translation, coding, Q&amp;A, and classification all reduce to <em>prompt → continuation</em>, unlocking <span class="glossary-term" data-def="In-Context Learning (ICL): a large pretrained LM's ability to perform a new task from a few examples placed in its prompt, with zero weight updates.">in-context learning</span>.</li>
+          <li><strong>Engineering simplicity at scale:</strong> one stack, one mask, one KV cache—every systems optimization (FlashAttention, tensor parallelism) targets a single block.</li>
+        </ol>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">🎓 Quick Bridge: Supervised Fine-Tuning (SFT) Masks Out the Prompt!</div>
+          <p>
+            After pretraining on raw web text, a decoder-only model is a raw text completer—not yet a helpful assistant. During <span class="glossary-term" data-def="Supervised Fine-Tuning (SFT): post-pretraining adaptation on (prompt, ideal response) pairs using standard Causal LM loss masked so gradients flow ONLY from the assistant's response tokens.">Supervised Fine-Tuning (SFT)</span>, we feed <code>[Prompt Tokens] + [Assistant Response Tokens]</code> through the exact same causal model, but set the loss label on all prompt tokens to <code>ignore_index = -100</code>. Why? We want the model to <em>read</em> the user's question, not waste capacity memorizing how to generate user questions—so gradients update weights <strong>only on assistant response tokens</strong>.
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Self-supervised pretraining turns unlabeled text into free labels. BERT masks 15% of tokens (80/10/10) with bidirectional attention; T5 corrupts spans with sentinels; GPT/LLaMA drops cross-attention and predicts every next token ($6.33\times$ more signals on a 20-token sentence), making pretraining match chat generation directly.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — Pre-LN &amp; The Residual Stream (The Uninterrupted Highway)</h2>
+
+        <p>
+          Now we zoom inside a single Transformer layer. Remember from Lesson 2.3 that every sublayer (Attention or FFN) wraps its computation in a residual addition and a normalization. The 2017 paper placed LayerNorm <strong>after</strong> the addition (<strong>Post-LN</strong>):
+          $$Y = \mathrm{LN}\!\left(X + \mathrm{Sublayer}(X)\right)$$
+          Nearly every modern LLM since GPT-2 moves normalization <strong>before</strong> the sublayer (<span class="glossary-term" data-def="Pre-LN places normalization on the branch entering each sublayer rather than on the main residual highway: X_{l+1} = X_l + Sublayer(Norm(X_l))."><strong>Pre-LN</strong></span>):
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (3) — Pre-LN Update &amp; The Unrolled Residual Stream</div>
+          $$X_{l+1} = X_l + \mathrm{Sublayer}_l\!\left(\mathrm{Norm}(X_l)\right) \quad \Longrightarrow \quad X_L = X_0 + \sum_{l=0}^{L-1} \mathrm{Sublayer}_l\!\left(\mathrm{Norm}(X_l)\right)$$
+          <p><strong>In words:</strong> Normalize a <em>copy</em> of the vector, let the sublayer compute a small correction from it, and add that correction straight onto the untouched main highway. After $L$ sublayers, the output $X_L$ is literally the input embedding $X_0$ plus the sum of every sublayer's contribution.</p>
+          <p><strong>Numbers:</strong> Start with $X_0 = [1.0,\; 0.0]$ and suppose three sublayers write deltas $[0.5,\; 0.5]$, $[-0.2,\; 0.4]$, and $[0.1,\; -0.3]$. Then $X_3 = [1.0 + 0.5 - 0.2 + 0.1,\; 0.0 + 0.5 + 0.4 - 0.3] = \mathbf{[1.4,\; 0.6]}$. Nothing ever overwrites $X_0$—it stays visibly inside the highway!</p>
+          <p><strong>Shape Check:</strong> $X_l \in \mathbb{R}^{T \times D}$ stays identical in shape at every layer $l = 0, \dots, L$.</p>
+          <p><strong>Why Gradients Care:</strong> In backpropagation, the derivative of $X_L = X_0 + \sum \text{deltas}$ contains a clean <strong>identity matrix $I$</strong> straight from layer $L$ back to layer $0$. Gradients never have to squeeze through $L$ sequential LayerNorm Jacobians at initialization, eliminating Post-LN's fragile early-training warmup explosions (Xiong et al., 2020).</p>
+        </div>
+
+        <!-- FIGURE 2 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 250" width="100%" role="img" aria-label="Pre-LN Uninterrupted Residual Stream vs Post-LN Interrupted Spine">
+            <rect x="0" y="0" width="880" height="250" rx="12" fill="#f8fafc" />
+
+            <!-- Top Row: Pre-LN -->
+            <text x="24" y="30" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0f766e">Modern Pre-LN — Uninterrupted Residual Stream (Clean Gradient Highway)</text>
+            <!-- Main teal highway line -->
+            <line x1="68" y1="88" x2="735" y2="88" stroke="#0d9488" stroke-width="4.5" />
+            <!-- X0 -->
+            <rect x="24" y="70" width="46" height="36" rx="8" fill="#0f766e" />
+            <text x="47" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#ffffff">X₀</text>
+
+            <!-- Branch 1: Norm -> Attn -> + -->
+            <path d="M 102 88 L 102 48 L 128 48" fill="none" stroke="#3b82f6" stroke-width="2" />
+            <rect x="128" y="34" width="64" height="28" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" />
+            <text x="160" y="52" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#0369a1">Norm</text>
+            <line x1="192" y1="48" x2="212" y2="48" stroke="#3b82f6" stroke-width="2" />
+            <rect x="212" y="34" width="82" height="28" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5" />
+            <text x="253" y="52" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1d4ed8">Attention</text>
+            <path d="M 294 48 L 320 48 L 320 74" fill="none" stroke="#3b82f6" stroke-width="2" />
+            <circle cx="320" cy="88" r="13" fill="#ffffff" stroke="#0d9488" stroke-width="2.5" />
+            <text x="320" y="93" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="800" fill="#0f766e">+</text>
+
+            <!-- Branch 2: Norm -> FFN -> + -->
+            <path d="M 366 88 L 366 48 L 392 48" fill="none" stroke="#d97706" stroke-width="2" />
+            <rect x="392" y="34" width="64" height="28" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+            <text x="424" y="52" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#92400e">Norm</text>
+            <line x1="456" y1="48" x2="476" y2="48" stroke="#d97706" stroke-width="2" />
+            <rect x="476" y="34" width="76" height="28" rx="6" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5" />
+            <text x="514" y="52" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#9a3412">SwiGLU</text>
+            <path d="M 552 48 L 578 48 L 578 74" fill="none" stroke="#d97706" stroke-width="2" />
+            <circle cx="578" cy="88" r="13" fill="#ffffff" stroke="#0d9488" stroke-width="2.5" />
+            <text x="578" y="93" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="800" fill="#0f766e">+</text>
+
+            <!-- Ellipsis & Final Norm -->
+            <text x="615" y="83" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#0f766e">···</text>
+            <rect x="648" y="70" width="90" height="36" rx="8" fill="#fef2f2" stroke="#e11d48" stroke-width="2" />
+            <text x="693" y="92" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#be123c">Final Norm!</text>
+            <line x1="738" y1="88" x2="762" y2="88" stroke="#0d9488" stroke-width="2.5" />
+            <rect x="762" y="70" width="94" height="36" rx="8" fill="#7c3aed" />
+            <text x="809" y="92" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff">Logits Z</text>
+
+            <!-- Divider -->
+            <line x1="24" y1="128" x2="856" y2="128" stroke="#cbd5e1" stroke-dasharray="5,5" />
+
+            <!-- Bottom Row: Post-LN (2017) -->
+            <text x="24" y="152" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#475569">2017 Post-LN — LayerNorm Sits Directly ON the Spine After Every +</text>
+            <line x1="68" y1="208" x2="762" y2="208" stroke="#94a3b8" stroke-width="3.5" />
+            <rect x="24" y="190" width="46" height="36" rx="8" fill="#475569" />
+            <text x="47" y="213" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#ffffff">X₀</text>
+
+            <path d="M 102 208 L 102 168 L 154 168" fill="none" stroke="#64748b" stroke-width="2" />
+            <rect x="154" y="154" width="84" height="28" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5" />
+            <text x="196" y="172" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Attention</text>
+            <path d="M 238 168 L 270 168 L 270 194" fill="none" stroke="#64748b" stroke-width="2" />
+            <circle cx="270" cy="208" r="13" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+            <text x="270" y="213" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="800" fill="#475569">+</text>
+            <rect x="302" y="192" width="52" height="32" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8" />
+            <text x="328" y="212" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#991b1b">LN</text>
+
+            <path d="M 384 208 L 384 168 L 434 168" fill="none" stroke="#64748b" stroke-width="2" />
+            <rect x="434" y="154" width="84" height="28" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5" />
+            <text x="476" y="172" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">ReLU FFN</text>
+            <path d="M 518 168 L 550 168 L 550 194" fill="none" stroke="#64748b" stroke-width="2" />
+            <circle cx="550" cy="208" r="13" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+            <text x="550" y="213" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="800" fill="#475569">+</text>
+            <rect x="582" y="192" width="52" height="32" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8" />
+            <text x="608" y="212" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#991b1b">LN</text>
+
+            <text x="664" y="204" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#64748b">···</text>
+            <rect x="762" y="190" width="94" height="36" rx="8" fill="#64748b" />
+            <text x="809" y="212" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff">Logits Z</text>
+          </svg>
+          <figcaption><strong>Figure 2 — Pre-LN vs. Post-LN.</strong> In Pre-LN (top), the teal <span class="glossary-term" data-def="Residual Stream: the uninterrupted main vector highway running from X_0 to X_L, where each sublayer reads a normalized copy and adds its output back.">residual stream</span> carries $X_0$ straight to $X_L$ without ever passing through a LayerNorm—which is why one <strong>Final Norm</strong> is mandatory before the logits!</figcaption>
+        </figure>
+
+        <p>
+          <em>Honest trade-off:</em> Pre-LN is much easier to stabilize on deep stacks (24–128 layers) without fragile warmup tuning, though on smaller stacks a carefully tuned Post-LN can match or slightly edge it out.
+        </p>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — Don't Forget the Final Norm in Pre-LN!</div>
+          <p>
+            Look closely at the teal highway in Figure 2. Because <em>nothing ever normalizes the main residual stream itself</em>, every layer adds another delta onto $X_l$, so the variance (and norm) of $X_L$ grows roughly linearly with depth $L$. If you feed raw $X_L$ straight into the vocabulary projection $W_{\text{vocab}}$, logits explode in magnitude and softmax saturates. Every Pre-LN Transformer <strong>must</strong> apply one final normalization right before the output head: $Z = \mathrm{Norm}(X_L)\,W_{\text{vocab}}$.
+          </p>
+        </div>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: Why Pre-LN Stabilizes Early Gradients (Xiong et al., 2020)</summary>
+          <div class="proof-body">
+            <p>
+              In Post-LN, backpropagating through $L$ residual blocks multiplies the gradient by $\prod_{l=1}^{L} J_{\text{LN}, l}\,(I + J_{\text{sub}, l})$. Near initialization, each LayerNorm Jacobian $J_{\text{LN}, l}$ scales gradients by $O(1/\sqrt{\mathrm{Var}(X_l + \text{sub})})$, causing gradient norms near the top layers to be much larger than near the bottom unless a careful learning-rate warmup is used.
+            </p>
+            <p>
+              In Pre-LN, $\frac{\partial X_L}{\partial X_0} = I + \sum_{l=0}^{L-1} \frac{\partial \mathrm{Sublayer}_l(\mathrm{Norm}(X_l))}{\partial X_0}$. The leading identity $I$ guarantees well-conditioned gradient flow directly from the loss to the earliest embeddings from step 1, while each sublayer's input is freshly normalized to unit RMS regardless of how large $\|X_l\|$ has grown.
+            </p>
+          </div>
+        </details>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Pre-LN moves normalization off the main spine and onto each sublayer's input branch. That gives backpropagation an uninterrupted identity highway from $X_L$ back to $X_0$, making deep networks far easier to train—as long as you remember the single <strong>Final Norm</strong> before computing logits.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — RMSNorm: Normalizing Without Centering</h2>
+
+        <h3>Break the Unnecessary Step</h3>
+        <p>
+          Every LayerNorm does <strong>two</strong> jobs on each token vector $x \in \mathbb{R}^D$:
+        </p>
+        <ol>
+          <li><strong>Re-centering:</strong> compute the mean $\mu = \frac{1}{D}\sum x_k$ and subtract it ($x - \mu$).</li>
+          <li><strong>Re-scaling:</strong> compute the standard deviation $\sigma$, divide by it, then apply learnable scale $\gamma$ and shift $\beta$.</li>
+        </ol>
+        <p>
+          In 2019, Zhang &amp; Sennrich asked a wonderfully pragmatic question: <em>what if re-scaling is doing almost all the real stabilization work, and mean-subtraction is just extra memory traffic?</em>
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (4) — Root Mean Square Normalization (RMSNorm)</div>
+          $$\mathrm{RMS}(x) = \sqrt{\frac{1}{D} \sum_{k=1}^{D} x_k^2 + \epsilon}, \qquad \mathrm{RMSNorm}(x) = \gamma \odot \frac{x}{\mathrm{RMS}(x)}$$
+          <p><strong>In words:</strong> Divide the token vector by its root-mean-square length (so its overall scale becomes 1), then multiply by a learned per-feature scale $\gamma$. No mean $\mu$, no shift $\beta$.</p>
+          <p><strong>Numbers:</strong> Let's test both norms side-by-side on the exact class vector $x = [2,\; -1,\; 3,\; 0]$ (with $\gamma = 1, \beta = 0, \epsilon \approx 0$):</p>
+          <p><strong>Shape Check:</strong> $T \times D \to T \times D$ (one normalization per token row). Parameters: only <strong>$D$</strong> ($\gamma$) instead of $2D$ ($\gamma, \beta$).</p>
+          <p><strong>Why Gradients Care:</strong> One reduction instead of two means fewer GPU memory passes (7–64% faster normalization kernels) while still keeping activation magnitudes tightly bounded around RMS $= 1$.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Key Statistic on $x = [2, -1, 3, 0]$</th>
+                <th>Formula</th>
+                <th>Output Vector</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>LayerNorm (2017)</strong></td>
+                <td>$\mu = 1.0$, $\sigma^2 = 2.5$, $\sigma = 1.5811$</td>
+                <td>$(x - 1) / 1.5811$</td>
+                <td><code>[0.6325, -1.2649, 1.2649, -0.6325]</code></td>
+              </tr>
+              <tr>
+                <td><strong>RMSNorm (Modern)</strong></td>
+                <td>$\text{mean}(x^2) = \frac{4+1+9+0}{4} = 3.5$, $\mathrm{RMS} = 1.8708$</td>
+                <td>$x / 1.8708$</td>
+                <td><code>[1.0690, -0.5345, 1.6036, 0.0000]</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Look closely at the 4th coordinate (<code>0</code>)! LayerNorm shifts <code>0</code> down to <code>-0.6325</code> because it forces the output mean to zero. <span class="glossary-term" data-def="RMSNorm (Root Mean Square Layer Normalization): rescales a vector by its root-mean-square magnitude without subtracting the mean, preserving vector direction and zero entries.">RMSNorm</span> simply rescales the vector along its exact original ray—so <strong>every entry keeps its sign and zero stays exactly zero</strong>, while both outputs have RMS $= 1$.
+        </p>
+        <ul>
+          <li><strong>Hand-Check 1 (Positive Scale Invariance):</strong> Multiply $x$ by $3$: $\mathrm{RMS}(3x) = 3\,\mathrm{RMS}(x)$, so $\mathrm{RMSNorm}(3x) = \frac{3x}{3\,\mathrm{RMS}(x)} = \mathrm{RMSNorm}(x)$. <em>What if $c = -3 &lt; 0$?</em> Because $\mathrm{RMS}(-3x) = |-3|\,\mathrm{RMS}(x) = +3\,\mathrm{RMS}(x)$, the negative sign survives in the numerator: $\mathrm{RMSNorm}(-3x) = -\mathrm{RMSNorm}(x)$!</li>
+          <li><strong>Hand-Check 2 (Zero-Mean Equivalence):</strong> Whenever a vector already has $\mu = 0$, $\sigma = \sqrt{\frac{1}{D}\sum (x_k - 0)^2} = \mathrm{RMS}(x)$, so RMSNorm and LayerNorm are mathematically identical.</li>
+        </ul>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: Geometric Meaning of RMSNorm (Projection onto the $\sqrt{D}$-Sphere)</summary>
+          <div class="proof-body">
+            <p>
+              Since $\mathrm{RMS}(x) = \|x\|_2 / \sqrt{D}$, dividing $x$ by $\mathrm{RMS}(x)$ yields $\sqrt{D}\,\frac{x}{\|x\|_2}$. Geometrically, RMSNorm projects every token vector radially onto the sphere of radius $\sqrt{D}$ centered at the origin, then stretches each coordinate axis by $\gamma_k$. Its Jacobian $\frac{\partial \hat{x}}{\partial x} = \frac{1}{\mathrm{RMS}(x)}\left(I - \frac{1}{D}\hat{x}\hat{x}^\top\right)$ removes only the radial gradient component, keeping tangential directional updates intact.
+            </p>
+          </div>
+        </details>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            RMSNorm drops LayerNorm's mean-subtraction ($\mu$) and bias ($\beta$), keeping only root-mean-square rescaling and $\gamma$. It preserves the vector's direction and zeros, cuts norm parameters in half, runs faster on GPUs, and matches LayerNorm's quality in modern LLMs.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — Sigmoid Gating, Smooth Activations (GELU / SiLU) &amp; SwiGLU</h2>
+
+        <h3>Break ReLU's Two Limitations First</h3>
+        <p>
+          In 2017, the FFN expanded each token $D \to 4D$, applied $\mathrm{ReLU}(z) = \max(0, z)$, and projected back $4D \to D$. ReLU works, but has two subtle limitations:
+        </p>
+        <ol>
+          <li><strong>Dead negative half:</strong> ReLU has a sharp corner at $0$ and an <strong>exact $0$ slope</strong> for every $x &lt; 0$. Once a unit's pre-activation falls negative, backpropagation multiplies its gradient by $0$.</li>
+          <li><strong>No dynamic gating:</strong> A standard FFN passes every feature through one fixed expansion matrix; it cannot let one learned projection dynamically turn another feature up or down depending on the current token.</li>
+        </ol>
+
+        <h3>Building Block A: Sigmoid &amp; Element-Wise Gating</h3>
+        <p>
+          The <span class="glossary-term" data-def="Sigmoid (logistic) function: sigmoid(z) = 1 / (1 + e^-z), squashing any real number smoothly into the open interval (0, 1).">sigmoid</span> function turns any real number $z$ into a smooth dial between $0$ and $1$:
+          $$\mathrm{sigmoid}(z) = \frac{1}{1 + e^{-z}}$$
+          Check three anchor values: $\mathrm{sigmoid}(-2) = 0.1192$, $\mathrm{sigmoid}(0) = 0.5000$, and $\mathrm{sigmoid}(2) = 0.8808$ (notice the mirror symmetry $\mathrm{sigmoid}(-z) = 1 - \mathrm{sigmoid}(z)$, since $0.1192 + 0.8808 = 1$).
+        </p>
+        <p>
+          <span class="glossary-term" data-def="Gating multiplies an information vector x element-by-element by a learned dial sigmoid(g) computed from the input: y = x ⊙ sigmoid(g)."><strong>Gating</strong></span> multiplies an information vector $x$ element-by-element by a gate vector $\mathrm{sigmoid}(g)$: $y = x \odot \mathrm{sigmoid}(g)$.
+          On $x = [3,\; -1,\; 2]$ with gate pre-activations $g = [2,\; 0,\; -2]$:
+          $$y = [3,\; -1,\; 2] \odot [0.8808,\; 0.5000,\; 0.1192] = \mathbf{[2.6424,\; -0.5000,\; 0.2384]}$$
+          Slot 1 stays mostly open ($\times 0.88$), slot 2 is halved ($\times 0.50$), and slot 3 is nearly shut ($\times 0.12$).
+        </p>
+
+        <h3>Building Block B: Smooth Activations — GELU &amp; SiLU</h3>
+        <p>
+          Both modern replacements for ReLU use the exact same idea: multiply $x$ by a smooth $0 \to 1$ switch that rises with $x$.
+          <span class="glossary-term" data-def="GELU (Gaussian Error Linear Unit): x · Φ(x), where Φ(x) is the standard normal CDF. Used in BERT, GPT-2, and ViT."><strong>GELU</strong></span> (BERT, GPT-2) uses the standard normal bell-curve CDF $\Phi(x)$ (the probability a standard normal draw is $\le x$: $\Phi(-1)=0.1587, \Phi(0)=0.5, \Phi(1)=0.8413$).
+          <span class="glossary-term" data-def="SiLU (Sigmoid Linear Unit, also called Swish): x · sigmoid(x). Used as the gate activation inside SwiGLU."><strong>SiLU</strong></span> (also called <em>Swish</em>, used inside SwiGLU) uses $\mathrm{sigmoid}(x)$:
+        </p>
+        $$\mathrm{GELU}(x) = x\,\Phi(x), \qquad \mathrm{SiLU}(x) = x \cdot \mathrm{sigmoid}(x)$$
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Input $x$</th>
+                <th>$\mathrm{ReLU}(x)$</th>
+                <th>$\mathrm{GELU}(x) = x\Phi(x)$</th>
+                <th>$\mathrm{SiLU}(x) = x\,\mathrm{sigmoid}(x)$</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>$-1$</strong></td><td><code>0.0000</code> (slope 0!)</td><td><code>-0.1587</code> (smooth dip)</td><td><code>-0.2689</code> (smooth dip)</td></tr>
+              <tr><td><strong>$0$</strong></td><td><code>0.0000</code></td><td><code>0.0000</code></td><td><code>0.0000</code></td></tr>
+              <tr><td><strong>$1$</strong></td><td><code>1.0000</code></td><td><code>0.8413</code></td><td><code>0.7311</code></td></tr>
+              <tr><td><strong>$2$</strong></td><td><code>2.0000</code></td><td><code>1.9545</code></td><td><code>1.7616</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Notice the gentle negative dip below zero (minima at $-0.17$ for GELU and $-0.278$ for SiLU): negative inputs still have a small effect and a <strong>non-zero gradient</strong>!
+        </p>
+
+        <h3>Combining Both: SwiGLU (Shazeer, 2020)</h3>
+        <p>
+          Replace the single FFN expansion matrix with <strong>two parallel projections</strong>: $W_{\text{up}}$ computes candidate features, while $W_{\text{gate}}$ (passed through SiLU) decides how much of each feature passes into $W_{\text{down}}$:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (5) — The SwiGLU Feed-Forward Network</div>
+          $$\mathrm{FFN}_{\text{SwiGLU}}(x) = \Big(\mathrm{SiLU}(x W_{\text{gate}}) \odot (x W_{\text{up}})\Big)\,W_{\text{down}}$$
+          <p><strong>In words:</strong> Expand the token vector twice—once to compute information ($x W_{\text{up}}$) and once to compute a smooth SiLU gate ($\mathrm{SiLU}(x W_{\text{gate}})$)—multiply them element-by-element, then project back to width $D$.</p>
+          <p><strong>Numbers ($D=2, d_{\text{ff}}=3$, $x = [1, 2]$):</strong> Using teaching weights
+            $W_{\text{gate}} = \begin{bmatrix}1 & -1 & 0.5\\ 0.5 & 0.5 & -1\end{bmatrix}$,
+            $W_{\text{up}} = \begin{bmatrix}0.5 & 1 & 1\\ 1 & 0 & 0.5\end{bmatrix}$,
+            $W_{\text{down}} = \begin{bmatrix}1 & 0\\ 0 & 1\\ 1 & -1\end{bmatrix}$:
+            $a = x W_{\text{gate}} = [2,\; 0,\; -1.5]$ and $u = x W_{\text{up}} = [2.5,\; 1,\; 2]$.
+            Then $\mathrm{SiLU}(a) = [1.7616,\; 0,\; -0.2736]$, so hidden vector $h = \mathrm{SiLU}(a) \odot u = \mathbf{[4.4040,\; 0,\; -0.5473]}$, and $y = h W_{\text{down}} = \mathbf{[3.8567,\; 0.5473]}$!
+            Compare that to an ungated ReLU FFN with the same $W_{\text{gate}}, W_{\text{down}}$: $\mathrm{ReLU}(a) = [2, 0, 0] \implies y_{\text{ReLU}} = \mathbf{[2,\; 0]}$.
+          </p>
+          <p><strong>Column-by-Column Reading:</strong> Unit 1 ($a_1=2$) is <strong>open</strong> ($1.762 \times 2.5 = 4.404$); Unit 2 ($a_2=0$) is <strong>shut</strong> ($0 \times 1 = 0$); Unit 3 ($a_3=-1.5$) <strong>leaks and flips sign</strong> ($-0.274 \times 2 = -0.547$), whereas ReLU completely zeroed Unit 3.</p>
+          <p><strong>Shape Check:</strong> $1 \times D \to$ two $1 \times d_{\text{ff}} \to 1 \times d_{\text{ff}} \to 1 \times D$ (here $1\times 2 \to 1\times 3 \to 1\times 2$; no biases).</p>
+          <p><strong>Why Gradients Care:</strong> The product $h_j = \mathrm{SiLU}(a_j) \cdot u_j$ creates multiplicative feature interactions inside every layer, letting the network compute sharper conditional logic per parameter.</p>
+        </div>
+
+        <h3>The $\frac{8}{3}D$ Parameter Parity Budget</h3>
+        <p>
+          Wait: the 2017 FFN had <strong>2 matrices</strong> ($D \times 4D$ and $4D \times D$) = <strong>$8D^2$ parameters</strong>. SwiGLU has <strong>3 matrices</strong> ($W_{\text{gate}}, W_{\text{up}}, W_{\text{down}}$) = <strong>$3 D d_{\text{ff}}$ parameters</strong>. To compare them fairly at the <em>exact same parameter count</em>, solve:
+        </p>
+        <div class="callout worked">
+          <div class="callout-title">Eq. (6) — SwiGLU Parameter Parity Width</div>
+          $$3 D d_{\text{ff}} = 8 D^2 \quad \Longrightarrow \quad d_{\text{ff}} = \frac{8}{3} D \approx 2.667\,D$$
+          <p><strong>In words:</strong> Adding a third matrix costs $1.5\times$ as many parameters at the same width, so shrink the hidden width to $\frac{2}{3}$ of $4D$, giving $\frac{8}{3}D$.</p>
+          <p><strong>Real LLM Numbers ($D = 4{,}096$):</strong> A 2017 $4D$ FFN has $8(4096)^2 = \mathbf{134{,}217{,}728}$ parameters. Exact parity needs $d_{\text{ff}} = 10{,}922.67$. Rounding up to a GPU-friendly multiple of 256 gives <strong>Llama 2 7B's $d_{\text{ff}} = 11{,}008$</strong> ($135.3\text{M}$, just $+0.78\%$). <strong>Llama 3 8B</strong> intentionally invests more capacity in its FFN, pushing wider to <strong>$d_{\text{ff}} = 14{,}336 = 3.5D$</strong> ($176.2\text{M}$, $1.3125\times$).</p>
+        </div>
+
+        <!-- FIGURE 3 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 300" width="100%" role="img" aria-label="ReLU FFN vs SwiGLU and 2017 Decoder vs Modern LLaMA Block">
+            <rect x="0" y="0" width="880" height="300" rx="12" fill="#f8fafc" />
+
+            <!-- Left half: ReLU FFN vs SwiGLU -->
+            <rect x="16" y="16" width="414" height="268" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.8" />
+            <text x="223" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#92400e">FFN Upgrade: 2017 ReLU vs. Modern SwiGLU</text>
+
+            <!-- ReLU column -->
+            <text x="98" y="64" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#475569">2017 ReLU (2 mats)</text>
+            <rect x="44" y="232" width="108" height="28" rx="6" fill="#e2e8f0" stroke="#64748b" />
+            <text x="98" y="250" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f172a">x (1 × D)</text>
+            <line x1="98" y1="232" x2="98" y2="210" stroke="#64748b" stroke-width="2" />
+            <rect x="34" y="180" width="128" height="30" rx="6" fill="#f1f5f9" stroke="#64748b" />
+            <text x="98" y="199" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#1e293b">x W₁ (D → 4D)</text>
+            <line x1="98" y1="180" x2="98" y2="158" stroke="#64748b" stroke-width="2" />
+            <rect x="58" y="130" width="80" height="28" rx="6" fill="#fef3c7" stroke="#d97706" />
+            <text x="98" y="148" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#92400e">ReLU</text>
+            <line x1="98" y1="130" x2="98" y2="108" stroke="#64748b" stroke-width="2" />
+            <rect x="34" y="78" width="128" height="30" rx="6" fill="#f1f5f9" stroke="#64748b" />
+            <text x="98" y="97" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#1e293b">· W₂ (4D → D)</text>
+
+            <!-- Divider inside left card -->
+            <line x1="184" y1="56" x2="184" y2="270" stroke="#e2e8f0" stroke-dasharray="4,4" />
+
+            <!-- SwiGLU column -->
+            <text x="306" y="64" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#b45309">SwiGLU (3 mats, d_ff≈8D/3)</text>
+            <rect x="252" y="232" width="108" height="28" rx="6" fill="#e0f2fe" stroke="#0284c7" />
+            <text x="306" y="250" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#0c4a6e">x (1 × D)</text>
+            <!-- Split lines -->
+            <path d="M 284 232 L 244 212" stroke="#d97706" stroke-width="2" />
+            <path d="M 328 232 L 368 212" stroke="#2563eb" stroke-width="2" />
+            <rect x="196" y="182" width="96" height="30" rx="6" fill="#fef3c7" stroke="#d97706" />
+            <text x="244" y="201" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#92400e">x W_gate</text>
+            <rect x="316" y="182" width="96" height="30" rx="6" fill="#dbeafe" stroke="#2563eb" />
+            <text x="364" y="201" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#1e40af">x W_up</text>
+            <line x1="244" y1="182" x2="244" y2="162" stroke="#d97706" stroke-width="2" />
+            <rect x="208" y="136" width="72" height="26" rx="6" fill="#ffedd5" stroke="#ea580c" />
+            <text x="244" y="153" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#9a3412">SiLU</text>
+            <!-- Merge into Hadamard circle -->
+            <path d="M 280 148 L 296 148" stroke="#d97706" stroke-width="2" />
+            <path d="M 364 182 L 364 148 L 320 148" fill="none" stroke="#2563eb" stroke-width="2" />
+            <circle cx="308" cy="148" r="12" fill="#ffffff" stroke="#7c3aed" stroke-width="2.2" />
+            <text x="308" y="153" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#6d28d9">⊙</text>
+            <line x1="308" y1="136" x2="308" y2="108" stroke="#7c3aed" stroke-width="2" />
+            <rect x="234" y="78" width="148" height="30" rx="6" fill="#f5f3ff" stroke="#7c3aed" />
+            <text x="308" y="97" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#4c1d95">· W_down (d_ff → D)</text>
+
+            <!-- Right half: 2017 Decoder Layer vs Modern LLaMA Block -->
+            <rect x="448" y="16" width="416" height="268" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.8" />
+            <text x="656" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0369a1">Block Diff: 2017 Decoder vs. Modern LLaMA</text>
+
+            <!-- 2017 Decoder Stack -->
+            <text x="546" y="64" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#475569">2017 Decoder (3 Sublayers)</text>
+            <rect x="466" y="78" width="160" height="44" rx="7" fill="#f1f5f9" stroke="#64748b" />
+            <text x="546" y="96" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#334155">1. Causal Self-Attn</text>
+            <text x="546" y="112" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#64748b">+ Post-LN · Sinusoidal PE</text>
+
+            <rect x="466" y="134" width="160" height="44" rx="7" fill="#fee2e2" stroke="#dc2626" stroke-dasharray="4,3" />
+            <text x="546" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#991b1b">2. Cross-Attention</text>
+            <text x="546" y="168" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#b91c1c">(Removed in Decoder-Only)</text>
+
+            <rect x="466" y="190" width="160" height="44" rx="7" fill="#f1f5f9" stroke="#64748b" />
+            <text x="546" y="208" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#334155">3. ReLU FFN (4D)</text>
+            <text x="546" y="224" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#64748b">+ Post-LN · biases · drop 0.1</text>
+
+            <!-- Modern LLaMA Stack -->
+            <text x="756" y="64" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#0f766e">Modern LLaMA (2 Sublayers)</text>
+            <rect x="668" y="88" width="176" height="60" rx="7" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+            <text x="756" y="108" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#0c4a6e">1. Pre-RMSNorm → Causal</text>
+            <text x="756" y="124" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#2563eb">GQA + RoPE (inside Q, K)</text>
+            <text x="756" y="140" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#0f766e">+ Residual Stream</text>
+
+            <rect x="668" y="164" width="176" height="60" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="756" y="184" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#92400e">2. Pre-RMSNorm → SwiGLU</text>
+            <text x="756" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#b45309">d_ff ≈ 8D/3 · no biases</text>
+            <text x="756" y="216" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#0f766e">+ Residual Stream</text>
+
+            <rect x="668" y="236" width="176" height="32" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6" />
+            <text x="756" y="256" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#5b21b6">After L layers: Final RMSNorm</text>
+          </svg>
+          <figcaption><strong>Figure 3 — SwiGLU Internals (Left) &amp; Complete 2017→Modern Block Diff (Right).</strong> Cross-attention disappears, Post-LN moves to Pre-RMSNorm, ReLU becomes gated SwiGLU, and a Final RMSNorm caps the stack.</figcaption>
+        </figure>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            GELU and SiLU smooth out ReLU's dead negative corner so negative activations keep a gentle non-zero slope. SwiGLU pairs a SiLU gate ($W_{\text{gate}}$) with a value expansion ($W_{\text{up}}$) via element-wise multiplication before $W_{\text{down}}$, shrinking $d_{\text{ff}}$ from $4D$ to $\frac{8}{3}D$ to preserve exact parameter parity.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — The Smaller Edits, Tied Embeddings &amp; The Modern Recipe</h2>
+
+        <p>
+          A few clean simplifications complete the modern decoder-only block. Every single edit removes something proven unnecessary or swaps in a faster alternative:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>2017 Transformer</th>
+                <th>Modern LLaMA-Style Recipe</th>
+                <th>Why It Changed</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Norm Placement</strong></td><td>Post-LN</td><td><strong>Pre-Norm + Final Norm</strong></td><td>Clean gradient highway for deep stacks</td></tr>
+              <tr><td><strong>Norm Type</strong></td><td>LayerNorm ($\gamma, \beta$)</td><td><strong>RMSNorm ($\gamma$ only)</strong></td><td>Fewer reductions, half the params, same quality</td></tr>
+              <tr><td><strong>FFN</strong></td><td>ReLU, $d_{\text{ff}} = 4D$</td><td><strong>SwiGLU, $d_{\text{ff}} \approx \frac{8}{3}D$ or $3.5D$</strong></td><td>Better perplexity per parameter</td></tr>
+              <tr><td><strong>Position</strong></td><td>Sinusoidal added to $X$</td><td><strong>RoPE inside attention</strong> (Lesson 2.6)</td><td>Relative offsets, extendable contexts</td></tr>
+              <tr><td><strong>Embedding Scale</strong></td><td>$\times \sqrt{D}$</td><td><strong>None</strong></td><td>No additive PE to balance against $X$!</td></tr>
+              <tr><td><strong>Linear Biases</strong></td><td>In every linear layer</td><td><strong>Usually dropped</strong></td><td>Simpler, faster, negligible quality impact</td></tr>
+              <tr><td><strong>Dropout</strong></td><td>$0.1$</td><td><strong>Often $0.0$ in pretraining</strong></td><td>Trillion-token single-epoch data rarely overfits</td></tr>
+              <tr><td><strong>Attention Heads</strong></td><td>MHA ($H$ K/V heads)</td><td><strong>GQA</strong> (Lesson 2.6)</td><td>Shrinks KV cache memory dramatically</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Tied Embeddings: Sharing One Giant Matrix for Input &amp; Output</h3>
+        <p>
+          Notice the symmetry between the very first and very last matrices in a language model: the embedding table $E \in \mathbb{R}^{N_{\text{vocab}} \times D}$ maps token IDs $\to$ vectors, and the output head $W_{\text{vocab}} \in \mathbb{R}^{D \times N_{\text{vocab}}}$ maps vectors $\to$ logits. <span class="glossary-term" data-def="Tied Embeddings (Weight Tying): reusing the transpose of the input embedding matrix E^T as the output vocabulary projection, saving N_vocab × D parameters."><strong>Tied embeddings</strong></span> reuse the exact same matrix $E^\top$ at the output:
+        </p>
+        <div class="callout worked">
+          <div class="callout-title">Eq. (7) — Tied-Embedding Logit Projection</div>
+          $$Z = \mathrm{Norm}(X_L)\,E^\top$$
+          <p><strong>In words:</strong> Score every vocabulary word by taking the dot product of the final normalized hidden vector with that word's own embedding—"how similar is my final vector to word $v$?"</p>
+          <p><strong>Real Budget Numbers:</strong> With $N_{\text{vocab}} = 128{,}256$ and $D = 2{,}048$, a single embedding table holds $128{,}256 \times 2{,}048 = \mathbf{262{,}668{,}288}$ parameters (<strong>262.7M</strong>)—roughly <strong>21% of Llama 3.2 1B</strong> (1.24B params), which therefore <em>ties</em> its embeddings! Larger models like <strong>Llama 3 8B</strong> keep two separate tables because 262M is a much smaller fraction of 8B.</p>
+          <p><strong>Shape Check:</strong> $(T \times D)(D \times N_{\text{vocab}}) = T \times N_{\text{vocab}}$ logits.</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — Why Untrained Pre-LN + Tied Models Echo the Current Word!</div>
+          <p>
+            If you initialize a Pre-LN Transformer with tied embeddings and run a forward pass <em>before</em> training, something funny happens: at every position $t$, the model predicts the <strong>current input token $x_t$</strong> with the highest probability instead of a random word! Why? Because the Pre-LN residual stream carries $X_0 = E[x_t]$ almost untouched straight into $X_L$, and dotting $X_L \approx E[x_t]$ with $E^\top$ scores $E[x_t] \cdot E[x_t] = \|E[x_t]\|^2$ highest! Training must actively teach the attention and SwiGLU sublayers to steer $X_L$ away from the current word and toward the <em>next</em> word.
+          </p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — RMSNorm and SwiGLU Are Empirical Winners, Not Theorems!</div>
+          <p>
+            Stay grounded like a real ML researcher: there is <strong>no mathematical proof</strong> that RMSNorm must beat LayerNorm or that SwiGLU must beat ReLU on every dataset. Even Shazeer (2020) famously wrote that GLU variants' gains had no deep theoretical explanation—they became the modern standard because careful equal-parameter scaling experiments repeatedly confirmed they deliver lower loss per FLOP.
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            The modern LLaMA-style block strips away biases, dropout, and embedding $\times\sqrt{D}$ scaling, swaps in Pre-RMSNorm + Final Norm and SwiGLU, and optionally ties $E^\top$ as the output head to save hundreds of millions of parameters in smaller models.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7: DUAL-TAB INTERACTIVE LAB -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Dual Interactive Lab: BPE Merger + Activation &amp; SwiGLU Budget Explorer</h2>
+        <p>
+          Switch between both hands-on tabs below to verify every single Step 1 and Step 5 calculation live in your browser.
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 2.5 Interactive Labs">
+            <button type="button" class="sim-tab-btn active" data-sim-tab="bpe" role="tab" aria-selected="true">Tab 1 · Interactive BPE Merge Stepper</button>
+            <button type="button" class="sim-tab-btn" data-sim-tab="act" role="tab" aria-selected="false">Tab 2 · Activations &amp; SwiGLU Budget Lab</button>
+          </div>
+
+          <!-- TAB 1: BPE -->
+          <div class="sim-tab-pane active" id="pane-bpe">
+            <div class="bpe-grid">
+              <div>
+                <label for="bpe-corpus" style="font-weight:700;font-size:0.84rem;display:block;margin-bottom:0.35rem;">Corpus (one <code>word count</code> per line):</label>
+                <textarea id="bpe-corpus" class="bpe-textarea" rows="5">low 5
+lower 2
+newest 6
+widest 3</textarea>
+                <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.6rem;">
+                  <button type="button" class="sim-tab-btn active" id="bpe-step">+1 Merge</button>
+                  <button type="button" class="sim-tab-btn" id="bpe-run6">Run 6 Merges</button>
+                  <button type="button" class="sim-tab-btn" id="bpe-reset">Reset</button>
+                </div>
+
+                <div style="margin-top:0.9rem;">
+                  <label for="bpe-test-word" style="font-weight:700;font-size:0.84rem;display:block;margin-bottom:0.35rem;">Tokenize an unseen word with learned merges:</label>
+                  <input id="bpe-test-word" class="bpe-input" type="text" value="lowest" placeholder="Type e.g. lowest or newer" />
+                  <div id="bpe-test-out" class="bpe-stage" style="margin-top:0.45rem;padding:0.55rem 0.7rem;"></div>
+                </div>
+              </div>
+
+              <div class="bpe-stage">
+                <div style="font-weight:800;font-size:0.85rem;margin-bottom:0.5rem;color:#0f172a;">Live Corpus Tokens (Orange = Next Winning Pair)</div>
+                <div id="bpe-words-view"></div>
+                <div class="bpe-meta" id="bpe-stats"></div>
+                <div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid #cbd5e1;font-size:0.8rem;color:#334155;">
+                  <strong>Learned Merge Rules:</strong>
+                  <div id="bpe-rules" style="font-family:'JetBrains Mono',monospace;margin-top:0.25rem;line-height:1.55;">none yet</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: ACTIVATIONS & SWIGLU BUDGET -->
+          <div class="sim-tab-pane" id="pane-act">
+            <div style="margin-bottom:0.6rem;display:flex;flex-wrap:wrap;align-items:center;gap:0.8rem;">
+              <label for="act-x" style="font-weight:700;font-size:0.86rem;">Probe input $x$: <code id="act-x-val">-1.00</code></label>
+              <input id="act-x" type="range" min="-3.5" max="3.5" step="0.05" value="-1.0" style="flex:1;min-width:180px;" />
+            </div>
+            <canvas id="act-canvas" width="760" height="250" style="width:100%;height:auto;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;display:block;"></canvas>
+            <div id="act-readout" class="bpe-stage" style="margin-top:0.55rem;font-family:'JetBrains Mono',monospace;font-size:0.82rem;"></div>
+
+            <div class="budget-bar-wrap">
+              <div style="font-weight:800;font-size:0.88rem;margin-bottom:0.55rem;color:#0f172a;">SwiGLU vs. 2017 ReLU FFN Parameter Budget ($8D^2$ vs. $3 D d_{\text{ff}}$)</div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.7rem;">
+                <button type="button" class="sim-tab-btn active" data-preset="exact">Exact 8/3 Parity</button>
+                <button type="button" class="sim-tab-btn" data-preset="llama2">Llama 2 7B (D=4096, d_ff=11008)</button>
+                <button type="button" class="sim-tab-btn" data-preset="llama3">Llama 3 8B (D=4096, d_ff=14336)</button>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem;margin-bottom:0.75rem;">
+                <div>
+                  <label for="bud-d" style="font-size:0.82rem;font-weight:700;">Model Width $D$: <code id="bud-d-val">4096</code></label>
+                  <input id="bud-d" type="range" min="512" max="8192" step="256" value="4096" style="width:100%;" />
+                </div>
+                <div>
+                  <label for="bud-ratio" style="font-size:0.82rem;font-weight:700;">SwiGLU Width Ratio $d_{\text{ff}}/D$: <code id="bud-r-val">2.667</code></label>
+                  <input id="bud-ratio" type="range" min="2.0" max="4.0" step="0.01" value="2.67" style="width:100%;" />
+                </div>
+              </div>
+
+              <div class="budget-bar-row">
+                <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;">
+                  <span>2017 ReLU FFN (2 matrices: $8D^2$)</span>
+                  <span id="bud-relu-txt">134,217,728</span>
+                </div>
+                <div class="budget-bar-track"><div id="bud-relu-bar" class="budget-bar-fill" style="width:66%;background:#64748b;"></div></div>
+              </div>
+              <div class="budget-bar-row" style="margin-bottom:0.35rem;">
+                <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;">
+                  <span>Modern SwiGLU (3 matrices: $3 D d_{\text{ff}}$)</span>
+                  <span id="bud-swiglu-txt">134,217,728</span>
+                </div>
+                <div class="budget-bar-track"><div id="bud-swiglu-bar" class="budget-bar-fill" style="width:66%;background:#d97706;"></div></div>
+              </div>
+              <div id="bud-summary" style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:#334155;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 8: PYTORCH CODE & 6 CONCEPT CHECKS -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-8">
+        <h2>Step 8 — Line-Mapped PyTorch Implementation &amp; 6 Concept Checks</h2>
+        <p>
+          Every class below maps directly to Equations (3)–(7): bias-free <code>RMSNorm</code>, <code>SwiGLUFFN</code>, a Pre-RMSNorm <code>ModernDecoderBlock</code>, a tied-embedding <code>TinyModernLM</code>, and <code>sft_masked_loss</code>—ending with runnable assertions verifying scale invariance and exact $\frac{8}{3}D$ parameter parity.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>modern_block.py — RMSNorm, SwiGLU, Pre-LN Block, Tied Embeddings &amp; SFT Loss</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class RMSNorm(nn.Module):
+    """Eq. (4): Root Mean Square Normalization without mean centering."""
+    def __init__(self, d_model: int, eps: float = 1e-6):
+        super().__init__()
+        self.eps = eps
+        self.gamma = nn.Parameter(torch.ones(d_model))  # shape: [D] (no beta!)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: [B, T, D] -> rms: [B, T, 1]
+        rms = torch.sqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+        return self.gamma * (x / rms)
+
+
+class SwiGLUFFN(nn.Module):
+    """Eq. (5)-(6): Bias-free SwiGLU FFN with default d_ff = (8/3)D."""
+    def __init__(self, d_model: int, d_ff: int | None = None):
+        super().__init__()
+        if d_ff is None:
+            d_ff = int(round(8 * d_model / 3))
+        self.w_gate = nn.Linear(d_model, d_ff, bias=False)  # [D, d_ff]
+        self.w_up = nn.Linear(d_model, d_ff, bias=False)    # [D, d_ff]
+        self.w_down = nn.Linear(d_ff, d_model, bias=False)  # [d_ff, D]
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Eq. (5): (SiLU(x W_gate) * (x W_up)) W_down, shape: [B, T, D]
+        return self.w_down(F.silu(self.w_gate(x)) * self.w_up(x))
+
+
+class ModernDecoderBlock(nn.Module):
+    """Eq. (3): Pre-RMSNorm causal decoder-only block (no cross-attention)."""
+    def __init__(self, d_model: int, n_heads: int, d_ff: int | None = None):
+        super().__init__()
+        self.norm1 = RMSNorm(d_model)
+        self.attn = nn.MultiheadAttention(
+            d_model, n_heads, dropout=0.0, bias=False, batch_first=True
+        )
+        self.norm2 = RMSNorm(d_model)
+        self.ffn = SwiGLUFFN(d_model, d_ff)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: [B, T, D]
+        t_len = x.size(1)
+        causal_mask = torch.triu(
+            torch.ones(t_len, t_len, device=x.device, dtype=torch.bool), diagonal=1
+        )
+        h = self.norm1(x)
+        attn_out, _ = self.attn(h, h, h, attn_mask=causal_mask, need_weights=False)
+        x = x + attn_out            # Residual stream addition 1
+        x = x + self.ffn(self.norm2(x))  # Residual stream addition 2
+        return x
+
+
+class TinyModernLM(nn.Module):
+    """Eq. (7): Pre-LN stack + Final RMSNorm + Tied Output Embeddings."""
+    def __init__(self, vocab_size: int, d_model: int, n_layers: int, n_heads: int):
+        super().__init__()
+        self.tok_emb = nn.Embedding(vocab_size, d_model)  # [N_vocab, D]
+        self.blocks = nn.ModuleList(
+            [ModernDecoderBlock(d_model, n_heads) for _ in range(n_layers)]
+        )
+        self.final_norm = RMSNorm(d_model)                # Mandatory in Pre-LN!
+        self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+        self.lm_head.weight = self.tok_emb.weight         # Weight tying: Z = Norm(X_L) E^T
+
+    def forward(self, token_ids: torch.Tensor) -> torch.Tensor:
+        x = self.tok_emb(token_ids)                       # No * sqrt(D) scaling
+        for blk in self.blocks:
+            x = blk(x)
+        return self.lm_head(self.final_norm(x))           # [B, T, N_vocab]
+
+
+def sft_masked_loss(logits: torch.Tensor, targets: torch.Tensor, prompt_len: int) -> torch.Tensor:
+    """SFT loss: mask prompt tokens with ignore_index=-100 so only assistant tokens update weights."""
+    masked = targets.clone()
+    masked[:, :prompt_len] = -100
+    return F.cross_entropy(logits.reshape(-1, logits.size(-1)), masked.reshape(-1), ignore_index=-100)
+
+
+if __name__ == "__main__":
+    # 1. Verify RMSNorm positive scale invariance: RMSNorm(3x) == RMSNorm(x)
+    rn = RMSNorm(d_model=4, eps=0.0)
+    x_demo = torch.tensor([[[2.0, -1.0, 3.0, 0.0]]])
+    assert torch.allclose(rn(3.0 * x_demo), rn(x_demo), atol=1e-6)
+    assert torch.allclose(rn(-3.0 * x_demo), -rn(x_demo), atol=1e-6)
+
+    # 2. Verify exact parameter parity at D=24: 2*D*(4D) == 3*D*(8D/3)
+    d = 24
+    relu_params = 2 * d * (4 * d)
+    swiglu = SwiGLUFFN(d_model=d, d_ff=(8 * d) // 3)
+    swiglu_params = sum(p.numel() for p in swiglu.parameters())
+    assert relu_params == swiglu_params, f"{relu_params} != {swiglu_params}"
+    print(f"Verified! RMSNorm scale-invariant & SwiGLU parity = {swiglu_params} params.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Part IV · §59–§71 Review)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1:</strong> Why do both whole-word and character tokenizers fail at web scale, and after the 6 BPE merges on our corpus, what happens when we tokenize <code>"lowest"</code>?</summary>
+            <div class="viva-answer">
+              Whole-word vocabularies explode on names, typos, and inflections, collapsing unseen words into <code>&lt;UNK&gt;</code>. Single characters eliminate <code>&lt;UNK&gt;</code> but stretch sentences ~$5\times$ longer, multiplying $O(T^2)$ attention cost by ~$25\times$. With our 6 learned BPE merges (<code>es, est, est_, lo, low, ne</code>), unseen <code>"lowest"</code> tokenizes cleanly into just two meaningful subwords: <code>[low, est_]</code>.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2:</strong> Why does BERT use an 80/10/10 corruption split instead of 100% <code>[MASK]</code>, and why does Causal LM produce $6.33\times$ more training signals on a 20-token sentence?</summary>
+            <div class="viva-answer">
+              Because <code>[MASK]</code> never appears at test time: with 100% <code>[MASK]</code>, BERT could skip building rich representations for unmasked tokens. Keeping 10% unchanged and 10% random forces it to process every token. On a 20-token sentence, BERT's 15% MLM predicts $0.15 \times 20 = 3$ positions, whereas Causal LM predicts every next token ($t=2\dots 20$, i.e., $19$ positions): $19/3 = 6.33\times$ as many signals.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3:</strong> Why is a <strong>Final Norm</strong> before the vocabulary projection mandatory in Pre-LN, even though 2017 Post-LN did not need one?</summary>
+            <div class="viva-answer">
+              In Post-LN, the very last operation of layer $L$ is a LayerNorm sitting right on the main spine, so $X_L$ is already normalized. In Pre-LN, the main residual stream $X_L = X_0 + \sum_{l=0}^{L-1} \mathrm{Sublayer}_l(\mathrm{Norm}(X_l))$ is <em>never</em> normalized directly, so its magnitude grows across depth $L$. Applying one Final RMSNorm before $W_{\text{vocab}}$ prevents exploding logits and saturated softmax gradients.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4:</strong> What is $\mathrm{RMSNorm}(c\,x)$ when $c &gt; 0$ vs. when $c &lt; 0$? (Assuming $\epsilon = 0$.)</summary>
+            <div class="viva-answer">
+              Because $\mathrm{RMS}(cx) = \sqrt{\frac{1}{D}\sum c^2 x_k^2} = |c|\,\mathrm{RMS}(x)$, we get $\mathrm{RMSNorm}(cx) = \frac{c}{|c|}\,\mathrm{RMSNorm}(x) = \mathrm{sign}(c)\,\mathrm{RMSNorm}(x)$. Thus for any $c &gt; 0$ it is strictly invariant ($\mathrm{RMSNorm}(cx) = \mathrm{RMSNorm}(x)$), while for $c &lt; 0$ it flips sign ($\mathrm{RMSNorm}(cx) = -\mathrm{RMSNorm}(x)$).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> Compute $\mathrm{SiLU}(-1)$ and $\mathrm{GELU}(2)$ by hand (given $\mathrm{sigmoid}(-1) = 0.2689$ and $\Phi(2) = 0.97725$), and explain why both are non-zero for negative inputs.</summary>
+            <div class="viva-answer">
+              $\mathrm{SiLU}(-1) = (-1)\cdot \mathrm{sigmoid}(-1) = \mathbf{-0.2689}$, and $\mathrm{GELU}(2) = 2 \cdot \Phi(2) = 2 \times 0.97725 = \mathbf{1.9545}$. Unlike ReLU's hard zero cliff, both $\mathrm{sigmoid}(x)$ and $\Phi(x)$ stay strictly positive on $(-\infty, 0)$, producing a gentle negative dip with a non-zero gradient so negative units do not die completely.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> For a tiny model with $D = 6$, verify the exact SwiGLU hidden width $d_{\text{ff}}$ that matches a 2017 $4D$ ReLU FFN's parameter count.</summary>
+            <div class="viva-answer">
+              A 2017 bias-free ReLU FFN has $2 \cdot D \cdot 4D = 8D^2 = 8(36) = \mathbf{288}$ parameters. Setting SwiGLU's 3-matrix count $3 D d_{\text{ff}} = 288$ gives $18\,d_{\text{ff}} = 288 \implies d_{\text{ff}} = \frac{8}{3}(6) = \mathbf{16}$. Check: $W_{\text{gate}}(6\times 16) + W_{\text{up}}(6\times 16) + W_{\text{down}}(16\times 6) = 96 + 96 + 96 = \mathbf{288}$ parameters—exact parity!
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🚀 What's Next?</div>
+          <p>
+            You now understand the entire modern decoder-only block—from BPE tokens and Pre-RMSNorm residual streams to SwiGLU and tied embeddings! Next in <strong>Lesson 2.6 (Long Contexts &amp; Efficient Attention)</strong>, we open the attention sublayer itself to see how <strong>RoPE, ALiBi, GQA, FlashAttention, and MLA</strong> unlock 128K–1M token contexts. Return to the <a href="index.html">Unit 02 Hub</a> anytime!
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Lesson 2.5 — Pretraining, Three Families &amp; The Modern Block · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Unit 02 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Tab Switching ---
+      const tabBtns = document.querySelectorAll('[data-sim-tab]');
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-sim-tab');
+          tabBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          document.getElementById('pane-bpe').classList.toggle('active', target === 'bpe');
+          document.getElementById('pane-act').classList.toggle('active', target === 'act');
+          if (target === 'act') drawActivations();
+        });
+      });
+
+      // =====================================================================
+      // TAB 1: INTERACTIVE BPE MERGE STEPPER
+      // =====================================================================
+      const corpusEl = document.getElementById('bpe-corpus');
+      const wordsView = document.getElementById('bpe-words-view');
+      const statsEl = document.getElementById('bpe-stats');
+      const rulesEl = document.getElementById('bpe-rules');
+      const testWordEl = document.getElementById('bpe-test-word');
+      const testOutEl = document.getElementById('bpe-test-out');
+
+      let bpeEntries = [];
+      let bpeVocab = [];
+      let bpeRules = [];
+      let bpeInitialLen = 0;
+
+      function parseCorpus() {
+        bpeEntries = [];
+        const lines = corpusEl.value.split('\n');
+        const baseSet = new Set();
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line) continue;
+          const parts = line.split(/\s+/);
+          const word = parts[0];
+          const count = Math.max(1, parseInt(parts[1] || '1', 10) || 1);
+          const syms = word.split('').concat(['_']);
+          syms.forEach((s) => baseSet.add(s));
+          bpeEntries.push({ word, count, syms });
+        }
+        bpeVocab = Array.from(baseSet).sort();
+        bpeRules = [];
+        bpeInitialLen = bpeEntries.reduce((acc, e) => acc + e.syms.length * e.count, 0);
+      }
+
+      function findBestPair() {
+        const counts = new Map();
+        const order = [];
+        for (const e of bpeEntries) {
+          for (let i = 0; i < e.syms.length - 1; i++) {
+            const key = e.syms[i] + '\u0000' + e.syms[i + 1];
+            if (!counts.has(key)) {
+              counts.set(key, 0);
+              order.push([e.syms[i], e.syms[i + 1], key]);
+            }
+            counts.set(key, counts.get(key) + e.count);
+          }
+        }
+        let best = null;
+        let bestCount = 0;
+        for (const [a, b, key] of order) {
+          const c = counts.get(key);
+          if (c > bestCount) {
+            bestCount = c;
+            best = { a, b, count: c };
+          }
+        }
+        return best;
+      }
+
+      function applyOneMerge() {
+        const best = findBestPair();
+        if (!best) return false;
+        const merged = best.a + best.b;
+        bpeVocab.push(merged);
+        bpeRules.push({ a: best.a, b: best.b, merged, count: best.count });
+        for (const e of bpeEntries) {
+          const next = [];
+          let i = 0;
+          while (i < e.syms.length) {
+            if (i + 1 < e.syms.length && e.syms[i] === best.a && e.syms[i + 1] === best.b) {
+              next.push(merged);
+              i += 2;
+            } else {
+              next.push(e.syms[i]);
+              i += 1;
+            }
+          }
+          e.syms = next;
+        }
+        return true;
+      }
+
+      function tokenizeUnseen(rawWord) {
+        const w = (rawWord || '').trim();
+        if (!w) return [];
+        let syms = w.split('').concat(['_']);
+        for (const r of bpeRules) {
+          const next = [];
+          let i = 0;
+          while (i < syms.length) {
+            if (i + 1 < syms.length && syms[i] === r.a && syms[i + 1] === r.b) {
+              next.push(r.merged);
+              i += 2;
+            } else {
+              next.push(syms[i]);
+              i += 1;
+            }
+          }
+          syms = next;
+        }
+        return syms;
+      }
+
+      function renderBPE() {
+        const best = findBestPair();
+        wordsView.innerHTML = '';
+        for (const e of bpeEntries) {
+          const row = document.createElement('div');
+          row.className = 'bpe-word-row';
+          const badge = document.createElement('span');
+          badge.className = 'bpe-count-badge';
+          badge.textContent = '×' + e.count;
+          row.appendChild(badge);
+          for (let i = 0; i < e.syms.length; i++) {
+            const span = document.createElement('span');
+            let isHot = false;
+            if (best) {
+              if (i + 1 < e.syms.length && e.syms[i] === best.a && e.syms[i + 1] === best.b) isHot = true;
+              if (i > 0 && e.syms[i - 1] === best.a && e.syms[i] === best.b) isHot = true;
+            }
+            span.className = 'bpe-tok' + (isHot ? ' bpe-hot' : (e.syms[i].length > 1 ? ' bpe-merged' : ''));
+            span.textContent = e.syms[i];
+            row.appendChild(span);
+          }
+          wordsView.appendChild(row);
+        }
+
+        const curLen = bpeEntries.reduce((acc, e) => acc + e.syms.length * e.count, 0);
+        statsEl.innerHTML =
+          '<span><strong>Vocab:</strong> ' + bpeVocab.length + ' symbols</span>' +
+          '<span><strong>Corpus len:</strong> ' + curLen + ' (from ' + bpeInitialLen + ')</span>' +
+          '<span><strong>Next merge:</strong> ' + (best ? (best.a + ' + ' + best.b + ' (count ' + best.count + ')') : 'done') + '</span>';
+
+        if (bpeRules.length === 0) {
+          rulesEl.textContent = 'none yet — click "+1 Merge" or "Run 6 Merges"';
+        } else {
+          rulesEl.innerHTML = bpeRules
+            .map((r, idx) => (idx + 1) + '. ' + r.a + ' + ' + r.b + ' → <strong>' + r.merged + '</strong> (' + r.count + ')')
+            .join(' &nbsp;·&nbsp; ');
+        }
+
+        const unseen = tokenizeUnseen(testWordEl.value);
+        testOutEl.innerHTML = unseen.length
+          ? '<span style="font-size:0.78rem;font-weight:700;color:#475569;margin-right:0.4rem;">Tokens (' + unseen.length + '):</span> ' +
+            unseen.map((s) => '<span class="bpe-tok' + (s.length > 1 ? ' bpe-merged' : '') + '">' + s + '</span>').join(' ')
+          : '<span style="font-size:0.78rem;color:#64748b;">Type a word above to tokenize it.</span>';
+      }
+
+      document.getElementById('bpe-step').addEventListener('click', () => { applyOneMerge(); renderBPE(); });
+      document.getElementById('bpe-run6').addEventListener('click', () => {
+        parseCorpus();
+        for (let k = 0; k < 6; k++) applyOneMerge();
+        renderBPE();
+      });
+      document.getElementById('bpe-reset').addEventListener('click', () => { parseCorpus(); renderBPE(); });
+      corpusEl.addEventListener('change', () => { parseCorpus(); renderBPE(); });
+      testWordEl.addEventListener('input', renderBPE);
+
+      parseCorpus();
+      renderBPE();
+
+      // =====================================================================
+      // TAB 2: ACTIVATIONS CANVAS & SWIGLU PARAMETER BUDGET
+      // =====================================================================
+      const actCanvas = document.getElementById('act-canvas');
+      const actCtx = actCanvas.getContext('2d');
+      const actSlider = document.getElementById('act-x');
+      const actXVal = document.getElementById('act-x-val');
+      const actReadout = document.getElementById('act-readout');
+
+      function erfApprox(z) {
+        const sign = z < 0 ? -1 : 1;
+        const x = Math.abs(z);
+        const t = 1 / (1 + 0.3275911 * x);
+        const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+        return sign * y;
+      }
+      function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+      function phi(x) { return 0.5 * (1 + erfApprox(x / Math.SQRT2)); }
+      function pdf(x) { return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI); }
+
+      function relu(x) { return x > 0 ? x : 0; }
+      function dRelu(x) { return x > 0 ? 1 : 0; }
+      function gelu(x) { return x * phi(x); }
+      function dGelu(x) { return phi(x) + x * pdf(x); }
+      function silu(x) { return x * sigmoid(x); }
+      function dSilu(x) { const s = sigmoid(x); return s + x * s * (1 - s); }
+
+      function drawActivations() {
+        const w = actCanvas.width;
+        const h = actCanvas.height;
+        const padL = 48, padR = 20, padT = 18, padB = 30;
+        const pw = w - padL - padR;
+        const ph = h - padT - padB;
+        const xMin = -3.5, xMax = 3.5, yMin = -0.7, yMax = 3.5;
+        const toX = (x) => padL + ((x - xMin) / (xMax - xMin)) * pw;
+        const toY = (y) => padT + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+        actCtx.clearRect(0, 0, w, h);
+        actCtx.fillStyle = '#ffffff';
+        actCtx.fillRect(0, 0, w, h);
+
+        // Grid
+        actCtx.strokeStyle = '#e2e8f0';
+        actCtx.lineWidth = 1;
+        for (let gx = -3; gx <= 3; gx++) {
+          const px = toX(gx);
+          actCtx.beginPath(); actCtx.moveTo(px, padT); actCtx.lineTo(px, padT + ph); actCtx.stroke();
+          actCtx.fillStyle = '#64748b';
+          actCtx.font = '11px JetBrains Mono, monospace';
+          actCtx.textAlign = 'center';
+          actCtx.fillText(String(gx), px, h - 10);
+        }
+        for (let gy = 0; gy <= 3; gy++) {
+          const py = toY(gy);
+          actCtx.beginPath(); actCtx.moveTo(padL, py); actCtx.lineTo(padL + pw, py); actCtx.stroke();
+          actCtx.fillStyle = '#64748b';
+          actCtx.textAlign = 'right';
+          actCtx.fillText(String(gy), padL - 8, py + 4);
+        }
+
+        // Axes x=0, y=0
+        actCtx.strokeStyle = '#94a3b8';
+        actCtx.lineWidth = 1.5;
+        actCtx.beginPath(); actCtx.moveTo(padL, toY(0)); actCtx.lineTo(padL + pw, toY(0)); actCtx.stroke();
+        actCtx.beginPath(); actCtx.moveTo(toX(0), padT); actCtx.lineTo(toX(0), padT + ph); actCtx.stroke();
+
+        // Plot curves
+        const curves = [
+          { fn: relu, color: '#64748b', name: 'ReLU', dash: [6, 4] },
+          { fn: gelu, color: '#2563eb', name: 'GELU', dash: [] },
+          { fn: silu, color: '#ea580c', name: 'SiLU', dash: [] }
+        ];
+        for (const c of curves) {
+          actCtx.save();
+          actCtx.strokeStyle = c.color;
+          actCtx.lineWidth = 2.6;
+          actCtx.setLineDash(c.dash);
+          actCtx.beginPath();
+          for (let i = 0; i <= 200; i++) {
+            const x = xMin + (i / 200) * (xMax - xMin);
+            const px = toX(x), py = toY(c.fn(x));
+            if (i === 0) actCtx.moveTo(px, py);
+            else actCtx.lineTo(px, py);
+          }
+          actCtx.stroke();
+          actCtx.restore();
+        }
+
+        // Probe line & dots
+        const pxVal = parseFloat(actSlider.value);
+        actXVal.textContent = pxVal.toFixed(2);
+        const probeX = toX(pxVal);
+        actCtx.save();
+        actCtx.strokeStyle = '#7c3aed';
+        actCtx.setLineDash([4, 4]);
+        actCtx.lineWidth = 1.4;
+        actCtx.beginPath(); actCtx.moveTo(probeX, padT); actCtx.lineTo(probeX, padT + ph); actCtx.stroke();
+        actCtx.restore();
+
+        for (const c of curves) {
+          const py = toY(c.fn(pxVal));
+          actCtx.fillStyle = c.color;
+          actCtx.beginPath(); actCtx.arc(probeX, py, 5, 0, Math.PI * 2); actCtx.fill();
+          actCtx.strokeStyle = '#ffffff'; actCtx.lineWidth = 1.5; actCtx.stroke();
+        }
+
+        // Legend
+        actCtx.font = 'bold 12px Inter, sans-serif';
+        actCtx.textAlign = 'left';
+        actCtx.fillStyle = '#64748b'; actCtx.fillText('--- ReLU', padL + 10, padT + 16);
+        actCtx.fillStyle = '#2563eb'; actCtx.fillText('— GELU', padL + 88, padT + 16);
+        actCtx.fillStyle = '#ea580c'; actCtx.fillText('— SiLU', padL + 162, padT + 16);
+
+        actReadout.innerHTML =
+          '<strong>At x = ' + pxVal.toFixed(2) + ':</strong> ' +
+          '<span style="color:#475569;">ReLU = ' + relu(pxVal).toFixed(4) + ' (slope ' + dRelu(pxVal).toFixed(3) + ')</span> &nbsp;|&nbsp; ' +
+          '<span style="color:#1d4ed8;">GELU = ' + gelu(pxVal).toFixed(4) + ' (slope ' + dGelu(pxVal).toFixed(3) + ')</span> &nbsp;|&nbsp; ' +
+          '<span style="color:#c2410c;">SiLU = ' + silu(pxVal).toFixed(4) + ' (slope ' + dSilu(pxVal).toFixed(3) + ')</span>';
+      }
+
+      actSlider.addEventListener('input', drawActivations);
+
+      // Budget calculator
+      const budD = document.getElementById('bud-d');
+      const budR = document.getElementById('bud-ratio');
+      const budDVal = document.getElementById('bud-d-val');
+      const budRVal = document.getElementById('bud-r-val');
+      const budReluTxt = document.getElementById('bud-relu-txt');
+      const budSwiTxt = document.getElementById('bud-swiglu-txt');
+      const budReluBar = document.getElementById('bud-relu-bar');
+      const budSwiBar = document.getElementById('bud-swiglu-bar');
+      const budSummary = document.getElementById('bud-summary');
+      let forcedDff = null;
+
+      function updateBudget() {
+        const D = parseInt(budD.value, 10);
+        const ratio = parseFloat(budR.value);
+        const dff = forcedDff !== null ? forcedDff : Math.round(D * ratio);
+        const reluP = 8 * D * D;
+        const swiP = 3 * D * dff;
+        const maxP = Math.max(reluP, swiP, 1);
+
+        budDVal.textContent = String(D);
+        budRVal.textContent = (dff / D).toFixed(3) + ' (d_ff=' + dff.toLocaleString() + ')';
+        budReluTxt.textContent = reluP.toLocaleString() + ' params';
+        budSwiTxt.textContent = swiP.toLocaleString() + ' params';
+        budReluBar.style.width = ((reluP / maxP) * 100).toFixed(1) + '%';
+        budSwiBar.style.width = ((swiP / maxP) * 100).toFixed(1) + '%';
+        const diffPct = ((swiP / reluP) - 1) * 100;
+        const sign = diffPct >= 0 ? '+' : '';
+        budSummary.innerHTML =
+          'SwiGLU / ReLU ratio = <strong>' + (swiP / reluP).toFixed(4) + '× (' + sign + diffPct.toFixed(2) + '%)</strong> · Exact parity width 8D/3 = <strong>' + ((8 * D) / 3).toFixed(2) + '</strong>';
+      }
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b === btn));
+          const p = btn.getAttribute('data-preset');
+          budD.value = '4096';
+          if (p === 'exact') {
+            forcedDff = null;
+            budR.value = (8 / 3).toFixed(4);
+          } else if (p === 'llama2') {
+            forcedDff = 11008;
+            budR.value = (11008 / 4096).toFixed(4);
+          } else {
+            forcedDff = 14336;
+            budR.value = '3.50';
+          }
+          updateBudget();
+        });
+      });
+
+      budD.addEventListener('input', () => { forcedDff = null; updateBudget(); });
+      budR.addEventListener('input', () => { forcedDff = null; updateBudget(); });
+
+      drawActivations();
+      updateBudget();
+    })();
+  </script>
+</body>
+</html>
