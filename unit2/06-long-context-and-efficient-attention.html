@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit 02 · Lesson 2.6: Long Contexts &amp; Efficient Attention — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.81rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--u2-from), var(--u2-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .stage-panel-box {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.95rem 1.05rem;
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+    .sim-light-panel {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.7rem;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 0.6rem;
+    }
+    .vram-bar-row { margin-bottom: 0.55rem; }
+    .vram-bar-track {
+      height: 20px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+      margin-top: 0.2rem;
+    }
+    .vram-bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.2s ease;
+    }
+    .vram-limit-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #dc2626;
+    }
+  </style>
+</head>
+<body class="theme-unit2" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← Unit 02</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link active" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 2.6 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Multi-Freq RoPE &amp; ALiBi</a></li>
+        <li><a href="#step-2">2. Context Extension (PI, NTK, YaRN)</a></li>
+        <li><a href="#step-3">3. The T² Wall &amp; MQA / GQA</a></li>
+        <li><a href="#step-4">4. HBM/SRAM, Online Softmax &amp; Flash</a></li>
+        <li><a href="#step-5">5. Sliding Window &amp; DeepSeek MLA</a></li>
+        <li><a href="#step-6">6. 8-Stage Tiny Modern Walkthrough</a></li>
+        <li><a href="#step-7">7. Dual Interactive Workbench</a></li>
+        <li><a href="#step-8">8. PyTorch Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">Unit 02 · Lesson 2.6</span>
+          <span class="meta-pill">Beyond-Textbook Slow-Tutor</span>
+          <span class="meta-pill">Part IV · §72–§93</span>
+        </div>
+        <h1>Long Contexts &amp; Efficient Attention</h1>
+        <p class="chapter-abstract">
+          In <a href="05-pretraining-and-modern-block.html">Lesson 2.5</a>, we modernized the Transformer block (Pre-RMSNorm + SwiGLU + Tied Embeddings). Now we open the attention sublayer itself to break the two walls that hit when context grows from <code>4K</code> to <code>128K+</code> tokens: <strong>position breakdown</strong> (solved by Multi-Frequency RoPE, ALiBi, and PI/NTK/YaRN) and <strong>$T^2$ memory &amp; bandwidth explosion</strong> (solved by GQA, Online Softmax / FlashAttention, Sliding Window, and DeepSeek MLA).
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Term Used in Lesson 2.6</summary>
+        <div class="warmup-col">
+          <p>Every term below is re-explained in plain English when it first appears, so keep this as a fast reference.</p>
+          <ul>
+            <li><strong>$\theta_r = \text{base}^{-2r/d_k}$</strong> — The angular speed (radians per token) of RoPE coordinate pair $r \in \{0, \dots, d_k/2 - 1\}$. Pair $r=0$ spins fastest ($\theta_0 = 1$); pair $d_k/2 - 1$ spins slowest.</li>
+            <li><strong>$\lambda_h$ (ALiBi slope)</strong> — Positive per-head distance penalty subtracted from attention logits: $-\lambda_h(i - j)$. Steep $\lambda_h$ forces local focus; tiny $\lambda_h$ allows long-range reading.</li>
+            <li><strong>$H, H_{kv}, G = H/H_{kv}$</strong> — Total Query heads ($H$), stored Key/Value heads ($H_{kv}$), and Query-group size ($G$) sharing each K/V head in GQA.</li>
+            <li><strong>HBM vs. SRAM</strong> — Two tiers of GPU memory: huge, slower off-chip High-Bandwidth Memory (HBM: ~80 GB, ~2 TB/s) vs. tiny, blazing-fast on-chip SRAM (~20 MB, ~19 TB/s).</li>
+            <li><strong>$(m, l, o)$</strong> — The three running statistics of Online Softmax: running maximum score ($m$), running denominator sum ($l$), and running unnormalized weighted-value vector ($o$).</li>
+            <li><strong>$d_c, d_R$ (MLA)</strong> — Shared compressed KV latent dimension ($d_c = 512$) and decoupled shared RoPE key dimension ($d_R = 64$) cached per token per layer in DeepSeek MLA.</li>
+            <li><strong>Role Color Key (Unit 02):</strong> <span style="color:#2563eb;font-weight:700;">Query = Blue</span> · <span style="color:#ea580c;font-weight:700;">Key = Orange</span> · <span style="color:#0d9488;font-weight:700;">Value = Teal</span> · <span style="color:#3b82f6;font-weight:700;">Encoder = Steel Blue</span> · <span style="color:#7c3aed;font-weight:700;">Decoder / MLA Latent = Violet</span> · <span style="color:#d97706;font-weight:700;">FFN = Amber</span> · <span style="color:#64748b;font-weight:700;">Masked = Hatched Grey</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — RoPE Across All Frequencies &amp; ALiBi Distance Penalties</h2>
+
+        <p>
+          In <a href="02-multi-head-and-positional-encoding.html">Lesson 2.2</a>, we saw the core geometry of <span class="glossary-term" data-def="RoPE (Rotary Position Embedding): rotates each 2D pair of Query and Key coordinates by an angle proportional to token position p, so q_i · k_j depends purely on the relative offset (j - i)."><strong>RoPE</strong></span> on a single 2D pair: rotating Query $q_i$ by $i\theta$ and Key $k_j$ by $j\theta$ makes their dot product depend <em>only</em> on the relative offset $j - i$. Now let's scale that to a full $d_k$-dimensional attention head!
+        </p>
+
+        <h3>Multi-Frequency RoPE: A Bank of Clock Hands</h3>
+        <p>
+          A real attention head has $d_k$ numbers (say $d_k = 8$ or $128$), which we pair up into $d_k / 2$ two-dimensional clock faces. Each pair $r \in \{0, 1, \dots, d_k/2 - 1\}$ spins at a different geometric speed:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1) — Multi-Frequency RoPE Angular Speeds &amp; Wavelengths</div>
+          $$\theta_r = \text{base}^{-2r / d_k}, \qquad \text{wavelength}_r = \frac{2\pi}{\theta_r}$$
+          <p><strong>In words:</strong> Pair $r=0$ is a fast second-hand that tracks adjacent words; pair $r = d_k/2 - 1$ is a slow hour-hand that tracks distance across entire documents. <strong>Remember: Values $V$ are NEVER rotated</strong>—position affects <em>who attends to whom</em>, not the content being copied.</p>
+          <p><strong>Numbers ($d_k = 8, \text{base} = 10{,}000$, at position $p = 5$):</strong></p>
+          <p><strong>Shape Check:</strong> Each head's $Q, K \in \mathbb{R}^{T \times d_k}$ are rotated in-place pair-by-pair; $V \in \mathbb{R}^{T \times d_k}$ passes straight through untouched.</p>
+          <p><strong>Why Gradients Care:</strong> Orthogonal 2D rotations preserve exact Euclidean norms ($\|R(p\theta)q\|_2 = \|q\|_2$), so RoPE never inflates or shrinks Q/K variance at any position $p$.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Pair $r$</th>
+                <th>Speed $\theta_r = 10000^{-2r/8}$</th>
+                <th>Angle at $p = 5$ ($5\theta_r$)</th>
+                <th>Wavelength $2\pi / \theta_r$ (tokens per full turn)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>$r = 0$</strong> (Fastest)</td><td><code>1.000</code> rad/tok</td><td><code>5.000</code> rad</td><td><strong><code>6.3</code></strong> tokens (tracks immediate neighbors)</td></tr>
+              <tr><td><strong>$r = 1$</strong></td><td><code>0.100</code> rad/tok</td><td><code>0.500</code> rad</td><td><strong><code>62.8</code></strong> tokens (sentence scale)</td></tr>
+              <tr><td><strong>$r = 2$</strong></td><td><code>0.010</code> rad/tok</td><td><code>0.050</code> rad</td><td><strong><code>628.3</code></strong> tokens (paragraph scale)</td></tr>
+              <tr><td><strong>$r = 3$</strong> (Slowest)</td><td><code>0.001</code> rad/tok</td><td><code>0.005</code> rad</td><td><strong><code>6,283.2</code></strong> tokens (document scale)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <strong>Why Llama 3 raised <code>base</code> from 10,000 to 500,000:</strong> At head width $d_k = 128$, the slowest pair ($r = 63$) with <code>base = 10,000</code> has wavelength $2\pi \cdot 10000^{126/128} = \mathbf{54{,}410}$ tokens—meaning on a 128K-token prompt, even the slowest clock hand wraps around more than twice! Raising <code>base</code> to <strong>500,000</strong> stretches the slowest wavelength to <strong><code>2,559,196</code></strong> tokens so long-range relative positions stay unambiguous across 128K contexts.
+        </p>
+
+        <h3>ALiBi: Zero-Parameter Position as a Distance Penalty</h3>
+        <p>
+          <span class="glossary-term" data-def="ALiBi (Attention with Linear Biases): skips positional embeddings and rotations completely, subtracting a fixed per-head linear distance penalty -λ_h (i - j) directly from attention logits."><strong>ALiBi</strong></span> (Press et al., 2022) asks: <em>what if we don't rotate $Q$ or $K$ at all, and simply penalize distant keys directly inside the attention logits?</em>
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (2) — Attention with Linear Biases (ALiBi)</div>
+          $$e_{ij}^{(h)} = \frac{q_i^\top k_j}{\sqrt{d_k}} - \lambda_h\,(i - j) \qquad (j \le i)$$
+          <p><strong>In words:</strong> Subtract a fixed, non-learned linear penalty proportional to distance $(i - j)$. For $H = 8$ heads, slopes follow a geometric ladder $\lambda_h \in \{\tfrac{1}{2}, \tfrac{1}{4}, \tfrac{1}{8}, \dots, \tfrac{1}{256}\}$: steep heads focus strictly on nearby words, while gentle heads read across the whole prompt.</p>
+          <p><strong>Numbers (Query $i = 4$, raw scores $[1.0,\; 0.5,\; 2.0,\; 0.0,\; 1.5]$ for keys $j = 0,1,2,3,4$):</strong></p>
+          <ul>
+            <li><strong>No bias ($\lambda = 0$):</strong> Softmax $= [15.8\%,\; 9.6\%,\; \mathbf{42.9\%},\; 5.8\%,\; 26.0\%]$ — key $j=2$ wins.</li>
+            <li><strong>Steep head ($\lambda = 1/2$):</strong> Penalties $[-2.0, -1.5, -1.0, -0.5, 0]$ → Softmax $= [4.3\%,\; 4.3\%,\; 31.8\%,\; 7.1\%,\; \mathbf{52.5\%}]$ — flips the winner to local token $j=4$!</li>
+            <li><strong>Gentle head ($\lambda = 1/256$):</strong> Penalties $\approx 0$ → Softmax $= [15.6\%,\; 9.5\%,\; \mathbf{42.8\%},\; 5.8\%,\; 26.2\%]$ — barely touches the raw weights.</li>
+          </ul>
+          <p><strong>Shape Check:</strong> Adds a static broadcastable $H \times T \times T$ bias matrix to the score tensor; <strong>zero learned parameters</strong>.</p>
+          <p><strong>Why Gradients Care:</strong> Because $-\lambda_h(i-j)$ decays smoothly to $-\infty$ for far tokens, ALiBi naturally extrapolates past training length without unseen-angle shock—though RoPE ultimately won at frontier scale because it can retrieve needle-in-a-haystack facts 100K tokens back without an unavoidable distance tax.</p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Multi-frequency RoPE turns a $d_k$-wide head into $d_k/2$ clock hands spinning at geometric speeds (while leaving $V$ unrotated), and raising <code>base</code> to 500,000 stretches the slowest clock past 2.5M tokens. ALiBi skips rotations entirely and subtracts a fixed per-head linear penalty $-\lambda_h(i-j)$ from logits.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — Extending Context Past Training Length (PI, NTK-Aware &amp; YaRN)</h2>
+
+        <h3>Break the Naive Idea First: "Just Feed a 16K Prompt to a 4K Model!"</h3>
+        <p>
+          Suppose you pretrained a RoPE model with $L_{\text{train}} = 4{,}096$ tokens and now hand it a $L_{\text{new}} = 16{,}384$-token document (extension factor $s = L_{\text{new}}/L_{\text{train}} = 4$). Since RoPE has no fixed position lookup table, the code runs without crashing—yet perplexity instantly explodes into gibberish. <strong>Why?</strong>
+        </p>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — Why It's the SLOW RoPE Pairs (Not the Fast Ones!) That Break Long Contexts</div>
+          <p>
+            Students often guess the fast-spinning pairs ($r = 0$) break first—the exact opposite is true! By position $4{,}096$, the fast pair ($\text{wavelength} = 6.3$) has already spun through <strong>650+ complete circles</strong>, so every angle from $0$ to $2\pi$ was thoroughly trained. By contrast, the <strong>slowest pairs</strong> ($\text{wavelength} = 54{,}410$) rotated through less than <strong>7.5% of a single circle</strong> during training! Pushing $p$ to $16{,}384$ feeds those slow pairs <em>brand-new, out-of-distribution angles</em> that the attention weights have never seen before.
+          </p>
+        </div>
+
+        <h3>Three Escalating Fixes ($s = L_{\text{new}} / L_{\text{train}} = 4$)</h3>
+        <ol>
+          <li>
+            <strong><span class="glossary-term" data-def="Position Interpolation (PI): divides every position index p by the extension factor s = L_new / L_train so all rotation angles stay inside the trained range [0, L_train].">Position Interpolation (PI)</span>:</strong> Scale every position down by $s$: $p' = p / s$ (so position `10,000` is fed as `2,500`). Every slow pair now stays strictly inside its trained angular arc! <em>The catch:</em> PI also compresses the <strong>fast</strong> pairs by $4\times$, squeezing adjacent words together and blurring fine-grained local syntax.
+          </li>
+          <li>
+            <strong><span class="glossary-term" data-def="NTK-Aware RoPE Scaling: increases the RoPE base to base' = base · s^(d_k/(d_k-2)), keeping the fastest pair (r=0) completely unchanged while slowing the slowest pair by exact factor s.">NTK-Aware Scaling</span>:</strong> Instead of shrinking $p$, increase the RoPE base:
+            $$\text{base}' = \text{base} \cdot s^{\frac{d_k}{d_k - 2}}$$
+            For $d_k = 128, \text{base} = 10{,}000, s = 4$, this gives $\text{base}' = 10{,}000 \cdot 4^{128/126} = \mathbf{40{,}890}$. Look at the magic of the exponent: at $r = 0$, $\theta_0 = (\text{base}')^0 = 1$ (<strong>fastest pair untouched!</strong>), while at the slowest pair $r = d_k/2 - 1$, $\theta_{\text{slow}}$ slows by the <strong>exact factor $s = 4$</strong>!
+          </li>
+          <li>
+            <strong><span class="glossary-term" data-def="YaRN (Yet another RoPE extensioN): partitions RoPE pairs into three frequency bands (fast untouched, slow interpolated, smooth ramp in between) and multiplies attention logits by a temperature factor 1/t = 0.1 ln(s) + 1.">YaRN (Yet another RoPE extensioN)</span>:</strong> Combines the best of both worlds with a smooth 3-band ramp—leaving high-frequency pairs untouched, interpolating low-frequency pairs, smoothly blending the middle band, and sharpening attention logits by a temperature factor $\sqrt{1/t} = 0.1\ln s + 1$ ($= \mathbf{1.1386}$ for $s = 4$) to counteract entropy spreading over longer sequences.
+          </li>
+        </ol>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Long prompts break RoPE because <em>slow</em> pairs enter unseen angles beyond $L_{\text{train}}$. PI fixes this by squeezing all positions by $s$ (blurring local tokens); NTK-Aware raises <code>base</code> so fast pairs stay sharp while slow pairs stretch; YaRN adds a 3-band frequency ramp plus logit sharpening.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — Counting the $T^2$ Wall &amp; Shrinking the KV Cache With MQA / GQA</h2>
+
+        <p>
+          Now suppose RoPE handles $32{,}768$ tokens cleanly. Hit "Run"—and your GPU immediately crashes with <code>CUDA Out of Memory</code>. Let's count why! Multiplying an $(a \times b)$ matrix by a $(b \times c)$ matrix requires roughly <strong>$2abc$ FLOPs</strong> (multiply + add per term), and storing the $T \times T$ attention score matrix across $H = 32$ heads in <code>fp16</code> (2 bytes/number) costs $H \cdot T^2 \cdot 2$ bytes <em>per layer</em>:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Sequence Length $T$</th>
+                <th>Length Ratio</th>
+                <th>Score Matrix Elements ($H=32$)</th>
+                <th>Score Memory / Layer (<code>fp16</code>)</th>
+                <th>Cost Multiplier</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>T = 4,096</code></td><td>$1\times$</td><td>$536.9\text{M}$</td><td><strong><code>1.0 GiB</code></strong></td><td>$1\times$</td></tr>
+              <tr><td><code>T = 32,768</code></td><td>$8\times$</td><td>$34.36\text{B}$</td><td><strong><code>64.0 GiB</code></strong> (one layer!)</td><td><strong>$64\times$</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Why Decoding Is Slow: The KV-Cache Memory-Bandwidth Bottleneck</h3>
+        <p>
+          During autoregressive decoding (generating 1 token at a time), we only compute $1 \times T$ scores—so FLOPs are tiny. Yet decoding is painfully slow! Why? Because generating <em>one single token</em> requires streaming the <strong>entire KV cache</strong> of all previous tokens from slow GPU HBM into the compute cores. Decoding is <span class="glossary-term" data-def="Memory-Bandwidth Bound: a workload where GPU compute cores sit mostly idle waiting for weights and KV-cache tensors to stream from HBM memory."><strong>memory-bandwidth bound</strong></span>, not compute bound.
+        </p>
+
+        <h3>The Fix: Grouped-Query Attention (GQA) &amp; Multi-Query Attention (MQA)</h3>
+        <p>
+          In standard 2017 Multi-Head Attention (MHA), every one of the $H$ Query heads owns its own private Key and Value head ($H_{kv} = H$). <span class="glossary-term" data-def="Multi-Query Attention (MQA): all H Query heads share a single Key head and a single Value head (H_kv = 1), slashing KV-cache size by factor H."><strong>MQA</strong></span> (Shazeer, 2019) goes to the extreme of sharing <em>one</em> K/V head across all $H$ Query heads ($H_{kv} = 1$). <span class="glossary-term" data-def="Grouped-Query Attention (GQA): divides the H Query heads into H_kv groups of size G = H / H_kv, where each group shares one Key head and one Value head—getting nearly MHA quality with G× smaller KV cache."><strong>GQA</strong></span> (Ainslie et al., 2023) picks the sweet spot in between: split $H$ Query heads into $H_{kv}$ groups of size $G = H / H_{kv}$, so each group shares one K and one V head!
+        </p>
+
+        <!-- FIGURE 1 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 250" width="100%" role="img" aria-label="MHA vs GQA vs MQA vs MLA KV Cache Architecture Comparison">
+            <rect x="0" y="0" width="880" height="250" rx="12" fill="#f8fafc" />
+
+            <!-- Panel 1: MHA -->
+            <rect x="14" y="16" width="202" height="218" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
+            <text x="115" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f172a">MHA (H_kv = H)</text>
+            <text x="115" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748b">1× Cache (Baseline)</text>
+            <!-- 4 Q -->
+            <rect x="28" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="46" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q1</text>
+            <rect x="72" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="90" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q2</text>
+            <rect x="116" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="134" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q3</text>
+            <rect x="160" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="178" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q4</text>
+            <!-- Lines -->
+            <line x1="46" y1="90" x2="46" y2="128" stroke="#94a3b8" stroke-width="1.5" />
+            <line x1="90" y1="90" x2="90" y2="128" stroke="#94a3b8" stroke-width="1.5" />
+            <line x1="134" y1="90" x2="134" y2="128" stroke="#94a3b8" stroke-width="1.5" />
+            <line x1="178" y1="90" x2="178" y2="128" stroke="#94a3b8" stroke-width="1.5" />
+            <!-- 4 K & 4 V -->
+            <rect x="28" y="128" width="36" height="22" rx="4" fill="#ea580c" /><text x="46" y="143" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">K1</text>
+            <rect x="72" y="128" width="36" height="22" rx="4" fill="#ea580c" /><text x="90" y="143" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">K2</text>
+            <rect x="116" y="128" width="36" height="22" rx="4" fill="#ea580c" /><text x="134" y="143" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">K3</text>
+            <rect x="160" y="128" width="36" height="22" rx="4" fill="#ea580c" /><text x="178" y="143" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">K4</text>
+            <rect x="28" y="156" width="36" height="22" rx="4" fill="#0d9488" /><text x="46" y="171" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">V1</text>
+            <rect x="72" y="156" width="36" height="22" rx="4" fill="#0d9488" /><text x="90" y="171" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">V2</text>
+            <rect x="116" y="156" width="36" height="22" rx="4" fill="#0d9488" /><text x="134" y="171" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">V3</text>
+            <rect x="160" y="156" width="36" height="22" rx="4" fill="#0d9488" /><text x="178" y="171" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">V4</text>
+            <text x="115" y="205" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#dc2626">70B @ 4K: 10.0 GiB</text>
+            <text x="115" y="221" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">2,560 KiB / token</text>
+
+            <!-- Panel 2: GQA -->
+            <rect x="230" y="16" width="202" height="218" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+            <text x="331" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0369a1">GQA (1 &lt; H_kv &lt; H)</text>
+            <text x="331" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#0284c7">G× Smaller (Llama 3)</text>
+            <rect x="244" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="262" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q1</text>
+            <rect x="288" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="306" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q2</text>
+            <rect x="332" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="350" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q3</text>
+            <rect x="376" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="394" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q4</text>
+            <line x1="262" y1="90" x2="284" y2="128" stroke="#0284c7" stroke-width="1.6" />
+            <line x1="306" y1="90" x2="284" y2="128" stroke="#0284c7" stroke-width="1.6" />
+            <line x1="350" y1="90" x2="372" y2="128" stroke="#0284c7" stroke-width="1.6" />
+            <line x1="394" y1="90" x2="372" y2="128" stroke="#0284c7" stroke-width="1.6" />
+            <rect x="262" y="128" width="44" height="22" rx="4" fill="#ea580c" /><text x="284" y="143" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">K_g1</text>
+            <rect x="350" y="128" width="44" height="22" rx="4" fill="#ea580c" /><text x="372" y="143" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">K_g2</text>
+            <rect x="262" y="156" width="44" height="22" rx="4" fill="#0d9488" /><text x="284" y="171" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">V_g1</text>
+            <rect x="350" y="156" width="44" height="22" rx="4" fill="#0d9488" /><text x="372" y="171" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">V_g2</text>
+            <text x="331" y="205" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#0369a1">70B (H_kv=8): 1.25 GiB</text>
+            <text x="331" y="221" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">320 KiB / token (8× smaller)</text>
+
+            <!-- Panel 3: MQA -->
+            <rect x="446" y="16" width="202" height="218" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
+            <text x="547" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f172a">MQA (H_kv = 1)</text>
+            <text x="547" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748b">H× Smaller Cache</text>
+            <rect x="460" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="478" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q1</text>
+            <rect x="504" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="522" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q2</text>
+            <rect x="548" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="566" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q3</text>
+            <rect x="592" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="610" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q4</text>
+            <line x1="478" y1="90" x2="547" y2="128" stroke="#64748b" stroke-width="1.5" />
+            <line x1="522" y1="90" x2="547" y2="128" stroke="#64748b" stroke-width="1.5" />
+            <line x1="566" y1="90" x2="547" y2="128" stroke="#64748b" stroke-width="1.5" />
+            <line x1="610" y1="90" x2="547" y2="128" stroke="#64748b" stroke-width="1.5" />
+            <rect x="519" y="128" width="56" height="22" rx="4" fill="#ea580c" /><text x="547" y="143" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">K_shared</text>
+            <rect x="519" y="156" width="56" height="22" rx="4" fill="#0d9488" /><text x="547" y="171" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">V_shared</text>
+            <text x="547" y="205" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#0f766e">70B @ 4K: 160 MiB</text>
+            <text x="547" y="221" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">40 KiB / token (64× smaller)</text>
+
+            <!-- Panel 4: MLA -->
+            <rect x="662" y="16" width="204" height="218" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2" />
+            <text x="764" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#6d28d9">MLA (DeepSeek-V2/V3)</text>
+            <text x="764" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#7c3aed">56.9× Smaller · Distinct K/V</text>
+            <rect x="676" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="694" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q1</text>
+            <rect x="720" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="738" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q2</text>
+            <rect x="764" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="782" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q3</text>
+            <rect x="808" y="68" width="36" height="22" rx="4" fill="#2563eb" /><text x="826" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Q4</text>
+            <line x1="694" y1="90" x2="764" y2="128" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="3,2" />
+            <line x1="738" y1="90" x2="764" y2="128" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="3,2" />
+            <line x1="782" y1="90" x2="764" y2="128" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="3,2" />
+            <line x1="826" y1="90" x2="764" y2="128" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="3,2" />
+            <rect x="684" y="128" width="106" height="26" rx="5" fill="#7c3aed" /><text x="737" y="145" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">Latent κ (d_c=512)</text>
+            <rect x="796" y="128" width="54" height="26" rx="5" fill="#ea580c" /><text x="823" y="145" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">k_R (64)</text>
+            <text x="764" y="176" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" fill="#5b21b6">Absorbs W_UK into Q, W_UV into O!</text>
+            <text x="764" y="205" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#6d28d9">576 nums / tok / layer</text>
+            <text x="764" y="221" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#475569">vs. 32,768 in 128-head MHA</text>
+          </svg>
+          <figcaption><strong>Figure 1 — KV-Cache Compression Spectrum.</strong> Moving from MHA → GQA → MQA shares K/V heads across Query groups; DeepSeek MLA instead caches a single compressed latent $\kappa_t$ plus a tiny decoupled RoPE key $k_R$.</figcaption>
+        </figure>
+
+        <p>
+          <strong>Concrete Llama-2-70B-Style Budget ($80\text{ layers}, H=64, d_k=128, T=4{,}096, B=1, \text{fp16}$):</strong>
+          MHA consumes $80 \times 2 \times 64 \times 128 \times 2 \times 4096 = \mathbf{10.0\text{ GiB}}$ (`2,560 KiB/tok`). GQA with $H_{kv} = 8$ ($G = 8$) slashes that $8\times$ to <strong><code>1.25 GiB</code></strong> (`320 KiB/tok`), and MQA drops it to <strong><code>160 MiB</code></strong> (`40 KiB/tok`). Because GQA keeps virtually 100% of MHA's quality at a fraction of the bandwidth, <strong>every Llama 3 size (8B, 70B, 405B) uses GQA with $H_{kv} = 8$</strong>.
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Doubling sequence length quadruples the $T \times T$ score matrix ($8\times$ longer = $64\times$ more memory). During decoding, reading the giant KV cache from HBM is the main speed limit—so GQA groups $G$ Query heads onto each K/V head, cutting KV-cache memory and bandwidth by $G\times$.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — GPU Memory (HBM vs. SRAM), Online Softmax &amp; FlashAttention</h2>
+
+        <h3>Break the "FLOPs = Speed" Myth</h3>
+        <p>
+          An NVIDIA A100 GPU has two radically different tiers of memory:
+        </p>
+        <ul>
+          <li><strong><span class="glossary-term" data-def="HBM (High-Bandwidth Memory): the GPU's large main VRAM (40–80 GB on A100), relatively slow (~1.5–2 TB/s) compared to on-chip SRAM.">HBM</span> (main GPU VRAM):</strong> huge (<strong>40–80 GB</strong>), but relatively slow (<strong>~1.5–2 TB/s</strong>).</li>
+          <li><strong><span class="glossary-term" data-def="SRAM (Static RAM): tiny (~20 MB total on A100) ultra-fast on-chip cache sitting right next to the GPU's matrix engines (~19 TB/s, ~10× faster than HBM).">SRAM</span> (on-chip cache):</strong> tiny (<strong>~20 MB total</strong>), but blazing fast (<strong>~19 TB/s — ~10× faster than HBM!</strong>).</li>
+        </ul>
+        <p>
+          Standard attention writes the entire $T \times T$ score matrix $S = QK^\top/\sqrt{d_k}$ out to slow HBM, reads $S$ back to compute Softmax $A$, writes $A$ out to HBM, and reads $A$ back a third time to multiply by $V$! Those <strong>3 giant HBM round trips</strong> dominate wall-clock time.
+        </p>
+
+        <!-- FIGURE 2 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 230" width="100%" role="img" aria-label="Standard Attention HBM Round Trips vs FlashAttention SRAM Tiling">
+            <rect x="0" y="0" width="880" height="230" rx="12" fill="#f8fafc" />
+
+            <!-- Left: Standard Attention -->
+            <rect x="16" y="16" width="414" height="198" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="1.8" />
+            <text x="223" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#991b1b">Standard Attention — 3 Slow HBM Round Trips</text>
+            <rect x="34" y="54" width="378" height="44" rx="8" fill="#fef2f2" stroke="#fca5a5" />
+            <text x="223" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#991b1b">Slow HBM (40–80 GB · ~2 TB/s)</text>
+            <text x="223" y="89" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#b91c1c">Stores full T×T matrices S and A (O(T²) VRAM!)</text>
+
+            <text x="95" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#dc2626">↕ 1. Write S</text>
+            <text x="223" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#dc2626">↕ 2. Read S / Write A</text>
+            <text x="350" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#dc2626">↕ 3. Read A</text>
+
+            <rect x="34" y="144" width="378" height="54" rx="8" fill="#e2e8f0" stroke="#64748b" />
+            <text x="223" y="166" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1e293b">Fast On-Chip SRAM (~20 MB · ~19 TB/s)</text>
+            <text x="223" y="185" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#475569">Compute cores stall waiting for T×T traffic!</text>
+
+            <!-- Right: FlashAttention -->
+            <rect x="450" y="16" width="414" height="198" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="2" />
+            <text x="657" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f766e">FlashAttention — Tiled Inside SRAM (Zero T×T in HBM!)</text>
+            <rect x="468" y="54" width="378" height="44" rx="8" fill="#f0fdfa" stroke="#5eead4" />
+            <text x="657" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#0f766e">HBM: Only Q, K, V, O + tiny (m, l) stats</text>
+            <text x="657" y="89" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#0d9488">O(T) VRAM — S and A NEVER touch HBM!</text>
+
+            <text x="560" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">↓ Stream B_r×d_k &amp; B_c×d_k tiles</text>
+            <text x="772" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">↑ Write final O</text>
+
+            <rect x="468" y="144" width="378" height="54" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" />
+            <text x="657" y="166" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#134e4a">On-Chip SRAM: Fused QKᵀ → Online Softmax → ×V</text>
+            <text x="657" y="185" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#0f766e">Updates (m, l, o) tile-by-tile · Skips masked tiles</text>
+          </svg>
+          <figcaption><strong>Figure 2 — IO-Aware Attention.</strong> <span class="glossary-term" data-def="FlashAttention (Dao et al., 2022): an IO-aware exact attention algorithm that tiles Q, K, V inside on-chip SRAM using Online Softmax, slashing HBM traffic and reducing attention VRAM from O(T²) to O(T).">FlashAttention</span> fuses $QK^\top$, Softmax, and $\times V$ into a single SRAM kernel using Online Softmax, eliminating $O(T^2)$ HBM reads and writes completely.</figcaption>
+        </figure>
+
+        <h3>How Can You Compute Softmax Without Seeing the Whole Row? Online Softmax!</h3>
+        <p>
+          At first glance, tiling Softmax looks impossible because the denominator $\sum_{j=1}^T e^{s_j}$ needs <em>all</em> scores at once. Two elementary algebra facts unlock <span class="glossary-term" data-def="Online Softmax: computes exact Softmax and weighted-value averages in one streaming pass over blocks by tracking a running max m, denominator l, and rescaling previous totals by exp(m_old - m_new) whenever a larger score arrives."><strong>Online Softmax</strong></span>:
+        </p>
+        <ul>
+          <li><strong>Fact 1 (Max-Shift Stability):</strong> Subtracting the row maximum $m$ never changes Softmax and prevents overflow: $\mathrm{Softmax}([1000, 999, 998]) = \mathrm{Softmax}([0, -1, -2]) = \mathbf{[0.6652,\; 0.2447,\; 0.0900]}$.</li>
+          <li><strong>Fact 2 (Rescaling Factor $e^{m_{\text{old}} - m_{\text{new}}}$):</strong> When a new block raises the running maximum from $m$ to $m^{\text{new}} = \max(m, m_{\text{block}})$, simply multiply your previous denominator $l$ and running numerator $o$ by $\alpha = e^{m - m^{\text{new}}}$ before adding the new block!</li>
+        </ul>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (3) — Exact Blockwise Online Softmax Update</div>
+          $$m^{\text{new}} = \max(m, m_b), \qquad \alpha = e^{m - m^{\text{new}}}, \qquad l^{\text{new}} = \alpha\,l + \sum_{j \in b} e^{s_j - m^{\text{new}}}, \qquad o^{\text{new}} = \alpha\,o + \sum_{j \in b} e^{s_j - m^{\text{new}}}\,v_j$$
+          <p><strong>In words:</strong> Whenever a new tile contains a bigger score, shrink the old running totals by $e^{m - m^{\text{new}}}$ so every past exponent is retroactively shifted to the exact new maximum, then fold in the new tile. Divide $o / l$ once at the very end.</p>
+          <p><strong>Worked 3-Block Verification:</strong> Stream 6 scores split into 3 blocks of 2: <code>[1, 3] | [2, 0] | [4, 1]</code> with values <code>[1,0],[0,1] | [1,1],[2,0] | [0,2],[1,-1]</code>:</p>
+          <ul>
+            <li><strong>Block 1 (<code>[1, 3]</code>):</strong> $m = 3$, $l = e^{-2} + e^0 = 1.1353$, running $o/l = [0.1192,\; 0.8808]$.</li>
+            <li><strong>Block 2 (<code>[2, 0]</code>):</strong> $m^{\text{new}} = \max(3, 2) = 3 \implies \alpha = e^0 = \mathbf{1.0000}$ (no rescaling needed!), $l = 1.5530$, $o/l = [0.3881,\; 0.8808]$.</li>
+            <li><strong>Block 3 (<code>[4, 1]</code>):</strong> $m^{\text{new}} = 4 \implies \alpha = e^{3-4} = \mathbf{0.3679}$, $l = 1.6211$, final $o/l = \mathbf{[0.1675,\; 1.5134]}$ — <strong>matches full 6-element Softmax to <code>0.0000</code> error!</strong></li>
+          </ul>
+          <p><strong>Shape Check:</strong> Per query row, SRAM only stores $m$ (1 scalar), $l$ (1 scalar), and $o$ ($1 \times d_k$). For backward pass, FlashAttention stores just $(m, l)$ — <strong><code>8,192</code> numbers vs. <code>16,777,216</code></strong> for $T=4096$ — and recomputes tiles on the fly!</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — FlashAttention Is 100% Exact (And Does NOT Reduce $T^2$ FLOPs!)</div>
+          <p>
+            A classic viva trap: students think FlashAttention is an approximation or that it lowers attention from $O(T^2)$ to $O(T)$ FLOPs. <strong>Neither is true!</strong> FlashAttention computes the <em>exact</em> same output (up to floating-point rounding) and still performs $O(T^2 d_k)$ FLOPs (actually slightly <em>more</em> during backward recomputation). It is 2–4× faster and uses $O(T)$ VRAM solely because it eliminates $O(T^2)$ slow HBM traffic and skips masked upper-triangular tiles completely!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            GPUs spend more time moving $T \times T$ matrices between HBM and SRAM than multiplying them. Online Softmax tracks $(m, l, o)$ with the exact rescaling factor $e^{m - m^{\text{new}}}$, letting FlashAttention compute 100% exact attention in SRAM tiles with $O(T)$ VRAM.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — Sliding-Window Attention &amp; Multi-Head Latent Attention (MLA)</h2>
+
+        <h3>Sliding-Window Attention: Breaking the $T^2$ FLOPs Wall</h3>
+        <p>
+          If you genuinely want to cut FLOPs and rolling KV-cache size from $O(T^2)$ down to $O(T \cdot w)$, restrict every token $i$ to attend only to its last $w$ tokens (<span class="glossary-term" data-def="Sliding-Window Attention: restricts each query i to keys in the local band i - w < j <= i, giving O(T·w) attention cost and a fixed-size rolling KV cache of w tokens."><strong>Sliding-Window Attention</strong></span>): $i - w &lt; j \le i$.
+          On $T = 8, w = 3$, only <strong>21</strong> pairs are computed instead of <strong>36</strong> causal pairs!
+        </p>
+        <p>
+          <strong>How does a local window still read long documents?</strong> Stacking layers widens the <span class="glossary-term" data-def="Receptive Field: the maximum backward token distance from which information can reach the current token across L stacked sliding-window layers: L · (w - 1)."><strong>receptive field</strong></span>! Layer 1 sees $w - 1$ steps back; Layer 2 reads tokens that already read $w - 1$ steps earlier, reaching $2(w - 1)$ steps back. After $L$ layers, information can travel up to <strong>$L(w - 1)$</strong> tokens—so <strong>Mistral 7B</strong> ($w = 4{,}096, L = 32$) reaches $32 \times 4095 \approx \mathbf{131{,}072}$ tokens theoretically, while <strong>Gemma 2</strong> alternates local sliding-window layers with global full-attention layers (building on Longformer/BigBird).
+        </p>
+
+        <!-- FIGURE 3 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 230" width="100%" role="img" aria-label="Sliding Window Banded Mask and 3-Layer Receptive Field Widening">
+            <defs>
+              <pattern id="hatch-sw" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                <line x1="0" y1="0" x2="0" y2="6" stroke="#94a3b8" stroke-width="2" />
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="880" height="230" rx="12" fill="#f8fafc" />
+
+            <!-- Left: 6x6 Sliding Window Mask (w=3) -->
+            <rect x="16" y="16" width="320" height="198" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.8" />
+            <text x="176" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0369a1">Banded Mask (w = 3 · Rolling Cache)</text>
+            <g transform="translate(94, 52)">
+              <!-- Row 0 -->
+              <rect x="0" y="0" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="26" y="0" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="52" y="0" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="78" y="0" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="104" y="0" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="130" y="0" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <!-- Row 1 -->
+              <rect x="0" y="24" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="26" y="24" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="52" y="24" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="78" y="24" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="104" y="24" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="130" y="24" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <!-- Row 2 -->
+              <rect x="0" y="48" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="26" y="48" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="52" y="48" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="78" y="48" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="104" y="48" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="130" y="48" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <!-- Row 3 -->
+              <rect x="0" y="72" width="24" height="22" fill="#e2e8f0" stroke="#cbd5e1" />
+              <rect x="26" y="72" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="52" y="72" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="78" y="72" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="104" y="72" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <rect x="130" y="72" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <!-- Row 4 -->
+              <rect x="0" y="96" width="24" height="22" fill="#e2e8f0" stroke="#cbd5e1" />
+              <rect x="26" y="96" width="24" height="22" fill="#e2e8f0" stroke="#cbd5e1" />
+              <rect x="52" y="96" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="78" y="96" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="104" y="96" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="130" y="96" width="24" height="22" fill="url(#hatch-sw)" stroke="#cbd5e1" />
+              <!-- Row 5 -->
+              <rect x="0" y="120" width="24" height="22" fill="#e2e8f0" stroke="#cbd5e1" />
+              <rect x="26" y="120" width="24" height="22" fill="#e2e8f0" stroke="#cbd5e1" />
+              <rect x="52" y="120" width="24" height="22" fill="#e2e8f0" stroke="#cbd5e1" />
+              <rect x="78" y="120" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="104" y="120" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+              <rect x="130" y="120" width="24" height="22" fill="#7c3aed" stroke="#fff" />
+            </g>
+            <text x="176" y="206" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#475569">Violet = active band · Grey = evicted past · Hatched = future</text>
+
+            <!-- Right: 3-Layer Receptive Field Widening -->
+            <rect x="352" y="16" width="512" height="198" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" />
+            <text x="608" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f766e">3-Layer Cascading Reach: L · (w − 1) = 3 × 2 = 6 Tokens Back</text>
+
+            <!-- Layer 3 (top) -->
+            <text x="396" y="70" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f766e">Layer 3</text>
+            <circle cx="814" cy="66" r="11" fill="#7c3aed" />
+            <text x="814" y="70" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#fff">t₆</text>
+
+            <!-- Connections L3 -> L2 -->
+            <line x1="814" y1="77" x2="814" y2="108" stroke="#7c3aed" stroke-width="1.8" />
+            <line x1="814" y1="77" x2="754" y2="108" stroke="#7c3aed" stroke-width="1.8" />
+            <line x1="814" y1="77" x2="694" y2="108" stroke="#7c3aed" stroke-width="1.8" />
+
+            <!-- Layer 2 -->
+            <text x="396" y="122" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0284c7">Layer 2</text>
+            <circle cx="694" cy="118" r="10" fill="#0284c7" /><text x="694" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₄</text>
+            <circle cx="754" cy="118" r="10" fill="#0284c7" /><text x="754" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₅</text>
+            <circle cx="814" cy="118" r="10" fill="#0284c7" /><text x="814" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₆</text>
+
+            <!-- Connections L2 -> L1 -> Input -->
+            <line x1="694" y1="128" x2="574" y2="164" stroke="#0284c7" stroke-width="1.5" />
+            <line x1="694" y1="128" x2="634" y2="164" stroke="#0284c7" stroke-width="1.5" />
+            <line x1="694" y1="128" x2="694" y2="164" stroke="#0284c7" stroke-width="1.5" />
+            <line x1="574" y1="164" x2="454" y2="188" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="3,2" />
+            <line x1="574" y1="164" x2="514" y2="188" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="3,2" />
+
+            <!-- Input tokens row -->
+            <text x="396" y="192" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#475569">Input</text>
+            <circle cx="454" cy="188" r="10" fill="#ea580c" /><text x="454" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₀</text>
+            <circle cx="514" cy="188" r="10" fill="#0d9488" /><text x="514" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₁</text>
+            <circle cx="574" cy="188" r="10" fill="#0d9488" /><text x="574" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₂</text>
+            <circle cx="634" cy="188" r="10" fill="#0d9488" /><text x="634" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₃</text>
+            <circle cx="694" cy="188" r="10" fill="#0d9488" /><text x="694" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₄</text>
+            <circle cx="754" cy="188" r="10" fill="#0d9488" /><text x="754" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₅</text>
+            <circle cx="814" cy="188" r="10" fill="#0d9488" /><text x="814" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#fff">t₆</text>
+          </svg>
+          <figcaption><strong>Figure 3 — Sliding-Window Mask &amp; Multi-Layer Reach.</strong> Each layer reads only $w=3$ neighbors, yet 3 stacked layers let $t_6$ receive indirect signals all the way from $t_0$ ($L(w-1)=6$ tokens back).</figcaption>
+        </figure>
+
+        <h3>Multi-Head Latent Attention (MLA — DeepSeek-V2 / V3)</h3>
+        <p>
+          GQA shrinks the KV cache by forcing heads to share identical Keys and Values. <strong>DeepSeek-V2/V3</strong> introduced <span class="glossary-term" data-def="Multi-Head Latent Attention (MLA): compresses each token into one tiny shared latent vector κ_t ∈ R^{d_c} for caching, then reconstructs head-specific K/V via matrix absorption into W_Q and W_O."><strong>Multi-Head Latent Attention (MLA)</strong></span> to get an even smaller cache <em>while still giving every single head its own distinct Key and Value</em>:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (4) — MLA Low-Rank Latent Compression &amp; Matrix Absorption</div>
+          $$\kappa_t = x_t W^{DKV} \in \mathbb{R}^{d_c}, \qquad k_t^{(h)} = \kappa_t W_h^{UK}, \qquad v_t^{(h)} = \kappa_t W_h^{UV}$$
+          $$q_i^{(h)} \big(\kappa_j W_h^{UK}\big)^\top = \Big(q_i^{(h)} {W_h^{UK}}^\top\Big)\,\kappa_j^\top \qquad \text{(Matrix Absorption!)}$$
+          <p><strong>In words:</strong> Cache ONLY the single compressed latent $\kappa_j$ ($d_c = 512$ numbers per token) instead of $H$ full Keys and Values! During decoding, absorb the up-projection $W_h^{UK}$ straight into the Query (and $W_h^{UV}$ into $W_O$) so full K and V matrices never even have to be materialized in VRAM.</p>
+          <p><strong>Numbers (DeepSeek-V2: $H=128, d_k=128$):</strong> Standard MHA caches $2 \times 128 \times 128 = \mathbf{32{,}768}$ numbers/token/layer. MLA caches $d_c + d_R = 512 + 64 = \mathbf{576}$ numbers/token/layer — a <strong><code>56.9×</code> smaller cache</strong> (equivalent to GQA with $H_{kv} = 2.25$, yet all 128 heads have distinct K and V!).</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — Why RoPE Breaks MLA Absorption (And the Decoupled $d_R$ Fix!)</div>
+          <p>
+            Look closely at the matrix absorption step above: it works <em>only</em> because $W_h^{UK}$ sits directly next to $q_i^{(h)}$. If you apply RoPE to $k_j^{(h)} = \kappa_j W_h^{UK}$, the position-dependent rotation matrix $R(j\theta)$ wedges itself right between $q_i^{(h)}$ and $W_h^{UK}$—making absorption impossible! DeepSeek's fix is surgical: keep the compressed content keys <strong>RoPE-free</strong> (so absorption works), and concatenate a tiny shared <strong>decoupled RoPE key</strong> $k_t^R \in \mathbb{R}^{d_R}$ ($d_R = 64$) cached alongside $\kappa_t$.
+          </p>
+        </div>
+
+        <h3>Consolidated 2017 → 2026 Modern Transformer Map (§82)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Piece</th><th>2017 Vaswani et al.</th><th>2024–2026 Frontier Standard</th><th>Core Gain</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Tokenizer</strong></td><td>Word/BPE ~32K</td><td>Byte-Level BPE (50K–128K)</td><td>Zero <code>&lt;UNK&gt;</code>, shorter $T$</td></tr>
+              <tr><td><strong>Architecture</strong></td><td>Encoder–Decoder</td><td>Decoder-Only (Causal LM)</td><td>$6.33\times$ signals, matches generation</td></tr>
+              <tr><td><strong>Norm</strong></td><td>Post-LN (LayerNorm)</td><td>Pre-RMSNorm + Final RMSNorm</td><td>Clean gradient highway, faster</td></tr>
+              <tr><td><strong>FFN</strong></td><td>ReLU ($4D$)</td><td>SwiGLU ($\frac{8}{3}D$ or $3.5D$)</td><td>Better loss per parameter</td></tr>
+              <tr><td><strong>Position</strong></td><td>Sinusoidal added to $X$</td><td>RoPE (high base / YaRN) or ALiBi</td><td>Relative offsets, 128K+ reach</td></tr>
+              <tr><td><strong>Attention / Cache</strong></td><td>MHA ($H_{kv}=H$), HBM $T^2$</td><td>GQA / MLA + FlashAttention (+ SW)</td><td>$8\times$–$57\times$ smaller cache, $O(T)$ VRAM</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Sliding-window attention caps each layer to $w$ recent tokens while stacking $L$ layers to reach $L(w-1)$ tokens back. DeepSeek MLA compresses each token into a shared latent $\kappa_t$ + tiny decoupled RoPE key $k_t^R$, cutting KV-cache size by $56.9\times$ while preserving distinct per-head K and V.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6: 8-STAGE TINY MODERN WALKTHROUGH -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — 8-Stage Tiny Modern Decoder Walkthrough (<code>&lt;BOS&gt; Je mange</code>)</h2>
+        <p>
+          Just like Lesson 2.4's 2017 walkthrough, let's trace the exact <strong>Part IV Tiny Modern Decoder Block</strong> (<code>&lt;BOS&gt; Je mange</code>, $D=4, H=2, H_{kv}=1\text{ [MQA]}, d_k=2, d_{\text{ff}}=4$, RoPE $\theta_0=1$, Pre-RMSNorm, SwiGLU, Tied Head) across all 8 stages! Click each stage below to inspect every verified checkpoint number:
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="8-Stage Tiny Modern Decoder Walkthrough">
+            <button type="button" class="sim-tab-btn active" data-wstage="1">Stage 1 · RMSNorm</button>
+            <button type="button" class="sim-tab-btn" data-wstage="2">Stage 2–3 · MQA + RoPE</button>
+            <button type="button" class="sim-tab-btn" data-wstage="3">Stage 4–5 · Heads &amp; X₁</button>
+            <button type="button" class="sim-tab-btn" data-wstage="4">Stage 6–7 · SwiGLU &amp; Loss</button>
+            <button type="button" class="sim-tab-btn" data-wstage="5">Stage 8 · 2 Exact Checks</button>
+          </div>
+          <div id="walk-panel" class="stage-panel-box"></div>
+
+          <div class="table-wrap" style="margin-top:0.85rem;">
+            <table>
+              <thead>
+                <tr><th>Metric (Tiny $D=4$ Block)</th><th>2017-Style Decoder Block</th><th>Modern MQA + RMSNorm + SwiGLU Block</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Total Block Parameters</strong></td><td><code>172</code> params</td><td><strong><code>104</code> params</strong> ($-39.5\%$)</td></tr>
+                <tr><td><strong>KV Cache / Token / Layer</strong></td><td><code>8</code> numbers ($2 \times H \times d_k$)</td><td><strong><code>4</code> numbers</strong> ($2\times$ smaller via MQA!)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7: DUAL INTERACTIVE WORKBENCH -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Dual Interactive Workbench: RoPE Extension + Online Softmax &amp; KV-Cache</h2>
+        <p>
+          Explore both halves of Lesson 2.6 hands-on: spin RoPE clock hands and watch slow pairs break (then get rescued by PI, NTK, and YaRN), or step through Online Softmax and size KV caches against an 80 GB GPU!
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 2.6 Interactive Labs">
+            <button type="button" class="sim-tab-btn active" data-lab-tab="rope" role="tab" aria-selected="true">Tab 1 · RoPE Clocks &amp; Context Extension (PI/NTK/YaRN)</button>
+            <button type="button" class="sim-tab-btn" data-lab-tab="cache" role="tab" aria-selected="false">Tab 2 · Online Softmax Stepper &amp; KV-Cache VRAM</button>
+          </div>
+
+          <!-- TAB 1: ROPE & EXTENSION -->
+          <div class="sim-tab-pane active" id="lab-rope">
+            <div class="sim-row">
+              <label for="rope-pos" style="font-weight:700;font-size:0.84rem;">Token Position $p$: <code id="rope-pos-val">5</code></label>
+              <input id="rope-pos" type="range" min="0" max="100" step="1" value="5" style="flex:1;min-width:150px;" />
+              <button type="button" class="sim-tab-btn active" data-rbase="10000">base = 10,000</button>
+              <button type="button" class="sim-tab-btn" data-rbase="500000">base = 500,000</button>
+            </div>
+            <canvas id="rope-clocks" width="760" height="175" style="width:100%;height:auto;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;display:block;"></canvas>
+
+            <div class="sim-light-panel">
+              <div class="sim-row">
+                <label for="ext-scale" style="font-weight:700;font-size:0.84rem;">Context Extension $s = L_{\text{new}}/L_{\text{train}}$ ($L_{\text{train}}=4\text{K}$): <code id="ext-scale-val">4× (16K)</code></label>
+                <input id="ext-scale" type="range" min="1" max="8" step="0.5" value="4" style="flex:1;min-width:140px;" />
+              </div>
+              <div class="sim-tabs" style="margin-bottom:0.55rem;">
+                <button type="button" class="sim-tab-btn active" data-ext="orig">Original RoPE (Broken!)</button>
+                <button type="button" class="sim-tab-btn" data-ext="pi">Position Interp (PI)</button>
+                <button type="button" class="sim-tab-btn" data-ext="ntk">NTK-Aware</button>
+                <button type="button" class="sim-tab-btn" data-ext="yarn">YaRN (3-Band)</button>
+              </div>
+              <canvas id="ext-canvas" width="760" height="200" style="width:100%;height:auto;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;display:block;"></canvas>
+              <div id="ext-readout" style="margin-top:0.5rem;font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:#334155;"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: ONLINE SOFTMAX + KV CACHE VRAM -->
+          <div class="sim-tab-pane" id="lab-cache">
+            <div class="sim-light-panel" style="margin-top:0;">
+              <div style="font-weight:800;font-size:0.86rem;margin-bottom:0.5rem;">Online Softmax 3-Block Stepper: <code>[1,3] | [2,0] | [4,1]</code></div>
+              <div class="sim-row">
+                <button type="button" class="sim-tab-btn active" data-oblock="1">After Block 1</button>
+                <button type="button" class="sim-tab-btn" data-oblock="2">After Block 2</button>
+                <button type="button" class="sim-tab-btn" data-oblock="3">After Block 3 (Exact!)</button>
+                <button type="button" class="sim-tab-btn" id="toggle-flash-grid">Toggle 16×16 Flash Causal Tiles</button>
+              </div>
+              <div id="os-readout" style="font-family:'JetBrains Mono',monospace;font-size:0.81rem;line-height:1.6;"></div>
+              <canvas id="flash-grid-canvas" width="420" height="210" style="display:none;margin-top:0.6rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;max-width:100%;"></canvas>
+            </div>
+
+            <div class="sim-light-panel">
+              <div style="font-weight:800;font-size:0.86rem;margin-bottom:0.5rem;">KV-Cache VRAM Calculator vs. 80 GB GPU (<code>fp16</code>, $B=1$)</div>
+              <div class="sim-row">
+                <label for="kv-len" style="font-weight:700;font-size:0.82rem;">Context $T$: <code id="kv-len-val">32,768</code></label>
+                <input id="kv-len" type="range" min="4096" max="131072" step="4096" value="32768" style="flex:1;min-width:150px;" />
+                <button type="button" class="sim-tab-btn" data-kvmodel="llama3_8b">Llama-3 8B</button>
+                <button type="button" class="sim-tab-btn active" data-kvmodel="llama2_70b">Llama-2 70B</button>
+                <button type="button" class="sim-tab-btn" data-kvmodel="deepseek_v2">DeepSeek-V2 (128H)</button>
+              </div>
+              <div id="vram-bars"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 8: PYTORCH CODE & 6 CHECKS -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-8">
+        <h2>Step 8 — Line-Mapped PyTorch Implementation &amp; 6 Concept Checks</h2>
+        <p>
+          Below is clean, self-contained PyTorch implementing Multi-Frequency RoPE, Grouped-Query Attention with KV caching, Tiled Online Softmax Attention, and DeepSeek MLA (with decoupled RoPE key), followed by runnable assertions proving exactness and RoPE offset invariance.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>efficient_attention.py — RoPE, GQA + KV Cache, Online Softmax &amp; MLA</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+def apply_rope_multifreq(x: torch.Tensor, positions: torch.Tensor, base: float = 10000.0) -> torch.Tensor:
+    """Eq. (1): Multi-frequency RoPE on x of shape [B, H, T, d_k] (d_k even)."""
+    d_k = x.size(-1)
+    pair_idx = torch.arange(0, d_k, 2, device=x.device, dtype=x.dtype)
+    inv_freq = base ** (-pair_idx / d_k)                       # [d_k/2]
+    angles = positions.to(x.dtype).unsqueeze(-1) * inv_freq    # [T, d_k/2]
+    cos_a, sin_a = angles.cos()[None, None], angles.sin()[None, None]
+    x_even, x_odd = x[..., 0::2], x[..., 1::2]
+    out_even = x_even * cos_a - x_odd * sin_a
+    out_odd = x_even * sin_a + x_odd * cos_a
+    return torch.stack((out_even, out_odd), dim=-1).flatten(-2)
+
+
+class GroupedQueryAttention(nn.Module):
+    """Step 3: GQA with H_kv shared K/V heads, RoPE on Q/K only, and KV cache."""
+    def __init__(self, d_model: int, n_heads: int, n_kv_heads: int):
+        super().__init__()
+        assert n_heads % n_kv_heads == 0
+        self.n_heads, self.n_kv_heads = n_heads, n_kv_heads
+        self.group_size = n_heads // n_kv_heads
+        self.d_k = d_model // n_heads
+        self.wq = nn.Linear(d_model, n_heads * self.d_k, bias=False)
+        self.wk = nn.Linear(d_model, n_kv_heads * self.d_k, bias=False)
+        self.wv = nn.Linear(d_model, n_kv_heads * self.d_k, bias=False)
+        self.wo = nn.Linear(d_model, d_model, bias=False)
+
+    def forward(self, x: torch.Tensor, start_pos: int = 0, kv_cache=None):
+        B, T, _ = x.shape
+        q = self.wq(x).view(B, T, self.n_heads, self.d_k).transpose(1, 2)
+        k = self.wk(x).view(B, T, self.n_kv_heads, self.d_k).transpose(1, 2)
+        v = self.wv(x).view(B, T, self.n_kv_heads, self.d_k).transpose(1, 2)
+        pos = torch.arange(start_pos, start_pos + T, device=x.device)
+        q = apply_rope_multifreq(q, pos)
+        k = apply_rope_multifreq(k, pos)                       # V is never rotated!
+        if kv_cache is not None:
+            k = torch.cat([kv_cache[0], k], dim=2)
+            v = torch.cat([kv_cache[1], v], dim=2)
+        new_cache = (k, v)
+        k_exp = k.repeat_interleave(self.group_size, dim=1)    # Expand GQA groups
+        v_exp = v.repeat_interleave(self.group_size, dim=1)
+        scores = (q @ k_exp.transpose(-2, -1)) / math.sqrt(self.d_k)
+        out = (F.softmax(scores, dim=-1) @ v_exp).transpose(1, 2).contiguous().view(B, T, -1)
+        return self.wo(out), new_cache
+
+
+def online_softmax_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, block_size: int = 2) -> torch.Tensor:
+    """Eq. (3): Exact blockwise Online Softmax reference (no full T x T matrix stored)."""
+    B, H, T_q, d_k = q.shape
+    T_k = k.size(2)
+    m = torch.full((B, H, T_q, 1), -float("inf"), device=q.device, dtype=q.dtype)
+    l = torch.zeros((B, H, T_q, 1), device=q.device, dtype=q.dtype)
+    o = torch.zeros((B, H, T_q, d_k), device=q.device, dtype=q.dtype)
+    scale = 1.0 / math.sqrt(d_k)
+    for start in range(0, T_k, block_size):
+        kb, vb = k[:, :, start:start + block_size], v[:, :, start:start + block_size]
+        s_b = (q @ kb.transpose(-2, -1)) * scale
+        m_new = torch.maximum(m, s_b.max(dim=-1, keepdim=True).values)
+        alpha = torch.exp(m - m_new)
+        p_b = torch.exp(s_b - m_new)
+        l = alpha * l + p_b.sum(dim=-1, keepdim=True)
+        o = alpha * o + p_b @ vb
+        m = m_new
+    return o / l
+
+
+class MultiHeadLatentAttention(nn.Module):
+    """Eq. (4): DeepSeek MLA caching shared latent kappa (d_c) + decoupled RoPE key (d_r)."""
+    def __init__(self, d_model: int, n_heads: int, d_c: int, d_r: int):
+        super().__init__()
+        self.n_heads, self.d_c, self.d_r = n_heads, d_c, d_r
+        self.d_k = d_model // n_heads
+        self.w_dkv = nn.Linear(d_model, d_c, bias=False)       # Down-project to latent
+        self.w_uk = nn.Linear(d_c, n_heads * self.d_k, bias=False)
+        self.w_uv = nn.Linear(d_c, n_heads * self.d_k, bias=False)
+        self.w_kr = nn.Linear(d_model, d_r, bias=False)        # Decoupled shared RoPE key
+        self.w_qc = nn.Linear(d_model, n_heads * self.d_k, bias=False)
+        self.w_qr = nn.Linear(d_model, n_heads * d_r, bias=False)
+        self.w_o = nn.Linear(n_heads * self.d_k, d_model, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, T, _ = x.shape
+        pos = torch.arange(T, device=x.device)
+        kappa = self.w_dkv(x)                                  # Cached: [B, T, d_c]
+        k_r = apply_rope_multifreq(self.w_kr(x).unsqueeze(1), pos)  # Cached: [B, 1, T, d_r]
+        q_c = self.w_qc(x).view(B, T, self.n_heads, self.d_k).transpose(1, 2)
+        q_r = apply_rope_multifreq(self.w_qr(x).view(B, T, self.n_heads, self.d_r).transpose(1, 2), pos)
+        k_c = self.w_uk(kappa).view(B, T, self.n_heads, self.d_k).transpose(1, 2)
+        v = self.w_uv(kappa).view(B, T, self.n_heads, self.d_k).transpose(1, 2)
+        scores = (q_c @ k_c.transpose(-2, -1) + q_r @ k_r.transpose(-2, -1)) / math.sqrt(self.d_k + self.d_r)
+        out = (F.softmax(scores, dim=-1) @ v).transpose(1, 2).contiguous().view(B, T, -1)
+        return self.w_o(out)
+
+
+if __name__ == "__main__":
+    torch.manual_seed(0)
+    q, k, v = torch.randn(1, 2, 6, 8), torch.randn(1, 2, 6, 8), torch.randn(1, 2, 6, 8)
+    # 1. Verify Online Softmax exactness (< 1e-6)
+    direct = F.softmax((q @ k.transpose(-2, -1)) / math.sqrt(8), dim=-1) @ v
+    tiled = online_softmax_attention(q, k, v, block_size=2)
+    assert torch.allclose(direct, tiled, atol=1e-6)
+    # 2. Verify RoPE shift invariance: positions [5, 6, 7] == [0, 1, 2]
+    q3, k3 = q[:, :, :3], k[:, :, :3]
+    s0 = apply_rope_multifreq(q3, torch.tensor([0, 1, 2])) @ apply_rope_multifreq(k3, torch.tensor([0, 1, 2])).transpose(-2, -1)
+    s5 = apply_rope_multifreq(q3, torch.tensor([5, 6, 7])) @ apply_rope_multifreq(k3, torch.tensor([5, 6, 7])).transpose(-2, -1)
+    assert torch.allclose(s0, s5, atol=1e-5)
+    print("Verified! Online Softmax exact & RoPE offset-invariant.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Part IV · §72–§93 Review)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1:</strong> Compute the two RoPE wavelengths for $d_k = 4, \text{base} = 100$.</summary>
+            <div class="viva-answer">
+              For $r = 0$: $\theta_0 = 100^0 = 1.0 \implies \text{wavelength}_0 = 2\pi / 1.0 = \mathbf{6.28}$ tokens. For $r = 1$: $\theta_1 = 100^{-2/4} = 0.1 \implies \text{wavelength}_1 = 2\pi / 0.1 = \mathbf{62.83}$ tokens.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2:</strong> In ALiBi, what bias is added to the attention logit when head slope $\lambda_h = 1/4$ and the key is $8$ positions behind the query?</summary>
+            <div class="viva-answer">
+              ALiBi subtracts $\lambda_h(i - j) = \frac{1}{4} \times 8 = 2.0$, so the additive bias is <strong><code>-2.0</code></strong>—reducing that key's unnormalized Softmax weight by a factor of $e^{-2} \approx 0.135\times$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3:</strong> Why do the <em>slow</em> RoPE pairs break first when extending past $L_{\text{train}}$, and how does NTK-Aware scaling fix them without blurring adjacent tokens?</summary>
+            <div class="viva-answer">
+              Fast pairs have already completed hundreds of full $2\pi$ revolutions during training, so every angle is familiar; slow pairs rotated through only a small arc, so pushing past $L_{\text{train}}$ feeds them brand-new angles. NTK-Aware sets $\text{base}' = \text{base}\cdot s^{d_k/(d_k-2)}$, keeping $\theta_0 = 1$ (fastest pair sharp) while slowing the slowest pair by exact factor $s$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4:</strong> Calculate the <code>fp16</code> KV-cache VRAM for a 32-layer model ($H = 32, d_k = 128, T = 32{,}768, B = 1$) under MHA vs. GQA with $H_{kv} = 4$.</summary>
+            <div class="viva-answer">
+              MHA: $32 \times 2 \times 32 \times 128 \times 2 \times 32768 = \mathbf{16.0\text{ GiB}}$. With GQA ($H_{kv} = 4$, group size $G = 8$), the cache shrinks $8\times$ to <strong><code>2.0 GiB</code></strong>.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> Trace Online Softmax by hand on 2 blocks: scores <code>[2, 0] | [3]</code> with scalar values <code>[1, 2] | [3]</code>.</summary>
+            <div class="viva-answer">
+              Block 1: $m = 2$, $l = e^0 + e^{-2} = 1.1353$, $o = 1\cdot 1 + 0.1353\cdot 2 = 1.2707$. Block 2 brings score $3$: $m^{\text{new}} = 3$, $\alpha = e^{2-3} = 0.3679$. Update $l^{\text{new}} = 0.3679(1.1353) + e^0 = 1.4177$, $o^{\text{new}} = 0.3679(1.2707) + 1\cdot 3 = 3.4675$. Final output: $3.4675 / 1.4177 = \mathbf{2.4459}$ (exact match to $\mathrm{Softmax}([2,0,3])\cdot[1,2,3]$!).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> What is the theoretical receptive field of a 6-layer sliding-window model with window $w = 5$, and why does RoPE prevent direct matrix absorption in DeepSeek MLA?</summary>
+            <div class="viva-answer">
+              Receptive field $= L(w - 1) = 6 \times (5 - 1) = \mathbf{24}$ tokens back. In MLA, absorbing $W_h^{UK}$ into $W_Q$ requires $q_i^{(h)}(\kappa_j W_h^{UK})^\top = (q_i^{(h)} {W_h^{UK}}^\top)\kappa_j^\top$; applying RoPE wedges a position-dependent rotation $R(j\theta)$ between $q_i$ and $W_h^{UK}$, blocking absorption—which MLA solves by keeping $\kappa_j$ RoPE-free and caching a tiny decoupled RoPE key $k_j^R$ ($d_R=64$).
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🚀 What's Next?</div>
+          <p>
+            You have now mastered the entire modern text Transformer—from BPE and Pre-RMSNorm/SwiGLU to RoPE, GQA, FlashAttention, Sliding Window, and DeepSeek MLA! Next in <strong>Lesson 2.7 (Vision Transformers &amp; Fine-Tuning)</strong>, we leave 1D text behind and feed 2D images straight into the exact same Transformer Encoder. Return to the <a href="index.html">Unit 02 Hub</a> anytime!
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Unit 02 · Lesson 2.6 — Long Contexts &amp; Efficient Attention · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Unit 02 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // STEP 6: 8-STAGE TINY MODERN DECODER WALKTHROUGH STEPPER
+      // =====================================================================
+      const WALK_HTML = {
+        1: '<strong>Stage 1 · Input &amp; First Pre-RMSNorm:</strong> Feed <code>[&lt;BOS&gt;, Je, mange]</code> ($T=3, D=4$) straight from $E$ (no $\\times\\sqrt{D}$ scaling, no additive PE). Row 1 has $\\mathrm{RMS} = \\sqrt{(1^2 + 0.2^2 + 0.6^2 + 0.4^2)/4} = \\sqrt{1.56/4} = \\mathbf{0.6245}$. Dividing by $0.6245$ rescales Row 1 without shifting zeros or flipping signs (unlike LayerNorm).',
+        2: '<strong>Stages 2–3 · Grouped MQA Projections &amp; RoPE ($\\theta_0 = 1$ rad/tok):</strong> Project $Q$ ($3\\times 4$, 2 heads of width $d_k=2$) and ONE shared $K, V$ ($3\\times 2$, $H_{kv}=1$). Rotate $Q$ and $K$ by $0, 1, 2$ rad—for position 1 (<code>"Je"</code>), rotating $K[\\text{"Je"}]$ by $1$ rad gives $K\'[\\text{"Je"}] = \\mathbf{[-2.0879,\\; 0.7054]}$. <strong>$V$ is NOT rotated!</strong>',
+        3: '<strong>Stages 4–5 · Distinct Attention From Shared K/V + Residual $X_1$:</strong> Even though Head 1 and Head 2 read the <em>exact same</em> shared $K\', V$, their different $Q$ projections produce completely different attention! For <code>"mange"</code>, Head 1 splits attention between <code>&lt;BOS&gt;</code> (<code>0.4773</code>) and itself (<code>0.4618</code>), while Head 2 puts <strong><code>0.5749</code></strong> on <code>"Je"</code>! Concatenating both heads, projecting via $W_O$, and adding to $X_0$ yields unnormalized residual stream $X_1$.',
+        4: '<strong>Stages 6–7 · Second RMSNorm → SwiGLU → Final Norm → Tied Head:</strong> Apply Pre-RMSNorm + SwiGLU ($d_{\\text{ff}}=4$) and add back to get $X_2$. Normalize one last time and compute tied logits $Z = \\mathrm{RMSNorm}(X_2)\\,E^\\top$. <strong>Honest untrained result:</strong> mean Cross-Entropy loss is <strong><code>2.3291</code></strong>—worse than uniform guessing ($\\ln 4 = \\mathbf{1.3863}$) because the Pre-LN residual stream echoes each current token straight through $E^\\top$!',
+        5: '<strong>Stage 8 · Two Zero-Error Consistency Checks:</strong> (1) <strong>KV-Cache Exactness:</strong> Decode <code>"mange"</code> using ONLY cached $K\', V$ of <code>[&lt;BOS&gt;, Je]</code> → reproduces Row 3 of $X_2 = \\mathbf{[1.5419,\\; -0.8998,\\; 0.6364,\\; 2.0420]}$ with <strong><code>0.0000</code> error</strong>! (2) <strong>RoPE Offset Invariance:</strong> Re-run the entire block at positions <strong><code>[5, 6, 7]</code></strong> instead of <code>[0, 1, 2]</code> → every logit &amp; hidden vector matches to <strong><code>0.0000</code> error</strong> (Sinusoidal PE would fail this check!).'
+      };
+      const walkPanel = document.getElementById('walk-panel');
+      function showWalk(id) {
+        walkPanel.innerHTML = WALK_HTML[id];
+        if (window.renderMathInElement) {
+          window.renderMathInElement(walkPanel, {
+            delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }]
+          });
+        }
+      }
+      document.querySelectorAll('[data-wstage]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-wstage]').forEach((x) => x.classList.toggle('active', x === b));
+          showWalk(b.getAttribute('data-wstage'));
+        });
+      });
+      showWalk('1');
+
+      // =====================================================================
+      // STEP 7: DUAL-TAB WORKBENCH
+      // =====================================================================
+      document.querySelectorAll('[data-lab-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-lab-tab');
+          document.querySelectorAll('[data-lab-tab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.getElementById('lab-rope').classList.toggle('active', t === 'rope');
+          document.getElementById('lab-cache').classList.toggle('active', t === 'cache');
+          if (t === 'rope') { drawClocks(); drawExt(); }
+        });
+      });
+
+      // --- Tab 1A: 4 RoPE Clock Dials ---
+      const ropePosSlider = document.getElementById('rope-pos');
+      const ropePosVal = document.getElementById('rope-pos-val');
+      const clockCanvas = document.getElementById('rope-clocks');
+      const cCtx = clockCanvas.getContext('2d');
+      let ropeBase = 10000;
+
+      function drawClocks() {
+        const p = parseInt(ropePosSlider.value, 10);
+        ropePosVal.textContent = String(p);
+        const w = clockCanvas.width, h = clockCanvas.height;
+        cCtx.clearRect(0, 0, w, h);
+        cCtx.fillStyle = '#ffffff';
+        cCtx.fillRect(0, 0, w, h);
+
+        const colors = ['#2563eb', '#0d9488', '#d97706', '#7c3aed'];
+        for (let r = 0; r < 4; r++) {
+          const cx = 95 + r * 190;
+          const cy = 82;
+          const rad = 48;
+          const theta = Math.pow(ropeBase, (-2 * r) / 8);
+          const angle = p * theta;
+          const wl = (2 * Math.PI) / theta;
+
+          // Dial
+          cCtx.strokeStyle = '#cbd5e1';
+          cCtx.lineWidth = 2;
+          cCtx.beginPath(); cCtx.arc(cx, cy, rad, 0, Math.PI * 2); cCtx.stroke();
+
+          // Reference hand (p=0)
+          cCtx.strokeStyle = '#e2e8f0';
+          cCtx.lineWidth = 2;
+          cCtx.beginPath(); cCtx.moveTo(cx, cy); cCtx.lineTo(cx + rad - 6, cy); cCtx.stroke();
+
+          // Rotated hand
+          cCtx.strokeStyle = colors[r];
+          cCtx.lineWidth = 3.2;
+          cCtx.beginPath();
+          cCtx.moveTo(cx, cy);
+          cCtx.lineTo(cx + Math.cos(-angle) * (rad - 6), cy + Math.sin(-angle) * (rad - 6));
+          cCtx.stroke();
+
+          cCtx.fillStyle = colors[r];
+          cCtx.beginPath(); cCtx.arc(cx, cy, 4, 0, Math.PI * 2); cCtx.fill();
+
+          cCtx.fillStyle = '#0f172a';
+          cCtx.font = 'bold 11.5px JetBrains Mono, monospace';
+          cCtx.textAlign = 'center';
+          cCtx.fillText('Pair r=' + r + ' (θ=' + (theta >= 0.01 ? theta.toFixed(3) : theta.toExponential(1)) + ')', cx, 20);
+          cCtx.fillStyle = '#475569';
+          cCtx.font = '10.5px JetBrains Mono, monospace';
+          cCtx.fillText('angle=' + angle.toFixed(2) + ' rad', cx, 148);
+          cCtx.fillText('λ=' + (wl < 10000 ? wl.toFixed(1) : Math.round(wl).toLocaleString()) + ' tok', cx, 164);
+        }
+      }
+
+      document.querySelectorAll('[data-rbase]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-rbase]').forEach((x) => x.classList.toggle('active', x === b));
+          ropeBase = parseFloat(b.getAttribute('data-rbase'));
+          drawClocks();
+        });
+      });
+      ropePosSlider.addEventListener('input', drawClocks);
+
+      // --- Tab 1B: Context Extension Plot (64 pairs, d_k=128) ---
+      const extSlider = document.getElementById('ext-scale');
+      const extVal = document.getElementById('ext-scale-val');
+      const extCanvas = document.getElementById('ext-canvas');
+      const eCtx = extCanvas.getContext('2d');
+      const extReadout = document.getElementById('ext-readout');
+      let extMode = 'orig';
+
+      function drawExt() {
+        const s = parseFloat(extSlider.value);
+        const Ltrain = 4096;
+        const Lnew = Math.round(Ltrain * s);
+        extVal.textContent = s.toFixed(1) + '× (' + (Lnew / 1024).toFixed(1) + 'K)';
+
+        const w = extCanvas.width, h = extCanvas.height;
+        const padL = 56, padR = 20, padT = 20, padB = 30;
+        const pw = w - padL - padR, ph = h - padT - padB;
+        eCtx.clearRect(0, 0, w, h);
+        eCtx.fillStyle = '#ffffff';
+        eCtx.fillRect(0, 0, w, h);
+
+        // Y-axis: log10(turns) from -2 to 3.5
+        const yMin = -2, yMax = 3.5;
+        const toX = (r) => padL + (r / 63) * pw;
+        const toY = (logT) => padT + ph - ((Math.max(yMin, Math.min(yMax, logT)) - yMin) / (yMax - yMin)) * ph;
+
+        // Horizontal line at 1 full turn (log10 = 0)
+        const yOne = toY(0);
+        eCtx.strokeStyle = '#94a3b8';
+        eCtx.setLineDash([5, 4]);
+        eCtx.lineWidth = 1.4;
+        eCtx.beginPath(); eCtx.moveTo(padL, yOne); eCtx.lineTo(padL + pw, yOne); eCtx.stroke();
+        eCtx.setLineDash([]);
+        eCtx.fillStyle = '#475569';
+        eCtx.font = '10.5px JetBrains Mono, monospace';
+        eCtx.textAlign = 'right';
+        eCtx.fillText('1 turn', padL - 6, yOne + 4);
+        eCtx.fillText('1000', padL - 6, toY(3) + 4);
+        eCtx.fillText('0.01', padL - 6, toY(-2) + 4);
+
+        const base = 10000;
+        const ntkBase = base * Math.pow(s, 128 / 126);
+        let unseenCount = 0;
+
+        // Draw trained baseline curve (grey dashed)
+        eCtx.strokeStyle = '#64748b';
+        eCtx.lineWidth = 1.8;
+        eCtx.setLineDash([4, 3]);
+        eCtx.beginPath();
+        for (let r = 0; r < 64; r++) {
+          const th = Math.pow(base, (-2 * r) / 128);
+          const turnsTrain = (Ltrain * th) / (2 * Math.PI);
+          const px = toX(r), py = toY(Math.log10(turnsTrain));
+          if (r === 0) eCtx.moveTo(px, py); else eCtx.lineTo(px, py);
+        }
+        eCtx.stroke();
+        eCtx.setLineDash([]);
+
+        // Draw active mode curve
+        eCtx.lineWidth = 2.6;
+        for (let r = 0; r < 64; r++) {
+          const thOrig = Math.pow(base, (-2 * r) / 128);
+          const turnsTrain = (Ltrain * thOrig) / (2 * Math.PI);
+          let turnsNew = (Lnew * thOrig) / (2 * Math.PI);
+          if (extMode === 'pi') {
+            turnsNew = (Lnew / s) * thOrig / (2 * Math.PI);
+          } else if (extMode === 'ntk') {
+            const thNtk = Math.pow(ntkBase, (-2 * r) / 128);
+            turnsNew = (Lnew * thNtk) / (2 * Math.PI);
+          } else if (extMode === 'yarn') {
+            const ramp = Math.max(0, Math.min(1, (r - 12) / 28));
+            const effScale = 1 + ramp * (s - 1);
+            turnsNew = (Lnew / effScale) * thOrig / (2 * Math.PI);
+          }
+          const isUnseen = (turnsTrain < 1.0) && (turnsNew > turnsTrain * 1.02);
+          if (isUnseen) unseenCount++;
+
+          const px = toX(r), py = toY(Math.log10(turnsNew));
+          eCtx.fillStyle = isUnseen ? '#dc2626' : '#0d9488';
+          eCtx.beginPath(); eCtx.arc(px, py, 3.2, 0, Math.PI * 2); eCtx.fill();
+        }
+
+        eCtx.fillStyle = '#334155';
+        eCtx.font = '11px Inter, sans-serif';
+        eCtx.textAlign = 'center';
+        eCtx.fillText('RoPE Pair Index r = 0 (Fastest) → 63 (Slowest)   [Grey dashed = 4K training]', padL + pw / 2, h - 8);
+
+        const yarnT = (0.1 * Math.log(Math.max(1, s)) + 1).toFixed(4);
+        extReadout.innerHTML =
+          '<strong>Slow pairs hitting unseen angles (red dots): ' + unseenCount + ' / 64</strong> · ' +
+          (extMode === 'orig' ? 'Original RoPE pushes slow pairs past their trained arc!' :
+           extMode === 'pi' ? 'PI eliminates all unseen angles, but compresses fast pairs by ' + s.toFixed(1) + '×.' :
+           extMode === 'ntk' ? 'NTK-Aware raises base → ' + Math.round(ntkBase).toLocaleString() + ' (keeps r=0 sharp!).' :
+           'YaRN keeps fast pairs sharp, interpolates slow pairs, and sharpens logits by ×' + yarnT + '.');
+      }
+
+      document.querySelectorAll('[data-ext]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-ext]').forEach((x) => x.classList.toggle('active', x === b));
+          extMode = b.getAttribute('data-ext');
+          drawExt();
+        });
+      });
+      extSlider.addEventListener('input', drawExt);
+
+      // --- Tab 2A: Online Softmax 3-Block Stepper + Flash Tile Grid ---
+      const OS_TEXT = {
+        1: '<strong>Block 1 ([1, 3]):</strong> m = <code>3.0</code>, α = <code>—</code>, l = <code>1.1353</code>, running o/l = <code>[0.1192, 0.8808]</code>.',
+        2: '<strong>Block 2 ([2, 0]):</strong> m_new = max(3, 2) = <code>3.0</code> → α = e^(3−3) = <code>1.0000</code> (no rescale!), l = <code>1.5530</code>, running o/l = <code>[0.3881, 0.8808]</code>.',
+        3: '<strong>Block 3 ([4, 1]):</strong> m_new = max(3, 4) = <code>4.0</code> → α = e^(3−4) = <code>0.3679</code> (shrinks past blocks!), l = <code>1.6211</code>, final o/l = <strong><code>[0.1675, 1.5134]</code></strong> (exact match to full Softmax: 0.0000 error!).'
+      };
+      const osReadout = document.getElementById('os-readout');
+      document.querySelectorAll('[data-oblock]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-oblock]').forEach((x) => x.classList.toggle('active', x === b));
+          osReadout.innerHTML = OS_TEXT[b.getAttribute('data-oblock')];
+        });
+      });
+      osReadout.innerHTML = OS_TEXT['1'];
+
+      const flashCanvas = document.getElementById('flash-grid-canvas');
+      const fCtx = flashCanvas.getContext('2d');
+      let gridVisible = false;
+      function drawFlashGrid() {
+        fCtx.clearRect(0, 0, 420, 210);
+        fCtx.fillStyle = '#ffffff';
+        fCtx.fillRect(0, 0, 420, 210);
+        const tiles = 8, sz = 20, ox = 20, oy = 24;
+        let active = 0, skipped = 0;
+        for (let r = 0; r < tiles; r++) {
+          for (let c = 0; c < tiles; c++) {
+            const x = ox + c * (sz + 2), y = oy + r * (sz + 2);
+            if (c > r) {
+              fCtx.fillStyle = '#e2e8f0';
+              skipped++;
+            } else if (c === r) {
+              fCtx.fillStyle = '#7c3aed';
+              active++;
+            } else {
+              fCtx.fillStyle = '#0d9488';
+              active++;
+            }
+            fCtx.fillRect(x, y, sz, sz);
+          }
+        }
+        fCtx.fillStyle = '#0f172a';
+        fCtx.font = 'bold 11.5px Inter, sans-serif';
+        fCtx.fillText('Causal FlashAttention Tiles', 216, 48);
+        fCtx.font = '11px JetBrains Mono, monospace';
+        fCtx.fillStyle = '#0f766e'; fCtx.fillText('■ Full tiles: ' + (active - tiles), 216, 78);
+        fCtx.fillStyle = '#6d28d9'; fCtx.fillText('■ Diagonal masked: ' + tiles, 216, 102);
+        fCtx.fillStyle = '#64748b'; fCtx.fillText('■ Skipped (0 FLOPs!): ' + skipped, 216, 126);
+        fCtx.fillStyle = '#334155'; fCtx.fillText('Saves ' + Math.round((skipped / 64) * 100) + '% tile work!', 216, 156);
+      }
+      document.getElementById('toggle-flash-grid').addEventListener('click', (e) => {
+        gridVisible = !gridVisible;
+        flashCanvas.style.display = gridVisible ? 'block' : 'none';
+        e.target.classList.toggle('active', gridVisible);
+        if (gridVisible) drawFlashGrid();
+      });
+
+      // --- Tab 2B: KV-Cache VRAM Calculator ---
+      const KV_MODELS = {
+        llama3_8b: { name: 'Llama-3 8B', L: 32, H: 32, Hkv: 8, dk: 128, mlaDim: 576 },
+        llama2_70b: { name: 'Llama-2 70B', L: 80, H: 64, Hkv: 8, dk: 128, mlaDim: 576 },
+        deepseek_v2: { name: 'DeepSeek-V2', L: 60, H: 128, Hkv: 8, dk: 128, mlaDim: 576 }
+      };
+      let kvModelKey = 'llama2_70b';
+      const kvSlider = document.getElementById('kv-len');
+      const kvVal = document.getElementById('kv-len-val');
+      const vramBars = document.getElementById('vram-bars');
+
+      function updateVRAM() {
+        const T = parseInt(kvSlider.value, 10);
+        kvVal.textContent = T.toLocaleString();
+        const cfg = KV_MODELS[kvModelKey];
+        const toGiB = (nums) => (cfg.L * nums * 2 * T) / (1024 ** 3);
+        const rows = [
+          { label: 'MHA (H_kv=' + cfg.H + ')', gib: toGiB(2 * cfg.H * cfg.dk), color: '#dc2626' },
+          { label: 'GQA (H_kv=' + cfg.Hkv + ')', gib: toGiB(2 * cfg.Hkv * cfg.dk), color: '#0284c7' },
+          { label: 'MQA (H_kv=1)', gib: toGiB(2 * 1 * cfg.dk), color: '#0d9488' },
+          { label: 'MLA (d_c+d_R=576)', gib: toGiB(cfg.mlaDim), color: '#7c3aed' }
+        ];
+        const scaleMax = Math.max(90, rows[0].gib * 1.05);
+        const linePct = ((80 / scaleMax) * 100).toFixed(1);
+        vramBars.innerHTML = rows.map((r) => {
+          const pct = Math.min(100, (r.gib / scaleMax) * 100).toFixed(1);
+          const warn = r.gib > 80 ? ' <strong style="color:#dc2626;">(OOM on 80GB!)</strong>' : '';
+          return (
+            '<div class="vram-bar-row">' +
+              '<div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;">' +
+                '<span>' + r.label + '</span>' +
+                '<span>' + r.gib.toFixed(2) + ' GiB' + warn + '</span>' +
+              '</div>' +
+              '<div class="vram-bar-track">' +
+                '<div class="vram-bar-fill" style="width:' + pct + '%;background:' + r.color + ';"></div>' +
+                '<div class="vram-limit-line" style="left:' + linePct + '%;" title="80 GB GPU Limit"></div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('') +
+        '<div style="font-size:0.75rem;color:#dc2626;font-family:JetBrains Mono,monospace;margin-top:0.35rem;">Red vertical line = 80 GB A100/H100 VRAM ceiling (excluding model weights!).</div>';
+      }
+
+      document.querySelectorAll('[data-kvmodel]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-kvmodel]').forEach((x) => x.classList.toggle('active', x === b));
+          kvModelKey = b.getAttribute('data-kvmodel');
+          updateVRAM();
+        });
+      });
+      kvSlider.addEventListener('input', updateVRAM);
+
+      drawClocks();
+      drawExt();
+      updateVRAM();
+    })();
+  </script>
+</body>
+</html>
