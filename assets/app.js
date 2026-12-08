@@ -120,8 +120,64 @@
       beep.connect(bg); bg.connect(c.destination);
       beep.start(now + 0.07); beep.stop(now + 0.14);
     }
-    return { playCyberBoot, playCyberClick, playNvgWhine, playRadioSquelch };
+    function playMwTap() {
+      const c = getCtx(); if (!c) return;
+      const now = c.currentTime;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(640, now);
+      o.frequency.exponentialRampToValueAtTime(220, now + 0.025);
+      g.gain.setValueAtTime(0.028, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+      o.connect(g); g.connect(c.destination);
+      o.start(now); o.stop(now + 0.03);
+    }
+    return { playCyberBoot, playCyberClick, playNvgWhine, playRadioSquelch, playMwTap };
   })();
+
+  /* --- Central Theme-Immersion Registry (Consumed by All Site-Wide Tools) --- */
+  const THEME_REGISTRY = {
+    dark: {
+      label: 'Obsidian Dark',
+      calcTitle: 'Obsidian Calc',
+      calcBadge: 'STUDIO',
+      eqLabel: '=',
+      onKey: null,
+      easter: null
+    },
+    light: {
+      label: 'Daylight Light',
+      calcTitle: 'Daylight Desk',
+      calcBadge: 'ET-66',
+      eqLabel: '=',
+      onKey: null,
+      easter: null
+    },
+    cyberpunk: {
+      label: 'Night City 2077',
+      calcTitle: 'KIROSHI CALC-SHARD // 0x2077',
+      calcBadge: 'NETRUN · RAM OK',
+      eqLabel: 'EXEC',
+      onKey: () => JDN_SFX.playCyberClick(),
+      easter: {
+        value: 2077,
+        msg: '// WELCOME TO NIGHT CITY, CHOOM',
+        fx: () => { triggerFlash('cyber-glitch-flash', 340); JDN_SFX.playCyberBoot(); }
+      }
+    },
+    mw: {
+      label: 'Modern Warfare (TF-141)',
+      calcTitle: 'TF-141 // BALLISTIC CALC',
+      calcBadge: 'GRID 51.51°N',
+      eqLabel: 'CALC',
+      onKey: () => JDN_SFX.playMwTap(),
+      easter: {
+        value: 141,
+        msg: '// TASK FORCE 141 · STAY FROSTY',
+        fx: () => { JDN_SFX.playRadioSquelch(); }
+      }
+    }
+  };
 
   let hudToastEl = null;
   let hudToastTimer = null;
@@ -835,6 +891,7 @@
     ];
 
     const EASTER_COMMANDS = [
+      { action: 'calc',   title: '🧮 Open Scientific & ML/RL Calculator (Alt+C)', meta: 'Study Tool · SCI / ML·RL / TAPE', tags: 'calc calculator math ucb softmax sigmoid tanh ret dk bellman scientific' },
       { action: 'breach', title: '⚡ Cyberpunk: Launch Breach Protocol', meta: 'Mini-Game · Type "breach"', tags: 'cyberpunk 2077 breach protocol hack hex matrix mini game easter egg' },
       { action: 'bravo6', title: '◎ MW: Trigger Bravo Six Comms',        meta: 'TF-141 Radio · Type "bravo6"', tags: 'mw modern warfare cod bravo six price ghost radio comms easter egg' }
     ];
@@ -906,7 +963,9 @@
         btn.addEventListener('click', () => {
           const act = btn.getAttribute('data-cmd-easter');
           closeModal();
-          if (act === 'breach') {
+          if (act === 'calc') {
+            if (typeof window.__jdnToggleCalc === 'function') window.__jdnToggleCalc(true);
+          } else if (act === 'breach') {
             if (document.documentElement.getAttribute('data-theme') !== 'cyberpunk') applyTheme('cyberpunk', { interactive: true });
             openBreachProtocol();
           } else if (act === 'bravo6') {
@@ -1197,6 +1256,516 @@
     });
   }
 
+  /* ========================================================================
+     9. Safe Recursive-Descent Math Parser & Theme-Immersive Calculator
+     ======================================================================== */
+  function evaluateMathExpr(raw, ans) {
+    const cleaned = String(raw || '')
+      .replace(/×/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/−/g, '-')
+      .replace(/π/g, 'pi')
+      .trim();
+    if (!cleaned) return { ok: true, value: 0, text: '0' };
+
+    // Tokenizer
+    const tokens = [];
+    let i = 0;
+    while (i < cleaned.length) {
+      const ch = cleaned[i];
+      if (/\s/.test(ch)) { i += 1; continue; }
+      if (/[0-9.]/.test(ch)) {
+        let num = '';
+        let dots = 0;
+        while (i < cleaned.length && /[0-9.]/.test(cleaned[i])) {
+          if (cleaned[i] === '.') dots += 1;
+          num += cleaned[i];
+          i += 1;
+        }
+        if (dots > 1 || num === '.') throw new Error('Bad number');
+        if (i < cleaned.length && (cleaned[i] === 'e' || cleaned[i] === 'E')) {
+          const nxt = cleaned[i + 1];
+          if (/[0-9+-]/.test(nxt || '')) {
+            num += cleaned[i]; i += 1;
+            if (cleaned[i] === '+' || cleaned[i] === '-') { num += cleaned[i]; i += 1; }
+            while (i < cleaned.length && /[0-9]/.test(cleaned[i])) { num += cleaned[i]; i += 1; }
+          }
+        }
+        tokens.push({ t: 'num', v: parseFloat(num) });
+        continue;
+      }
+      if (/[a-zA-Z_]/.test(ch)) {
+        let id = '';
+        while (i < cleaned.length && /[a-zA-Z0-9_]/.test(cleaned[i])) { id += cleaned[i]; i += 1; }
+        tokens.push({ t: 'id', v: id.toLowerCase() });
+        continue;
+      }
+      if ('+-*/^%(),'.indexOf(ch) >= 0) {
+        tokens.push({ t: ch, v: ch });
+        i += 1;
+        continue;
+      }
+      throw new Error('Unknown symbol "' + ch + '"');
+    }
+
+    // Insert implicit multiplication: num/)/const followed by id/(
+    const CONSTS = { pi: Math.PI, e: Math.E, ans: typeof ans === 'number' && Number.isFinite(ans) ? ans : 0 };
+    const expanded = [];
+    for (let k = 0; k < tokens.length; k++) {
+      const cur = tokens[k];
+      expanded.push(cur);
+      const next = tokens[k + 1];
+      if (!next) continue;
+      const curEndsVal = cur.t === 'num' || cur.t === ')' || (cur.t === 'id' && Object.prototype.hasOwnProperty.call(CONSTS, cur.v));
+      const nextStartsVal = next.t === '(' || next.t === 'id' || next.t === 'num';
+      if (curEndsVal && nextStartsVal) {
+        expanded.push({ t: '*', v: '*' });
+      }
+    }
+
+    let pos = 0;
+    function peek() { return expanded[pos] || null; }
+    function eat(type) {
+      const tok = peek();
+      if (!tok || (type && tok.t !== type)) throw new Error('Expected ' + (type || 'token'));
+      pos += 1;
+      return tok;
+    }
+
+    function callFunc(name, args) {
+      const req = (n) => { if (args.length !== n) throw new Error(name + ' needs ' + n + ' arg(s)'); };
+      switch (name) {
+        case 'sqrt': req(1); if (args[0] < 0) throw new Error('sqrt(<0)'); return Math.sqrt(args[0]);
+        case 'ln':   req(1); if (args[0] <= 0) throw new Error('ln(<=0)'); return Math.log(args[0]);
+        case 'log':  req(1); if (args[0] <= 0) throw new Error('log(<=0)'); return Math.log10(args[0]);
+        case 'log2': req(1); if (args[0] <= 0) throw new Error('log2(<=0)'); return Math.log2(args[0]);
+        case 'exp':  req(1); return Math.exp(args[0]);
+        case 'abs':  req(1); return Math.abs(args[0]);
+        case 'sin':  req(1); return Math.sin(args[0]);
+        case 'cos':  req(1); return Math.cos(args[0]);
+        case 'tan':  req(1); return Math.tan(args[0]);
+        case 'pow':  req(2); return Math.pow(args[0], args[1]);
+        case 'sig':  req(1); return 1 / (1 + Math.exp(-args[0]));
+        case 'tanh': req(1); return Math.tanh(args[0]);
+        case 'ret':  req(2); if (Math.abs(1 - args[1]) < 1e-12) throw new Error('gamma=1'); return args[0] / (1 - args[1]);
+        case 'dk':   req(2); if (args[1] <= 0) throw new Error('d_k<=0'); return args[0] / Math.sqrt(args[1]);
+        case 'ucb': {
+          if (args.length < 3 || args.length > 4) throw new Error('ucb(Q,t,N[,c])');
+          const q = args[0], t = args[1], n = args[2], c = args.length === 4 ? args[3] : 1;
+          if (t <= 0 || n <= 0) throw new Error('t,N must be >0');
+          return q + c * Math.sqrt(Math.log(t) / n);
+        }
+        case 'soft': {
+          if (args.length < 2) throw new Error('soft(a,b,...)');
+          const m = Math.max.apply(null, args);
+          const ex = args.map((x) => Math.exp(x - m));
+          const z = ex.reduce((a, b) => a + b, 0);
+          return { isSoftmax: true, probs: ex.map((e) => e / z) };
+        }
+        default: throw new Error('Unknown fn ' + name);
+      }
+    }
+
+    function ensureNum(val) {
+      if (typeof val !== 'number' || !Number.isFinite(val)) throw new Error('Invalid math op');
+      return val;
+    }
+
+    function parseExpr() {
+      let left = parseTerm();
+      while (peek() && (peek().t === '+' || peek().t === '-')) {
+        const op = eat().t;
+        const right = parseTerm();
+        left = op === '+' ? ensureNum(left) + ensureNum(right) : ensureNum(left) - ensureNum(right);
+      }
+      return left;
+    }
+
+    function parseTerm() {
+      let left = parseUnary();
+      while (peek() && (peek().t === '*' || peek().t === '/' || peek().t === '%')) {
+        const op = eat().t;
+        const right = parseUnary();
+        if (op === '*') left = ensureNum(left) * ensureNum(right);
+        else if (op === '/') {
+          const r = ensureNum(right);
+          if (r === 0) throw new Error('Divide by 0');
+          left = ensureNum(left) / r;
+        } else {
+          left = ensureNum(left) % ensureNum(right);
+        }
+      }
+      return left;
+    }
+
+    function parseUnary() {
+      if (peek() && peek().t === '+') { eat('+'); return ensureNum(parseUnary()); }
+      if (peek() && peek().t === '-') { eat('-'); return -ensureNum(parseUnary()); }
+      return parsePower();
+    }
+
+    function parsePower() {
+      let base = parsePrimary();
+      if (peek() && peek().t === '^') {
+        eat('^');
+        const exp = parseUnary();
+        return Math.pow(ensureNum(base), ensureNum(exp));
+      }
+      return base;
+    }
+
+    function parsePrimary() {
+      const tok = peek();
+      if (!tok) throw new Error('Incomplete expr');
+      if (tok.t === 'num') { eat('num'); return tok.v; }
+      if (tok.t === '(') {
+        eat('(');
+        const v = parseExpr();
+        eat(')');
+        return v;
+      }
+      if (tok.t === 'id') {
+        eat('id');
+        if (peek() && peek().t === '(') {
+          eat('(');
+          const args = [];
+          if (peek() && peek().t !== ')') {
+            args.push(ensureNum(parseExpr()));
+            while (peek() && peek().t === ',') {
+              eat(',');
+              args.push(ensureNum(parseExpr()));
+            }
+          }
+          eat(')');
+          return callFunc(tok.v, args);
+        }
+        if (Object.prototype.hasOwnProperty.call(CONSTS, tok.v)) return CONSTS[tok.v];
+        throw new Error('Unknown var ' + tok.v);
+      }
+      throw new Error('Unexpected "' + tok.v + '"');
+    }
+
+    const res = parseExpr();
+    if (pos < expanded.length) throw new Error('Trailing syntax');
+
+    if (res && typeof res === 'object' && res.isSoftmax) {
+      const formatted = '[' + res.probs.map((p) => p.toFixed(4)).join(', ') + ']';
+      return { ok: true, value: res.probs[0], text: formatted, isArray: true };
+    }
+    if (typeof res !== 'number' || !Number.isFinite(res)) throw new Error('Overflow / NaN');
+    const rounded = Math.abs(res) < 1e-12 ? 0 : res;
+    const text = Number.isInteger(rounded) ? String(rounded) : parseFloat(rounded.toPrecision(10)).toString();
+    return { ok: true, value: rounded, text: text, isArray: false };
+  }
+
+  // Expose safe parser for testing
+  window.__jdnEvaluateMath = evaluateMathExpr;
+
+  function initCalculator() {
+    const navActions = document.querySelector('.nav-actions');
+    if (!navActions || !document.body) return;
+
+    const CALC_ICON_SVG =
+      '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<rect x="2.5" y="1.5" width="11" height="13" rx="1.8" />' +
+        '<rect x="4.6" y="3.6" width="6.8" height="2.6" rx="0.5" />' +
+        '<circle cx="5.4" cy="9" r="0.7" fill="currentColor" stroke="none" />' +
+        '<circle cx="8" cy="9" r="0.7" fill="currentColor" stroke="none" />' +
+        '<circle cx="10.6" cy="9" r="0.7" fill="currentColor" stroke="none" />' +
+        '<circle cx="5.4" cy="11.6" r="0.7" fill="currentColor" stroke="none" />' +
+        '<circle cx="8" cy="11.6" r="0.7" fill="currentColor" stroke="none" />' +
+        '<circle cx="10.6" cy="11.6" r="0.7" fill="currentColor" stroke="none" />' +
+      '</svg>';
+
+    const navBtn = document.createElement('button');
+    navBtn.type = 'button';
+    navBtn.className = 'nav-tool-btn';
+    navBtn.setAttribute('data-calc-toggle', '');
+    navBtn.setAttribute('aria-expanded', 'false');
+    navBtn.setAttribute('aria-label', 'Toggle Scientific and ML/RL Calculator');
+    navBtn.setAttribute('title', 'Scientific & ML/RL Calculator (Alt+C)');
+    navBtn.innerHTML = CALC_ICON_SVG;
+
+    const themeSlot = navActions.querySelector('[data-theme-toggle]');
+    if (themeSlot) navActions.insertBefore(navBtn, themeSlot);
+    else navActions.appendChild(navBtn);
+
+    // Build Calculator Floating Window
+    const win = document.createElement('section');
+    win.className = 'jdn-calc-win';
+    win.setAttribute('role', 'dialog');
+    win.setAttribute('aria-label', 'Scientific and ML/RL Calculator');
+
+    const SCI_KEYS = [
+      { l: 'ln', v: 'ln(', cls: 'is-op' }, { l: 'log2', v: 'log2(', cls: 'is-op' }, { l: 'exp', v: 'exp(', cls: 'is-op' }, { l: '√', v: 'sqrt(', cls: 'is-op' }, { l: '^', v: '^', cls: 'is-op' },
+      { l: '(', v: '(', cls: 'is-op' }, { l: ')', v: ')', cls: 'is-op' }, { l: 'π', v: 'pi', cls: 'is-op' }, { l: 'e', v: 'e', cls: 'is-op' }, { l: 'Ans', v: 'ans', cls: 'is-op' },
+      { l: '7', v: '7' }, { l: '8', v: '8' }, { l: '9', v: '9' }, { l: '⌫', act: 'bs', cls: 'is-op' }, { l: 'C', act: 'clr', cls: 'is-op' },
+      { l: '4', v: '4' }, { l: '5', v: '5' }, { l: '6', v: '6' }, { l: '×', v: '*', cls: 'is-op' }, { l: '÷', v: '/', cls: 'is-op' },
+      { l: '1', v: '1' }, { l: '2', v: '2' }, { l: '3', v: '3' }, { l: '+', v: '+', cls: 'is-op' }, { l: '−', v: '-', cls: 'is-op' },
+      { l: '0', v: '0' }, { l: '.', v: '.' }, { l: ',', v: ',' }, { l: '=', act: 'eq', cls: 'is-eq' }
+    ];
+
+    win.innerHTML =
+      '<div class="jdn-calc-head" data-calc-drag title="Drag to move · Double-click to reset position">' +
+        '<div class="jdn-calc-title-wrap">' +
+          '<span class="jdn-calc-title" data-calc-title>Obsidian Calc</span>' +
+          '<span class="jdn-calc-badge" data-calc-badge>STUDIO</span>' +
+        '</div>' +
+        '<button type="button" class="jdn-calc-close" data-calc-close aria-label="Close Calculator">×</button>' +
+      '</div>' +
+      '<div class="jdn-calc-tabs" role="tablist">' +
+        '<button type="button" class="jdn-calc-tab is-active" data-ctab="sci" role="tab" aria-selected="true">SCI</button>' +
+        '<button type="button" class="jdn-calc-tab" data-ctab="ml" role="tab" aria-selected="false">ML·RL</button>' +
+        '<button type="button" class="jdn-calc-tab" data-ctab="tape" role="tab" aria-selected="false">TAPE</button>' +
+      '</div>' +
+      '<div class="jdn-calc-screen">' +
+        '<div class="jdn-calc-expr-row">' +
+          '<input type="text" class="jdn-calc-expr" data-calc-input placeholder="e.g. ucb(1.5, 9, 3, 1)" aria-label="Math expression" autocomplete="off" spellcheck="false" />' +
+        '</div>' +
+        '<div class="jdn-calc-res-row">' +
+          '<button type="button" class="jdn-calc-copy" data-calc-copy>COPY</button>' +
+          '<div class="jdn-calc-result" data-calc-result>0</div>' +
+        '</div>' +
+        '<div class="jdn-calc-easter" data-calc-easter></div>' +
+      '</div>' +
+      '<div class="jdn-calc-pane is-active" data-cpane="sci">' +
+        '<div class="jdn-calc-grid">' +
+          SCI_KEYS.map((k) =>
+            '<button type="button" class="jdn-calc-key ' + (k.cls || '') + '"' +
+              (k.v ? ' data-ckey="' + k.v + '"' : '') +
+              (k.act ? ' data-cact="' + k.act + '"' : '') + '>' + k.l + '</button>'
+          ).join('') +
+        '</div>' +
+      '</div>' +
+      '<div class="jdn-calc-pane" data-cpane="ml">' +
+        '<div class="jdn-ml-grid">' +
+          '<button type="button" class="jdn-ml-btn" data-ckey="sig("><strong>sig(x)</strong><span>Sigmoid 1/(1+e⁻ˣ)</span></button>' +
+          '<button type="button" class="jdn-ml-btn" data-ckey="tanh("><strong>tanh(x)</strong><span>Hyperbolic tan</span></button>' +
+          '<button type="button" class="jdn-ml-btn" data-ckey="soft("><strong>soft(a,b,…)</strong><span>Stable Softmax</span></button>' +
+          '<button type="button" class="jdn-ml-btn" data-ckey="ucb("><strong>ucb(Q,t,N,c)</strong><span>Q + c√(ln t / N)</span></button>' +
+          '<button type="button" class="jdn-ml-btn" data-ckey="ret("><strong>ret(R, γ)</strong><span>Ceiling R/(1−γ)</span></button>' +
+          '<button type="button" class="jdn-ml-btn" data-ckey="dk("><strong>dk(s, d_k)</strong><span>Scaled score s/√d</span></button>' +
+        '</div>' +
+        '<div class="jdn-ml-presets">' +
+          '<button type="button" class="jdn-ml-chip" data-cpreset="ret(10, 0.8)">Drone Ceiling</button>' +
+          '<button type="button" class="jdn-ml-chip" data-cpreset="ucb(1.5, 9, 3, 1)">UCB t=9</button>' +
+          '<button type="button" class="jdn-ml-chip" data-cpreset="soft(1.25, 1.50, 0, 1.00)">Soft Q9</button>' +
+          '<button type="button" class="jdn-ml-chip" data-cpreset="10 + 0.8*(0.4*30 + 0.6*21.6667)">Bellman High</button>' +
+          '<button type="button" class="jdn-ml-chip" data-cpreset="dk(2, 4)">Attn s/√4</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="jdn-calc-pane" data-cpane="tape">' +
+        '<div class="jdn-tape-list" data-ctape-list></div>' +
+        '<button type="button" class="jdn-calc-key is-op" data-ctape-clear style="width:100%;height:30px;font-size:0.72rem;">Clear Tape</button>' +
+      '</div>';
+
+    document.body.appendChild(win);
+
+    const inputEl = win.querySelector('[data-calc-input]');
+    const resultEl = win.querySelector('[data-calc-result]');
+    const easterEl = win.querySelector('[data-calc-easter]');
+    const titleEl = win.querySelector('[data-calc-title]');
+    const badgeEl = win.querySelector('[data-calc-badge]');
+    const eqBtn = win.querySelector('[data-cact="eq"]');
+    const tapeListEl = win.querySelector('[data-ctape-list]');
+    const TAPE_KEY = 'jdn_calc_tape_v1';
+
+    let lastAns = 0;
+    let tape = [];
+    try { tape = JSON.parse(sessionStorage.getItem(TAPE_KEY) || '[]'); } catch (_) { tape = []; }
+
+    function curPersona() {
+      const t = resolveTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+      return THEME_REGISTRY[t] || THEME_REGISTRY.dark;
+    }
+
+    function syncCalcPersona() {
+      const p = curPersona();
+      titleEl.textContent = p.calcTitle;
+      badgeEl.textContent = p.calcBadge;
+      if (eqBtn) eqBtn.textContent = p.eqLabel;
+    }
+
+    function renderTape() {
+      if (!tape.length) {
+        tapeListEl.innerHTML = '<div style="text-align:center;color:var(--w-screen-sub);font-size:0.74rem;padding:1.2rem 0;">No calculations yet.</div>';
+        return;
+      }
+      tapeListEl.innerHTML = tape.map((item, idx) =>
+        '<button type="button" class="jdn-tape-item" data-tape-idx="' + idx + '">' +
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + item.expr + '</span>' +
+          '<span class="jdn-tape-res">= ' + item.res + '</span>' +
+        '</button>'
+      ).join('');
+      tapeListEl.querySelectorAll('[data-tape-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const it = tape[parseInt(btn.getAttribute('data-tape-idx'), 10)];
+          if (!it) return;
+          inputEl.value = it.expr;
+          resultEl.textContent = it.res;
+          switchTab('sci');
+          inputEl.focus();
+        });
+      });
+    }
+
+    function switchTab(name) {
+      win.querySelectorAll('[data-ctab]').forEach((b) => {
+        const on = b.getAttribute('data-ctab') === name;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      win.querySelectorAll('[data-cpane]').forEach((p) => {
+        p.classList.toggle('is-active', p.getAttribute('data-cpane') === name);
+      });
+      if (name === 'tape') renderTape();
+    }
+
+    function evaluateNow() {
+      const expr = inputEl.value.trim();
+      const p = curPersona();
+      if (p.onKey) p.onKey();
+      easterEl.classList.remove('is-visible');
+      if (!expr) { resultEl.textContent = '0'; return; }
+      try {
+        const out = evaluateMathExpr(expr, lastAns);
+        resultEl.textContent = out.text;
+        lastAns = out.value;
+        tape.unshift({ expr: expr, res: out.text });
+        tape = tape.slice(0, 8);
+        try { sessionStorage.setItem(TAPE_KEY, JSON.stringify(tape)); } catch (_) {}
+        if (p.easter && !out.isArray && Math.abs(out.value - p.easter.value) < 1e-9) {
+          easterEl.textContent = p.easter.msg;
+          easterEl.classList.add('is-visible');
+          if (typeof p.easter.fx === 'function') p.easter.fx();
+        }
+      } catch (err) {
+        resultEl.textContent = 'ERR: ' + (err && err.message ? err.message : 'Syntax');
+      }
+    }
+
+    function toggleCalc(forceOpen) {
+      const open = typeof forceOpen === 'boolean' ? forceOpen : !win.classList.contains('is-open');
+      win.classList.toggle('is-open', open);
+      navBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        syncCalcPersona();
+        window.setTimeout(() => inputEl.focus(), 30);
+      }
+    }
+    window.__jdnToggleCalc = toggleCalc;
+
+    navBtn.addEventListener('click', () => toggleCalc());
+    win.querySelector('[data-calc-close]').addEventListener('click', () => toggleCalc(false));
+
+    win.querySelectorAll('[data-ctab]').forEach((b) => {
+      b.addEventListener('click', () => switchTab(b.getAttribute('data-ctab')));
+    });
+
+    win.querySelectorAll('[data-ckey]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = curPersona();
+        if (p.onKey) p.onKey();
+        const ins = btn.getAttribute('data-ckey');
+        const start = inputEl.selectionStart != null ? inputEl.selectionStart : inputEl.value.length;
+        const end = inputEl.selectionEnd != null ? inputEl.selectionEnd : inputEl.value.length;
+        inputEl.value = inputEl.value.slice(0, start) + ins + inputEl.value.slice(end);
+        inputEl.focus();
+        inputEl.setSelectionRange(start + ins.length, start + ins.length);
+      });
+    });
+
+    win.querySelectorAll('[data-cpreset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        inputEl.value = btn.getAttribute('data-cpreset');
+        evaluateNow();
+      });
+    });
+
+    win.querySelector('[data-cact="bs"]').addEventListener('click', () => {
+      const p = curPersona(); if (p.onKey) p.onKey();
+      inputEl.value = inputEl.value.slice(0, -1);
+      inputEl.focus();
+    });
+
+    win.querySelector('[data-cact="clr"]').addEventListener('click', () => {
+      const p = curPersona(); if (p.onKey) p.onKey();
+      inputEl.value = '';
+      resultEl.textContent = '0';
+      easterEl.classList.remove('is-visible');
+      inputEl.focus();
+    });
+
+    eqBtn.addEventListener('click', evaluateNow);
+
+    const copyBtn = win.querySelector('[data-calc-copy]');
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await copyText(resultEl.textContent || '0');
+        copyBtn.textContent = 'OK ✓';
+        window.setTimeout(() => { copyBtn.textContent = 'COPY'; }, 1200);
+      } catch (_) {}
+    });
+
+    win.querySelector('[data-ctape-clear]').addEventListener('click', () => {
+      tape = [];
+      try { sessionStorage.removeItem(TAPE_KEY); } catch (_) {}
+      renderTape();
+    });
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); evaluateNow(); }
+      else if (e.key === 'Escape') { e.preventDefault(); toggleCalc(false); }
+    });
+
+    // Global Alt+C toggle & Escape close when calculator has focus
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'c') {
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+          if (document.activeElement !== inputEl) return;
+        }
+        e.preventDefault();
+        toggleCalc();
+      } else if (e.key === 'Escape' && win.classList.contains('is-open') && win.contains(document.activeElement)) {
+        toggleCalc(false);
+      }
+    });
+
+    // Pointer Drag on Header (viewport-clamped; double-click resets)
+    const dragHead = win.querySelector('[data-calc-drag]');
+    let dragState = null;
+    dragHead.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      const rect = win.getBoundingClientRect();
+      dragState = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+      win.classList.add('is-dragging');
+      dragHead.setPointerCapture(e.pointerId);
+    });
+    dragHead.addEventListener('pointermove', (e) => {
+      if (!dragState) return;
+      const w = win.offsetWidth, h = win.offsetHeight;
+      const left = Math.max(8, Math.min(window.innerWidth - w - 8, e.clientX - dragState.dx));
+      const top = Math.max(8, Math.min(window.innerHeight - h - 8, e.clientY - dragState.dy));
+      win.style.left = left + 'px';
+      win.style.top = top + 'px';
+      win.style.bottom = 'auto';
+      win.style.right = 'auto';
+    });
+    const endDrag = () => { dragState = null; win.classList.remove('is-dragging'); };
+    dragHead.addEventListener('pointerup', endDrag);
+    dragHead.addEventListener('pointercancel', endDrag);
+    dragHead.addEventListener('dblclick', () => {
+      win.style.left = '20px';
+      win.style.bottom = '20px';
+      win.style.top = 'auto';
+      win.style.right = 'auto';
+    });
+
+    window.addEventListener('jdn-theme-change', syncCalcPersona);
+    syncCalcPersona();
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initThemeToggle();
     initGlobalSearch();
@@ -1206,6 +1775,7 @@
     initTocScrollSpy();
     initGlossaryTooltips();
     initKaTeX();
+    initCalculator();
   });
 
   window.addEventListener('load', initKaTeX);
