@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DRL Unit 1.5 · Lesson 1.5.4: Exploration Strategies &amp; State-by-State MDP Bridge — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.81rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--unit-from), var(--unit-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .sim-light-panel {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.7rem;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-bottom: 0.65rem;
+    }
+    .sim-select {
+      padding: 0.3rem 0.55rem;
+      border-radius: 7px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .sim-canvas {
+      width: 100%;
+      max-width: 100%;
+      height: 215px;
+      display: block;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    .metric-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.79rem;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      color: #0f172a;
+      margin-top: 0.55rem;
+    }
+    .tape-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.79rem;
+      color: #0f172a;
+      line-height: 1.65;
+    }
+    .prob-bar-track {
+      height: 18px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      width: 100%;
+    }
+    .prob-bar-del { background: #ea580c; height: 100%; transition: width 0.15s ease; }
+    .prob-bar-rech { background: #0d9488; height: 100%; transition: width 0.15s ease; }
+    .mdp-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 0.85rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .mdp-split { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="theme-drl-unit1-5" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← DRL Unit 1.5</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../drl.html">Deep RL</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 1.5.4 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Random vs. Greedy Lock-In</a></li>
+        <li><a href="#step-2">2. $\varepsilon$-Greedy &amp; Softmax</a></li>
+        <li><a href="#step-3">3. Uncertainty, Hoeffding &amp; UCB</a></li>
+        <li><a href="#step-4">4. Showdown &amp; Full MDP Bridge</a></li>
+        <li><a href="#step-5">5. 12-Morning Fixed Tape &amp; Sheet</a></li>
+        <li><a href="#step-6">6. Interactive 200-Drone &amp; MDP Lab</a></li>
+        <li><a href="#step-7">7. Python Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">CAI601C · Unit 1.5 · Lesson 1.5.4</span>
+          <span class="meta-pill">Sir's Bridge · Lecture 3 (Bytes 22–28, B5, W.1–W.6)</span>
+          <span class="meta-pill">Unit 1.5 Finale</span>
+        </div>
+        <h1>Exploration Strategies &amp; State-by-State MDP Bridge</h1>
+        <p class="chapter-abstract">
+          In <a href="03-bandits-regret-and-estimates.html">Lesson 1.5.3</a>, we gave our drone a cheap $O(1)$-memory notebook ($Q_9 = [1.25, 1.50, 0.00, 1.00]$, $N_8 = [2, 3, 1, 2]$) and a regret scoreboard $L_T$. Now we pit every classic exploration strategy head-to-head—<strong>Random</strong>, <strong>Greedy</strong>, <strong>$\varepsilon$-Greedy</strong>, <strong>Softmax</strong>, and <strong>UCB</strong>—before lifting them straight back into the multi-state <strong>Battery Drone MDP</strong> to see why smart exploration can be `25×` cheaper!
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Color Used in Lesson 1.5.4</summary>
+        <div class="warmup-col">
+          <p>Every symbol below is introduced slowly in plain English right where it first appears.</p>
+          <ul>
+            <li><strong>$\varepsilon \in [0, 1]$</strong> — Exploration rate in $\varepsilon$-greedy: probability of picking a random arm instead of the greedy leader $g = \arg\max_a Q_t(a)$.</li>
+            <li><strong>$\tau &gt; 0$ &amp; $\pi_t(a)$</strong> — Softmax (Boltzmann) temperature in <em>reward units</em>, and the resulting action probability distribution over arms.</li>
+            <li><strong>$\sigma^2, \sigma, w, \delta$</strong> — Per-pull reward variance, standard deviation, reward range $w = a_{\max} - a_{\min}$ (`2.0` for Drone Town), and Hoeffding failure probability $\delta$.</li>
+            <li><strong>$c &gt; 0$</strong> — UCB exploration constant scaling the uncertainty bonus $c\sqrt{\ln t / N_{t-1}(a)}$ (in reward units).</li>
+            <li><strong>$Q(s, a), N(s, a), N(s)$</strong> — 2D state–action notebook and state visit counter when lifting bandit exploration into a full multi-state MDP.</li>
+            <li><strong>DRL Role Color Key (CAI601C):</strong> <span style="color:#2563eb;font-weight:700;">Agent / Policy = Blue</span> · <span style="color:#ea580c;font-weight:700;">Action / Bonus = Orange</span> · <span style="color:#0d9488;font-weight:700;">Environment / Optimal = Teal</span> · <span style="color:#d97706;font-weight:700;">Reward = Amber</span> · <span style="color:#7c3aed;font-weight:700;">Value / Estimate = Violet</span> · <span style="color:#dc2626;font-weight:700;">Regret / Trap = Coral Red</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — The Two Broken Extremes: Random vs. Greedy Lock-In</h2>
+
+        <p>
+          Every strategy in this lesson reads the exact same shared 8-morning notebook from Lesson 1.5.3—<code>Q_9 = (1.25, 1.50, 0.00, 1.00)</code> and <code>N_8 = (2, 3, 1, 2)</code> for <code>(River, Market, Hill, Highway)</code>—and decides which route to fly tomorrow. First, let's break the two naive extremes!
+        </p>
+
+        <h3>Extreme 1 — Pure Exploration (Random, Byte 22)</h3>
+        <p>
+          Pick every arm uniformly at random: $P(A_t = a) = 1/k$. Since Drone Town's average gap is $\bar{\Delta} = (0.20 + 0 + 0.50 + 0.10)/4 = \mathbf{0.20}$, pure random pays exact linear regret:
+          $$L_T = T \cdot \bar{\Delta} \implies L_{100} = \mathbf{20.00}, \qquad L_{1000} = \mathbf{200.00}$$
+          After 1,000 mornings, Random has flown every route ~250 times and knows $q_*$ accurately—yet it <em>never uses a single bit of what it learned</em>!
+        </p>
+
+        <h3>Extreme 2 — Pure Exploitation (Greedy, Byte 23): Break Greedy With Exact Math!</h3>
+        <p>
+          <span class="glossary-term" data-def="Greedy Policy: always picks the arm with the highest current estimate A_t = argmax_a Q_t(a), with zero intentional exploration."><strong>Greedy</strong></span> always picks $A_t = \arg\max_a Q_t(a)$. Sounds smart—until you trace what happens from $Q_1 = 0$! Because every route's reward is $\ge 0$, <strong>the very first route that pays anything strictly above 0 lifts above 0 forever</strong>, while all untried routes stay frozen at `0.00`! That permanent failure is called <span class="glossary-term" data-def="Greedy Lock-In: when a greedy agent gets an early positive reward on a suboptimal arm, lifting it above untried arms initialized at 0 so it never tries the better arms again."><strong>greedy lock-in</strong></span>.
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1) — Exact Greedy Lock-In Regret From $Q_1 = 0$ (Worse Than Random!)</div>
+          $$P(\text{lock onto } a) = \frac{P(R &gt; 0 \mid a)}{\sum_{b=1}^{k} P(R &gt; 0 \mid b)}$$
+          <p><strong>In words:</strong> While all 4 routes sit tied at `0`, greedy picks randomly among them until one finally pays `&gt; 0`—locking onto arm $a$ with probability proportional to its non-zero payout chance!</p>
+          <p><strong>Numbers (Drone Town):</strong> $P(R &gt; 0 \mid a) = [0.80,\; 0.90,\; 0.80,\; 0.55]$ (sum $= 3.05$). Dividing by `3.05` gives exact lock-in probabilities: <strong>River `26.2%`</strong>, <strong>Market `29.5%`</strong>, <strong>Hill `26.2%`</strong>, <strong>Highway `18.0%`</strong>. Multiplying by $\Delta = [0.20, 0, 0.50, 0.10]$ gives exact long-run regret <strong><code>0.2016</code>/morning</strong> → $L_{100} = \mathbf{20.16}$ and <strong>$L_{1000} = \mathbf{201.64}$ — actually WORSE than Random (`200.00`)!</strong></p>
+          <p><strong>Shape &amp; Units Check:</strong> Lock-in probabilities sum to `1.0`; expected regret rate is in reward units per morning.</p>
+          <p><strong>Why RL Cares:</strong> Pure exploitation without exploration isn't just cautious—it can be mathematically worse than guessing blindly!</p>
+        </div>
+
+        <h3>A Clever Patch: Optimistic Initial Values ($Q_1 = 2$)</h3>
+        <p>
+          What if we start every route's notebook at <span class="glossary-term" data-def="Optimistic Initial Values: initializing Q_1 at or above the maximum possible reward so every real pull disappoints and lowers the estimate, forcing greedy to try every arm at least once."><strong>$Q_1 = 2.0$</strong></span> (the highest possible reward)? Now every real flight that is late or fails pulls that route <em>below</em> `2.0`, forcing greedy to test every other `2.0` route! On Drone Town, $Q_1 = 2$ cuts greedy's $L_{1000}$ nearly in half (from `~201.6` to <strong><code>101.1 ± 2.8</code></strong>). Yet it is only a front-loaded burst: once all estimates drop below `2.0`, exploration stops forever and it can still lock onto the wrong route!
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Random explores forever (`L_1000 = 200`); Greedy from $Q_1 = 0$ locks onto the first lucky arm (`L_1000 = 201.64`, even worse than Random!); Optimistic $Q_1 = 2$ helps early (`101.1`) but still stops exploring too soon.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — Compromise Strategies: $\varepsilon$-Greedy &amp; Softmax</h2>
+
+        <h3>Strategy 1 — $\varepsilon$-Greedy: Mostly Exploit, Occasionally Explore (Byte 24)</h3>
+        <p>
+          The simplest fix is <span class="glossary-term" data-def="ε-Greedy Policy: exploits the current greedy leader with probability 1 − ε and picks a uniformly random arm (including the leader) with probability ε."><strong>$\varepsilon$-greedy</strong></span>: flip a biased coin every morning. With probability $1 - \varepsilon$, fly the greedy leader $g = \arg\max_a Q_t(a)$; with probability $\varepsilon$, pick one of the $k$ routes uniformly at random:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (2) — $\varepsilon$-Greedy Action Probabilities</div>
+          $$P(A_t = a) = \begin{cases} 1 - \varepsilon + \dfrac{\varepsilon}{k} & \text{if } a = g \\[6pt] \dfrac{\varepsilon}{k} & \text{if } a \ne g \end{cases}$$
+          <p><strong>In words:</strong> Give every non-greedy route an equal exploration slice $\varepsilon/k$, and give the greedy leader $g$ everything else (including its own $\varepsilon/k$ share of the random roll).</p>
+          <p><strong>Numbers (On `Q_9 = (1.25, 1.50, 0.00, 1.00)` with $\varepsilon = 0.1, k = 4$):</strong> Leader is <strong>Market</strong> (`1.50`), receiving $0.90 + 0.025 = \mathbf{0.925}$; River, Hill, and Highway each receive $\mathbf{0.025}$ (sum $= 0.925 + 3(0.025) = \mathbf{1.00}\;\checkmark$). Even `Hill` (`0.00`) gets re-tested once every ~40 mornings!</p>
+          <p><strong>Drone $L_{1000}$ Sensitivity:</strong> $\varepsilon = 0.01 \to 104.9$ · $\varepsilon = 0.05 \to 62.8$ · <strong>$\varepsilon = 0.10 \to \mathbf{56.8}$</strong> · $\varepsilon = 0.20 \to 65.6$. Notice the honest catch: fixed $\varepsilon$ still pays <strong>linear regret</strong> ($\varepsilon \cdot 0.20 = 0.02$/morning forever) unless $\varepsilon$ decays over time!</p>
+          <p><strong>Shape &amp; Units Check:</strong> $\varepsilon \in [0, 1]$ is completely dimensionless (scale-free!).</p>
+          <p><strong>Why RL Cares:</strong> Dead-simple to implement, rock-solid baseline in Q-Learning and DQN—and unaffected if you rescale rewards.</p>
+        </div>
+
+        <h3>Strategy 2 — Softmax / Boltzmann Exploration: Explore Smarter, Not Blindly (Byte 25)</h3>
+        <p>
+          Notice $\varepsilon$-greedy's blind spot on `Q_9 = (1.25, 1.50, 0.00, 1.00)`: it spends the exact same `2.5%` chance testing terrible `Hill` (`0.00`) as promising runner-up `River` (`1.25`)! <span class="glossary-term" data-def="Softmax (Boltzmann) Exploration: selects actions with probabilities proportional to exp(Q_t(a)/τ), so runner-up arms get explored far more often than clearly terrible arms."><strong>Softmax (Boltzmann) exploration</strong></span> fixes that by weighting probabilities smoothly by $e^{Q_t(a)/\tau}$:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (3) — Softmax / Boltzmann Policy &amp; Max-Subtraction Stability</div>
+          $$\pi_t(a) = \frac{e^{Q_t(a)/\tau}}{\sum_{b=1}^{k} e^{Q_t(b)/\tau}} = \frac{e^{(Q_t(a) - m)/\tau}}{\sum_{b=1}^{k} e^{(Q_t(b) - m)/\tau}}, \qquad m = \max_b Q_t(b)$$
+          <p><strong>In words:</strong> Higher-estimated routes get exponentially higher probability; the <span class="glossary-term" data-def="Temperature (τ > 0): controls Softmax sharpness—τ → 0 becomes pure greedy, while τ → ∞ becomes uniform random. Carries the same units as Q_t(a)."><strong>temperature $\tau &gt; 0$</strong></span> tunes greediness ($\tau \to 0$: greedy; $\tau \to \infty$: uniform random), and subtracting $m = \max_b Q_t(b)$ prevents floating-point overflow without changing a single probability!</p>
+          <p><strong>Numbers (On `Q_9` at $\tau = 0.5$):</strong> Market **`0.4940`**, River **`0.2996`**, Highway **`0.1817`**, Hill **`0.0246`** (River gets <strong>`~12×`</strong> more exploration than Hill!).<br /><strong>Drone $L_{1000}$ Sensitivity:</strong> $\tau = 0.05 \to 203.9$ (too greedy!) · $\tau = 0.1 \to 131.7$ · <strong>$\tau = 0.2 \to \mathbf{83.8}$</strong> · $\tau = 0.5 \to 140.3$ (too random!).</p>
+          <p><strong>Shape &amp; Units Check:</strong> $\tau &gt; 0$ MUST carry <strong>reward units</strong> so that $Q_t(a)/\tau$ is unitless!</p>
+          <p><strong>Why RL Cares:</strong> In safety-critical or high-stakes tasks (like our Battery Drone in Step 4!), avoiding catastrophic actions during exploration is huge.</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — Why Doubling Every Reward Breaks Your Softmax $\tau$ (While $\varepsilon$-Greedy Doesn't Flinch!)</div>
+          <p>
+            Suppose you switch your drone's reward currency from dollars (`0, 0.5, 2`) to dimes (`0, 5, 20`)—multiplying every reward by `10×`. Because Softmax divides $Q_t(a)/\tau$, leaving $\tau = 0.2$ untouched makes it behave like $\tau = \mathbf{0.02}$—instantly freezing Softmax into greedy lock-in (`L_1000 &gt; 200`)! Meanwhile, $\varepsilon$-greedy only compares which $Q_t(a)$ is largest, so it is <span class="glossary-term" data-def="Scale-Invariance: an algorithm's choices stay completely unchanged if you multiply all rewards by any positive constant (e.g., dollars to cents)."><strong>100% scale-invariant</strong></span>!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            $\varepsilon$-greedy escapes lock-in (`L_1000 = 56.8`) and ignores reward scale, but explores blindly; Softmax focuses exploration on strong runners-up (`River ~12× Hill`), but requires tuning $\tau$ to match the reward scale.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — Uncertainty ($\sigma/\sqrt{n}$), Hoeffding &amp; UCB</h2>
+
+        <h3>Break Both $\varepsilon$-Greedy and Softmax ("Same Estimate, Totally Different Doubt!")</h3>
+        <p>
+          Suppose Route A has $Q = 1.00$ after <strong>1 single flight</strong>, while Route B has $Q = 1.00$ after <strong>100 flights</strong>. Both $\varepsilon$-greedy and Softmax look ONLY at $Q_t(a)$—they completely ignore the pull count $N_{t-1}(a)$! Yet Route B is rock-solid (`1.00 ± 0.08`) while Route A is a total wild guess (`1.00 ± 0.81`) that could easily be the best route in town!
+        </p>
+
+        <h3>Background First (Byte B5): How Uncertainty Shrinks &amp; Hoeffding's Inequality</h3>
+        <p>
+          When you average $n$ independent draws with per-pull variance $\sigma^2$, variance divides by $n$:
+          $$\operatorname{Var}(\bar{x}_n) = \operatorname{Var}\!\left(\frac{1}{n}\sum_{i=1}^n X_i\right) = \frac{1}{n^2}\sum_{i=1}^n \sigma^2 = \frac{\sigma^2}{n} \implies \text{Typical Error} = \frac{\sigma}{\sqrt{n}}$$
+          On <strong>Market</strong> (`[0.5, 0.4, 0.1]` on `[2, 0.5, 0]`), $\mathbb{E}[R^2] = 0.5(4) + 0.4(0.25) = 2.10$, so $\sigma^2 = 2.10 - 1.20^2 = 0.66$ and $\sigma = \mathbf{0.8124}$. Watch the slow $1/\sqrt{n}$ shrink: `n=1 → 0.812`, `n=4 → 0.406`, `n=16 → 0.203`, `n=100 → 0.081`—it takes <strong>`4×` as many flights just to cut error in half!</strong>
+        </p>
+        <p>
+          Better yet, <span class="glossary-term" data-def="Hoeffding's Inequality: a distribution-free tail bound guaranteeing that for any bounded rewards in [a_min, a_max] (width w), the sample average deviates from the true mean by ε or more with probability at most 2 exp(-2nε²/w²)."><strong>Hoeffding's Inequality</strong></span> bounds the chance of a big estimation error for <em>any</em> bounded reward distribution of width $w = a_{\max} - a_{\min}$:
+          $$P\bigl(|\bar{x}_n - \mu| \ge \varepsilon\bigr) \;\le\; 2\exp\!\left(-\frac{2 n \varepsilon^2}{w^2}\right)$$
+          Check on Market (`w = 2`, `n = 25`, `ε = 0.5`): Hoeffding guarantees error probability $\le 2 e^{-2(25)(0.25)/4} = \mathbf{0.0879}$—safely above the exact probability `0.0021` (distribution-free safety always carries extra cushion!).
+        </p>
+
+        <h3>Upper Confidence Bound — UCB: "Optimism in the Face of Uncertainty" (Byte 26)</h3>
+        <p>
+          Instead of choosing by point estimate $Q_t(a)$ alone, <span class="glossary-term" data-def="Upper Confidence Bound (UCB): selects the arm maximizing estimate plus uncertainty bonus: A_t = argmax_a [Q_t(a) + c sqrt(ln t / N_{t-1}(a))], achieving sublinear O(log T) regret."><strong>UCB</strong></span> scores every route by the <em>top</em> of its plausible range—estimate plus an uncertainty bonus that shrinks as $1/\sqrt{N_{t-1}(a)}$:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (4) — UCB Action Selection Rule</div>
+          $$A_t = \arg\max_{a \in \{1,\dots,k\}} \left[\; Q_t(a) \;+\; c \sqrt{\frac{\ln t}{N_{t-1}(a)}} \;\right]$$
+          <p><strong>In words:</strong> Pick the route with the highest <em>optimistic</em> score—either its average $Q_t(a)$ is already high, OR its count $N_{t-1}(a)$ is small enough that it still might be the hidden winner!</p>
+          <p><strong>Numbers (On `Q_9 = (1.25, 1.50, 0.00, 1.00)`, `N_8 = (2, 3, 1, 2)` at `t = 9`, $\ln 9 = 2.1972$):</strong>
+            <br />• <strong>$c = 1$:</strong> River `2.2981`, <strong>Market `2.3558` (chosen!)</strong>, Hill `1.4823` (100% bonus!), Highway `2.0481`.
+            <br />• <strong>$c = 2$:</strong> <strong>River `3.3463` (chosen!)</strong>, Market `3.2116`, Hill `2.9646`, Highway `3.0963` — higher $c$ rewards River's smaller count (`2` vs. `3`)!</p>
+          <p><strong>Shape &amp; Units Check:</strong> $c &gt; 0$ carries <strong>reward units</strong> (matching $Q_t$); $\sqrt{\ln t / N_{t-1}(a)}$ is unitless. Tuned $c = 0.5$ achieves <strong>$L_{1000} = \mathbf{37.4}$</strong> vs. Hoeffding's conservative worst-case $c = 2\sqrt{2} \approx 2.83$ (`c = 2` already doubles regret to `82.7`).</p>
+          <p><strong>Why RL Cares:</strong> UCB achieves <span class="glossary-term" data-def="Sublinear O(log T) Regret: cumulative regret grows logarithmically with T, meaning average regret per step L_T / T → 0 as the agent concentrates almost all pulls on the optimal arm."><strong>sublinear $O(\log T)$ regret</strong></span> (matching Lai–Robbins!), bending sharply below $\varepsilon$-greedy at long horizons (`T = 10,000`: UCB `115.8` vs. $\varepsilon$-greedy `292.4`!).</p>
+        </div>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: 5-Step Derivation of the UCB Bonus From Hoeffding's Inequality</summary>
+          <div class="proof-body">
+            <p>
+              Start from the one-sided Hoeffding tail bound for arm $a$ with $N = N_{t-1}(a)$ pulls and reward width $w$:
+              $$\begin{aligned}
+              P\bigl(q_*(a) - Q_t(a) \ge \varepsilon\bigr) &\le \exp\!\left(-\frac{2 N \varepsilon^2}{w^2}\right) = \delta && \text{(Set failure prob } = \delta\text{)} \\[5pt]
+              -\frac{2 N \varepsilon^2}{w^2} &= \ln \delta \;\implies\; \varepsilon = w\sqrt{\frac{\ln(1/\delta)}{2 N}} && \text{(Solve for } \varepsilon\text{)} \\[5pt]
+              \text{Choose } \delta &= t^{-4} \;\implies\; \ln(1/\delta) = 4 \ln t && \text{(Shrink } \delta \text{ so } \sum t^{-4} &lt; \infty\text{)} \\[5pt]
+              \varepsilon &= w\sqrt{\frac{4 \ln t}{2 N}} = w\sqrt{2}\sqrt{\frac{\ln t}{N}} && \text{(UCB1 bonus, } c = w\sqrt{2}\text{)}
+              \end{aligned}$$
+              For Drone Town ($w = 2$), this worst-case guarantee gives $c = 2\sqrt{2} \approx 2.83$. Because Market's actual variance ($\sigma = 0.81$) is much tighter than Hoeffding's worst-case `[0, 2]` coin flip ($\sigma = 1.0$), tuning $c = 0.5$ cuts practical regret dramatically!
+            </p>
+          </div>
+        </details>
+
+        <!-- FIGURE 1 SVG: UCB SCORE BREAKDOWN AT t=9 + SUBLINEAR REGRET BENDING -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 265" width="100%" role="img" aria-label="UCB Score Breakdown at t=9 and Sublinear Regret Bending to T=10000">
+            <rect x="0" y="0" width="880" height="265" rx="12" fill="#f8fafc" />
+
+            <!-- Left Panel: UCB Score Breakdown at t=9 (c=1) -->
+            <rect x="16" y="16" width="414" height="233" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.6" />
+            <text x="223" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#1d4ed8">UCB Score Breakdown at t = 9 (c = 1)</text>
+
+            <!-- River: Q=1.25 (125px) + B=1.048 (105px) = 2.298 -->
+            <text x="88" y="80" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">River (N=2)</text>
+            <rect x="98" y="64" width="112" height="22" rx="3" fill="#2563eb" />
+            <rect x="210" y="64" width="95" height="22" rx="3" fill="#ea580c" />
+            <text x="313" y="79" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">2.30</text>
+
+            <!-- Market: Q=1.50 (135px) + B=0.856 (77px) = 2.356 -->
+            <text x="88" y="118" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#0f766e">Market (N=3)</text>
+            <rect x="98" y="102" width="135" height="22" rx="3" fill="#2563eb" />
+            <rect x="233" y="102" width="77" height="22" rx="3" fill="#ea580c" />
+            <text x="318" y="117" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#0f766e">2.36 ★</text>
+
+            <!-- Hill: Q=0.00 (0px) + B=1.482 (133px) = 1.482 -->
+            <text x="88" y="156" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Hill (N=1)</text>
+            <rect x="98" y="140" width="133" height="22" rx="3" fill="#ea580c" />
+            <text x="239" y="155" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">1.48 (100% bonus!)</text>
+
+            <!-- Highway: Q=1.00 (90px) + B=1.048 (95px) = 2.048 -->
+            <text x="88" y="194" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Highway (N=2)</text>
+            <rect x="98" y="178" width="90" height="22" rx="3" fill="#2563eb" />
+            <rect x="188" y="178" width="95" height="22" rx="3" fill="#ea580c" />
+            <text x="291" y="193" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">2.05</text>
+
+            <rect x="98" y="218" width="14" height="12" rx="2" fill="#2563eb" />
+            <text x="118" y="228" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#334155">Estimate Q_9(a)</text>
+            <rect x="225" y="218" width="14" height="12" rx="2" fill="#ea580c" />
+            <text x="245" y="228" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#334155">Bonus √(ln 9 / N_8)</text>
+
+            <!-- Right Panel: Sublinear Regret Bending (T=0..10,000) -->
+            <rect x="448" y="16" width="416" height="233" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.6" />
+            <text x="656" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f766e">Linear vs. Sublinear Regret (T → 10,000)</text>
+
+            <!-- Axes -->
+            <line x1="500" y1="210" x2="834" y2="210" stroke="#94a3b8" stroke-width="1.4" />
+            <line x1="500" y1="60" x2="500" y2="210" stroke="#94a3b8" stroke-width="1.4" />
+            <text x="667" y="234" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#475569">Mornings T (0 → 10,000)</text>
+            <text x="492" y="68" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">300</text>
+            <text x="492" y="138" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">150</text>
+            <text x="492" y="213" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">0</text>
+
+            <!-- Random / Greedy steep line (off top quickly) -->
+            <path d="M 500 210 L 555 60" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="5,4" />
+            <text x="562" y="72" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#dc2626">Random / Greedy (~2000!)</text>
+
+            <!-- eps-greedy 0.1 straight linear slope to 292.4 -->
+            <path d="M 500 210 L 533 182 L 820 64" fill="none" stroke="#7c3aed" stroke-width="2.5" />
+            <text x="720" y="92" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#6d28d9">ε-Greedy (292.4)</text>
+
+            <!-- UCB c=0.5 sublinear log curve to 115.8 -->
+            <path d="M 500 210 Q 560 175 640 164 T 820 152" fill="none" stroke="#0d9488" stroke-width="2.8" />
+            <text x="725" y="143" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#0f766e">UCB c=0.5 (115.8)</text>
+          </svg>
+          <figcaption><strong>Figure 1:</strong> Left: UCB adds an uncertainty bonus that rewards under-sampled routes. Right: Between $T = 1{,}000$ and $T = 10{,}000$, $\varepsilon$-greedy keeps adding linear regret (`+232.6`) while UCB bends logarithmically (`+82.5` only!).</figcaption>
+        </figure>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — What Happens When $N_{t-1}(a) = 0$ (And Why $\ln t$ Never Lets an Arm Die!)</div>
+          <p>
+            Two subtleties students miss in UCB code: (1) When $N_{t-1}(a) = 0$, you do NOT divide by zero—by convention, untried arms have score <strong>$+\infty$</strong>, guaranteeing every route is flown once on mornings $1 \dots k$. (2) While an arm sits idle, its denominator $N_{t-1}(a)$ stays fixed while $\ln t$ creeps upward—gently lifting its bonus until UCB either re-checks it (like Market at `t = 12` in Step 5!) or proves its gap is too huge.
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Uncertainty shrinks as $\sigma/\sqrt{n}$ (`4×` samples to halve error). UCB adds a Hoeffding-inspired bonus $c\sqrt{\ln t / N_{t-1}(a)}$ directly to $Q_t(a)$—automatically exploring uncertain arms and achieving true sublinear $O(\log T)$ regret!
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — Head-to-Head Showdown &amp; Lifting Exploration Back to Full MDPs</h2>
+
+        <h3>7-Strategy Drone Town Showdown (Byte 27 · $T = 1{,}000$ Mornings)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Strategy</th><th>Setting</th><th>$L_{1000}$</th><th>Regret Growth</th><th>Key Mechanism / Trade-Off</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Random</strong></td><td>uniform $1/k$</td><td><code>200.00</code></td><td>Linear</td><td>Learns $q_*$ accurately, never exploits it</td></tr>
+              <tr><td><strong>Greedy</strong></td><td>$Q_1 = 0$</td><td><strong style="color:#dc2626;"><code>201.64</code></strong></td><td>Linear</td><td>Permanent lock-in on first lucky route (worse than Random!)</td></tr>
+              <tr><td><strong>Optimistic Greedy</strong></td><td>$Q_1 = 2$</td><td><code>101.1</code></td><td>Linear</td><td>Forces 1+ pull per arm, then stops exploring</td></tr>
+              <tr><td><strong>Explore-Then-Commit</strong></td><td>$m = 31$</td><td><code>69.44</code></td><td>Linear (fixed $m$)</td><td>Must know horizon $T$ in advance; U-shaped tuning</td></tr>
+              <tr><td><strong>Softmax</strong></td><td>$\tau = 0.2$</td><td><code>83.8</code></td><td>Linear (fixed $\tau$)</td><td>Avoids bad arms; sensitive to reward scale</td></tr>
+              <tr><td><strong>$\varepsilon$-Greedy</strong></td><td>$\varepsilon = 0.1$</td><td><code>56.8</code></td><td>Linear (fixed $\varepsilon$)</td><td>Simple, scale-free; explores blindly forever</td></tr>
+              <tr><td><strong>UCB</strong></td><td>$c = 0.5$</td><td><strong style="color:#0f766e;"><code>37.4</code></strong></td><td><strong>Sublinear $O(\log T)$</strong></td><td>Tracks uncertainty $N_{t-1}(a)$; bends down over long $T$</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:0.88rem;color:var(--ink-secondary);">
+          <em>Honest Hedge:</em> These exact numbers come from one 4-arm stationary bandit. In non-stationary worlds, high-dimensional games, or massive state spaces, $\varepsilon$-greedy or Softmax often wins on simplicity and robustness!
+        </p>
+
+        <h3>Bridging Back to the Multi-State Battery Drone MDP (Byte 28)</h3>
+        <p>
+          Now restore the battery states (`High, Low, Critical`) from Lessons 1.5.1–1.5.2! Our notebook becomes a 2D table <span class="glossary-term" data-def="State–Action Table Q(s, a) & N(s, a): lifting a bandit notebook into a multi-state MDP—each state s has its own row of action estimates, pull counts N(s, a), and total state visits N(s)."><strong>$Q(s, a)$</strong></span> with counts $N(s, a)$ and state visits $N(s) = \sum_a N(s, a)$, and every bandit rule runs <strong>row by row</strong> on the current state $s$ (with UCB using $Q(s, a) + c\sqrt{\ln N(s) / N(s, a)}$).
+        </p>
+        <p>
+          Look at the exact <strong>Price of Exploring ($V^* - V^\pi$)</strong> when we apply $\varepsilon$-greedy (`ε = 0.1`), Softmax (`τ = 1`), or Random to the Battery Drone's exact $Q^*$ (`High: 30 vs 24`, `Low: 21.65 vs 21.67`, `Critical: 9.93 vs 18.67`):
+        </p>
+        <ul>
+          <li><strong>$\varepsilon$-Greedy (`ε = 0.1`):</strong> puts `5%` exploration everywhere—including `Deliver` in `Critical` (an <strong>`8.73`-point crash disaster!</strong>) → $V^\pi = [29.02, 20.92, 17.53]$, cost <strong><code>[0.98, 0.75, 1.14]</code></strong>.</li>
+          <li><strong>Softmax (`τ = 1`):</strong> puts `49.7% / 50.3%` in `Low` (where actions differ by only `0.013`!) and just <strong>`0.02%`</strong> on `Deliver` in `Critical` → $V^\pi = [29.95, 21.62, 18.63]$, cost <strong><code>[0.05, 0.04, 0.04]</code> — `~25×` cheaper than $\varepsilon$-greedy!</strong></li>
+          <li><strong>Random:</strong> $V^\pi = [17.67, 11.56, 3.91]$, cost `[12.33, 10.10, 14.76]`.</li>
+          <li><strong>UCB in `Low` (`N(Low)=25`, Del `21.4` / `20`, Rech `20.9` / `5`):</strong> Bonuses are `0.401` vs. `0.802` → `c=1` picks Deliver (`21.80 &gt; 21.70`), while `c=2` picks under-tested Recharge (`22.50 &gt; 22.20`)!</li>
+        </ul>
+
+        <!-- FIGURE 2 SVG: BLIND EPS-GREEDY VS SMART SOFTMAX ON BATTERY DRONE -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 245" width="100%" role="img" aria-label="State-by-state exploration on Battery Drone: Blind epsilon-greedy versus smart Softmax tau=1">
+            <rect x="0" y="0" width="880" height="245" rx="12" fill="#f8fafc" />
+
+            <!-- Left Card: Blind eps-greedy (0.1) -->
+            <rect x="16" y="16" width="416" height="213" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="1.6" />
+            <text x="224" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#991b1b">Blind ε-Greedy (ε = 0.1) · Cost: [0.98, 0.75, 1.14]</text>
+
+            <text x="86" y="82" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">High</text>
+            <rect x="96" y="66" width="266" height="22" rx="3" fill="#ea580c" />
+            <rect x="362" y="66" width="14" height="22" rx="3" fill="#0d9488" />
+            <text x="220" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffffff">95% Del | 5%</text>
+
+            <text x="86" y="124" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Low</text>
+            <rect x="96" y="108" width="14" height="22" rx="3" fill="#ea580c" />
+            <rect x="110" y="108" width="266" height="22" rx="3" fill="#0d9488" />
+            <text x="240" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffffff">5% | 95% Rech</text>
+
+            <text x="86" y="166" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#dc2626">Critical</text>
+            <rect x="96" y="150" width="18" height="22" rx="3" fill="#dc2626" />
+            <rect x="114" y="150" width="262" height="22" rx="3" fill="#0d9488" />
+            <text x="245" y="165" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffffff">5% CRASH! | 95% Rech</text>
+
+            <rect x="34" y="188" width="380" height="28" rx="6" fill="#fee2e2" />
+            <text x="224" y="206" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#991b1b">Still flies Deliver in Critical 5% of the time (−8.73 gap!)</text>
+
+            <!-- Right Card: Smart Softmax (tau = 1) -->
+            <rect x="448" y="16" width="416" height="213" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.6" />
+            <text x="656" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f766e">Smart Softmax (τ = 1.0) · Cost: [0.05, 0.04, 0.04]</text>
+
+            <text x="518" y="82" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">High</text>
+            <rect x="528" y="66" width="279" height="22" rx="3" fill="#ea580c" />
+            <rect x="807" y="66" width="2" height="22" rx="1" fill="#0d9488" />
+            <text x="668" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffffff">99.75% Deliver</text>
+
+            <text x="518" y="124" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Low</text>
+            <rect x="528" y="108" width="139" height="22" rx="3" fill="#ea580c" />
+            <rect x="667" y="108" width="141" height="22" rx="3" fill="#0d9488" />
+            <text x="598" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffffff">49.7% Del</text>
+            <text x="738" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffffff">50.3% Rech</text>
+
+            <text x="518" y="166" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#0f766e">Critical</text>
+            <rect x="528" y="150" width="280" height="22" rx="3" fill="#0d9488" />
+            <text x="668" y="165" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffffff">0.02% Del | 99.98% Recharge</text>
+
+            <rect x="466" y="188" width="380" height="28" rx="6" fill="#ccfbf1" />
+            <text x="656" y="206" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#115e59">Explores freely in close-call Low; avoids fatal Critical (~25× cheaper!)</text>
+          </svg>
+          <figcaption><strong>Figure 2:</strong> On the multi-state Battery Drone, Softmax ($\tau = 1$) focuses exploration where actions are nearly tied (<code>Low</code>) and virtually eliminates catastrophic mistakes in <code>Critical</code>.</figcaption>
+        </figure>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — Three Things That Break When Moving From Bandits to Full MDPs!</div>
+          <ol style="margin:0.4rem 0 0;padding-left:1.25rem;">
+            <li><strong><span class="glossary-term" data-def="State Reachability: in an MDP, your policy determines which states you even visit—if you always recharge in Low, you never reach Critical to learn what happens there!">State Reachability</span>:</strong> A policy that always recharges in `Low` <em>never visits `Critical` at all</em>—exploration in MDPs must explore <em>states</em>, not just local actions!</li>
+            <li><strong><span class="glossary-term" data-def="Delayed Consequences (Credit Assignment): in an MDP, an action's true cost includes future states it traps you in—not just its immediate reward.">Delayed Consequences</span>:</strong> In `Critical`, `Deliver` (`-5`) vs. `Recharge` (`-2`) looks like a `3`-point difference immediately, yet $Q^*$ differs by <strong>`8.73`</strong> because `Deliver` traps you in `Critical`—requiring full episode returns (Unit 03 Monte Carlo!).</li>
+            <li><strong>Table Explosion:</strong> $|\mathcal{S}| \times |\mathcal{A}|$ explodes from `6` entries to millions in real games—launching Unit 05 deep function approximation (DQN / Policy Gradients).</li>
+          </ol>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Bandit rules lift straight into MDPs row-by-row on $Q(s, a)$, and Softmax's gap-awareness shines on dangerous states (`25×` cheaper than $\varepsilon$-greedy in `Critical`). Full MDPs then add three new puzzles: reachability, delayed credit assignment, and scale.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — 12-Morning Fixed Reward Tape Walkthrough &amp; Complete Formula Sheet</h2>
+
+        <p>
+          To watch the exact mechanics without dice randomness, Sir's Lecture 3 (`W.1–W.5`) feeds all three strategies the exact same <span class="glossary-term" data-def="Fixed Reward Tape: a deterministic sequence of rewards per arm where the n-th pull of arm a always returns its n-th tape entry—letting us compare Greedy, ε-Greedy, and UCB step-by-step on identical data."><strong>12-Morning Fixed Reward Tape</strong></span> (`Q_1 = 0`, tie-break order `Ri &gt; Ma &gt; Hi &gt; Hw`). Step through all 12 mornings below:
+        </p>
+
+        <div class="sim-card" style="margin-bottom:1.2rem;">
+          <div class="sim-tabs" role="tablist">
+            <button type="button" class="sim-tab-btn active" data-tape="greedy" role="tab" aria-selected="true">🔒 Greedy (Regret 2.40)</button>
+            <button type="button" class="sim-tab-btn" data-tape="eps" role="tab" aria-selected="false">🎲 ε-Greedy (Regret 3.00)</button>
+            <button type="button" class="sim-tab-btn" data-tape="ucb" role="tab" aria-selected="false">🧭 UCB c=1 (Regret 2.50)</button>
+          </div>
+          <div class="sim-row">
+            <button type="button" class="timer-btn" id="tapePrev">← Prev Morning</button>
+            <button type="button" class="timer-btn" id="tapeNext" style="background:#2563eb;color:#ffffff;border-color:#2563eb;">Next Morning →</button>
+            <button type="button" class="timer-btn" id="tapeEnd">Jump to t = 12</button>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;font-weight:700;">Morning <span id="tapeStepLbl">1</span> / 12</span>
+          </div>
+          <div class="sim-light-panel" style="margin-top:0.4rem;">
+            <div class="tape-box" id="tapeOut"></div>
+            <p id="tapeStory" style="margin:0.55rem 0 0;font-size:0.83rem;color:#334155;"></p>
+          </div>
+        </div>
+
+        <p>
+          <strong>Honest Takeaway (`W.5`):</strong> On just 12 mornings, Greedy (`2.40`) happens to edge out UCB (`2.50`) and $\varepsilon$-greedy (`3.00`). Twelve mornings decide nothing about long-run performance—what the tape reveals is the <strong>mechanism</strong>: Greedy has already locked onto River forever, $\varepsilon$-greedy wandered onto Hill after one unlucky `0.5` on Market, and UCB deliberately circled back to Market at **`t = 12`** (`bonus = 1.576 → 2.076`) and discovered `+2`!
+        </p>
+
+        <h3>Complete Lecture 3 Quick-Reference Formula Sheet (Bytes 22–28 &amp; B5)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Strategy / Result</th><th>Formula</th><th>Parameter / Units</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Random (22)</strong></td><td>$P(A_t = a) = 1/k,\; L_T = T \cdot \bar{\Delta}$</td><td>None; linear regret</td></tr>
+              <tr><td><strong>Greedy (23)</strong></td><td>$A_t = \arg\max_a Q_t(a)$</td><td>$Q_1$ in reward units</td></tr>
+              <tr><td><strong>$\varepsilon$-Greedy (24)</strong></td><td>$P(A_t = g) = 1 - \varepsilon + \varepsilon/k,\; P(A_t \ne g) = \varepsilon/k$</td><td>$\varepsilon \in [0, 1]$ (unitless)</td></tr>
+              <tr><td><strong>Softmax (25)</strong></td><td>$\pi_t(a) = e^{Q_t(a)/\tau} / \sum_b e^{Q_t(b)/\tau}$</td><td>$\tau &gt; 0$ (reward units)</td></tr>
+              <tr><td><strong>Mean Spread (B5)</strong></td><td>$\operatorname{Var}(\bar{x}_n) = \sigma^2 / n,\; \text{err} = \sigma/\sqrt{n}$</td><td>`4×` pulls to halve error</td></tr>
+              <tr><td><strong>Hoeffding (B5)</strong></td><td>$P(|\bar{x}_n - \mu| \ge \varepsilon) \le 2 e^{-2 n \varepsilon^2 / w^2}$</td><td>$w = a_{\max} - a_{\min}$</td></tr>
+              <tr><td><strong>UCB (26)</strong></td><td>$A_t = \arg\max_a [Q_t(a) + c\sqrt{\ln t / N_{t-1}(a)}]$</td><td>$c &gt; 0$ (reward units); $O(\log T)$</td></tr>
+              <tr><td><strong>MDP Row Rule (28)</strong></td><td>Apply rule to row $Q(s, \cdot)$; UCB uses $\ln N(s)/N(s, a)$</td><td>$Q, N \in \mathbb{R}^{|\mathcal{S}| \times |\mathcal{A}|}$</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — Interactive Dual-Tab Lab: 200-Drone Bandit Lab &amp; State-by-State MDP Cost Explorer</h2>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist">
+            <button type="button" class="sim-tab-btn active" data-stab="bandit" role="tab" aria-selected="true">📈 Tab 1: Live 200-Drone Bandit Lab (1,000 Mornings)</button>
+            <button type="button" class="sim-tab-btn" data-stab="mdp" role="tab" aria-selected="false">🔋 Tab 2: Battery Drone MDP Exploration Cost Lab</button>
+          </div>
+
+          <!-- TAB 1: 200-DRONE BANDIT LAB -->
+          <div class="sim-tab-pane active" id="spane-bandit">
+            <div class="sim-row">
+              <label><strong>Strategy:</strong>
+                <select id="stratSel" class="sim-select">
+                  <option value="ucb" selected>UCB</option>
+                  <option value="eps">ε-Greedy</option>
+                  <option value="softmax">Softmax (Boltzmann)</option>
+                  <option value="greedy">Greedy (Optimistic Q₁)</option>
+                </select>
+              </label>
+              <label><strong id="paramName">c =</strong> <span id="paramVal">0.50</span>
+                <input type="range" id="paramSlide" min="0.10" max="2.50" step="0.05" value="0.50" style="width:140px;vertical-align:middle;" />
+              </label>
+              <button type="button" class="timer-btn" id="btnRun200" style="background:#0d9488;color:#ffffff;border-color:#0d9488;">▶ Run 200 Drones</button>
+            </div>
+            <div class="sim-light-panel">
+              <canvas id="regretCanvas" class="sim-canvas" width="760" height="215"></canvas>
+              <div class="metric-strip" id="banditLabMetrics"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: MDP EXPLORATION COST LAB -->
+          <div class="sim-tab-pane" id="spane-mdp">
+            <div class="sim-row">
+              <label><strong>MDP Rule:</strong>
+                <select id="mdpRuleSel" class="sim-select">
+                  <option value="softmax" selected>Softmax (Temperature τ)</option>
+                  <option value="eps">ε-Greedy (Rate ε)</option>
+                </select>
+              </label>
+              <label><strong id="mdpParamName">τ =</strong> <span id="mdpParamVal">1.00</span>
+                <input type="range" id="mdpParamSlide" min="0.20" max="10.0" step="0.10" value="1.00" style="width:150px;vertical-align:middle;" />
+              </label>
+              <button type="button" class="timer-btn" id="btnMdpSoft1">Preset: Softmax τ=1</button>
+              <button type="button" class="timer-btn" id="btnMdpEps01">Preset: ε-Greedy 0.1</button>
+            </div>
+            <div class="sim-light-panel">
+              <div class="mdp-split">
+                <div id="mdpBarsOut"></div>
+                <div id="mdpCostOut" class="tape-box"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Line-Mapped Python Code &amp; 6 Graduate Concept Checks</h2>
+
+        <p>
+          Complete, zero-dependency pure Python implementing all five bandit strategies, the 12-morning fixed tape trace, and the `3×3` Battery Drone MDP exploration cost solver—verified with 4 runnable assertions:
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Python · bandit_strategies.py (Bytes 22–28 &amp; Fixed Tape Verification)</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code class="language-python">import math
+import random
+
+GAPS = [0.20, 0.00, 0.50, 0.10]
+TAPE = [
+    [0.5, 2, 0, 2, 0.5, 2, 0.5, 0, 2, 0.5, 2, 0],   # River
+    [0.5, 2, 2, 0, 2, 2, 0.5, 2, 0.5, 2, 2, 0],     # Market
+    [2, 0.5, 0.5, 0, 0.5, 0.5, 0, 2, 0.5, 0, 0.5, 2], # Hill
+    [2, 0, 2, 0, 0, 2, 2, 0, 2, 0, 0, 2],           # Highway
+]
+
+def softmax_probs(Q, tau: float):
+    """Eq. (3): Numerically stable max-subtracted Softmax probabilities."""
+    m = max(Q)
+    ex = [math.exp((q - m) / tau) for q in Q]
+    z = sum(ex)
+    return [e / z for e in ex]
+
+class BanditAgent:
+    """Unified agent supporting random, greedy, eps_greedy, softmax, and ucb."""
+    def __init__(self, strategy="ucb", param=1.0, k=4, q1=0.0):
+        self.strategy = strategy
+        self.param = param
+        self.Q = [float(q1)] * k
+        self.N = [0] * k
+
+    def select(self, t: int, rng: random.Random) -> int:
+        k = len(self.Q)
+        if self.strategy == "random":
+            return rng.randrange(k)
+        if self.strategy == "greedy":
+            return self.Q.index(max(self.Q))
+        if self.strategy == "eps_greedy":
+            if rng.random() < self.param:
+                return rng.randrange(k)
+            return self.Q.index(max(self.Q))
+        if self.strategy == "softmax":
+            probs = softmax_probs(self.Q, self.param)
+            u, acc = rng.random(), 0.0
+            for i, p in enumerate(probs):
+                acc += p
+                if u <= acc:
+                    return i
+            return k - 1
+        if self.strategy == "ucb":
+            scores = [
+                float("inf") if self.N[i] == 0
+                else self.Q[i] + self.param * math.sqrt(math.log(t) / self.N[i])
+                for i in range(k)
+            ]
+            return scores.index(max(scores))
+        raise ValueError(self.strategy)
+
+    def update(self, arm: int, reward: float):
+        self.N[arm] += 1
+        self.Q[arm] += (reward - self.Q[arm]) / self.N[arm]
+
+def trace_fixed_tape(strategy: str):
+    """Reproduce Sir's 12-Morning Fixed Reward Tape (W.2-W.4)."""
+    agent = BanditAgent(strategy=strategy, param=1.0, k=4, q1=0.0)
+    rng = random.Random(0)
+    regret, last_arm = 0.0, -1
+    for t in range(1, 13):
+        a = agent.select(t, rng)
+        r = TAPE[a][agent.N[a]]
+        agent.update(a, r)
+        regret += GAPS[a]
+        last_arm = a
+    return round(regret, 2), last_arm, [round(x, 3) for x in agent.Q]
+
+def exact_mdp_policy_cost(pi):
+    """Byte 28: Solve (I - 0.8 P^pi) v = r^pi and return V* - v."""
+    P = [
+        [[0.4, 0.6, 0.0], [1.0, 0.0, 0.0]],
+        [[0.0, 0.3, 0.7], [0.8, 0.2, 0.0]],
+        [[0.0, 0.0, 1.0], [0.5, 0.5, 0.0]],
+    ]
+    R = [[10.0, 0.0], [6.0, -1.0], [-5.0, -2.0]]
+    V_star = [30.0, 65.0 / 3.0, 56.0 / 3.0]
+    Ppi = [[sum(pi[s][a] * P[s][a][sp] for a in range(2)) for sp in range(3)] for s in range(3)]
+    rpi = [sum(pi[s][a] * R[s][a] for a in range(2)) for s in range(3)]
+    M = [[(1.0 if i == j else 0.0) - 0.8 * Ppi[i][j] for j in range(3)] + [rpi[i]] for i in range(3)]
+    for col in range(3):
+        piv = max(range(col, 3), key=lambda r: abs(M[r][col]))
+        M[col], M[piv] = M[piv], M[col]
+        for r in range(col + 1, 3):
+            f = M[r][col] / M[col][col]
+            for c in range(col, 4):
+                M[r][c] -= f * M[col][c]
+    v = [0.0] * 3
+    for r in range(2, -1, -1):
+        v[r] = (M[r][3] - sum(M[r][c] * v[c] for c in range(r + 1, 3))) / M[r][r]
+    return [round(V_star[i] - v[i], 2) for i in range(3)]
+
+if __name__ == "__main__":
+    # 1. Exact Greedy lock-in regret at T=1000 == 201.6393...
+    p_pos = [0.80, 0.90, 0.80, 0.55]
+    l1000_greedy = 1000.0 * sum((p / sum(p_pos)) * g for p, g in zip(p_pos, GAPS))
+    assert abs(l1000_greedy - 201.63934426) < 1e-4
+
+    # 2. Q_9 Softmax (tau=0.5) & UCB (t=9, c=1 -> Market, c=2 -> River)
+    Q9, N8 = [1.25, 1.50, 0.00, 1.00], [2, 3, 1, 2]
+    assert [round(x, 4) for x in softmax_probs(Q9, 0.5)] == [0.2996, 0.4940, 0.0246, 0.1817]
+    ucb1 = [Q9[i] + 1.0 * math.sqrt(math.log(9) / N8[i]) for i in range(4)]
+    ucb2 = [Q9[i] + 2.0 * math.sqrt(math.log(9) / N8[i]) for i in range(4)]
+    assert ucb1.index(max(ucb1)) == 1 and ucb2.index(max(ucb2)) == 0
+
+    # 3. 12-Morning Fixed Tape: Greedy -> 2.40; UCB c=1 -> returns to Market (1) at t=12, regret 2.50
+    reg_g, _, _ = trace_fixed_tape("greedy")
+    reg_u, last_u, _ = trace_fixed_tape("ucb")
+    assert reg_g == 2.40 and reg_u == 2.50 and last_u == 1
+
+    # 4. Battery Drone MDP exploration cost: Softmax tau=1 vs eps-greedy 0.1
+    Q_star = [[30.0, 24.0], [21.6533333333, 21.6666666667], [9.9333333333, 18.6666666667]]
+    assert exact_mdp_policy_cost([softmax_probs(row, 1.0) for row in Q_star]) == [0.05, 0.04, 0.04]
+    assert exact_mdp_policy_cost([[0.95, 0.05], [0.05, 0.95], [0.05, 0.95]]) == [0.98, 0.75, 1.14]
+
+    print("Verified! All 4 strategy, fixed-tape, and Battery Drone MDP assertions pass.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Lecture 3 · Review Q5–Q12 &amp; `W.6` Practice)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1:</strong> Why does Greedy starting from $Q_1 = 0$ actually suffer <em>higher</em> long-run regret (`201.64`) than Pure Random (`200.00`) on Drone Town?</summary>
+            <div class="viva-answer">
+              Because all rewards are $\ge 0$, the first route that pays `&gt; 0` locks in forever while untried routes stay at `0`. Highway (`Δ = 0.10`) has the lowest non-zero rate (`0.55`) while Hill (`Δ = 0.50`) has a high non-zero rate (`0.80`), skewing lock-in toward costly Hill (`26.2%`) and pushing the expected loss rate to `0.2016/morning &gt; 0.2000`.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2 (`W.6` Practice):</strong> Starting from `Q_9 = (1.25, 1.50, 0.00, 1.00)`, `N_8 = (2, 3, 1, 2)`, suppose the drone flies <code>Hill</code> at `t = 9` and gets `2`. Compute `N_9`, `Q_10`, and which route UCB (`c = 1`) chooses at `t = 10`.</summary>
+            <div class="viva-answer">
+              Hill's count updates to `2` (`N_9 = (2, 3, 2, 2)`), and its estimate updates to $0 + \frac{1}{2}(2 - 0) = \mathbf{1.00}$, giving `Q_10 = (1.25, 1.50, 1.00, 1.00)`. At `t = 10` ($\ln 10 = 2.3026$), UCB (`c = 1`) scores are: River `2.3230`, <strong>Market `2.3761` (chosen!)</strong>, Hill `2.0730`, Highway `2.0730`.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3:</strong> Why does multiplying all rewards by `10×` break a tuned Softmax temperature $\tau$, while leaving $\varepsilon$-greedy completely unchanged?</summary>
+            <div class="viva-answer">
+              Softmax computes $e^{Q_t(a)/\tau}$, so $\tau$ carries reward units—scaling rewards by `10×` without scaling $\tau$ shrinks the effective temperature by `10×` (freezing into greedy lock-in). $\varepsilon$-greedy only checks $\arg\max_a Q_t(a)$, which is invariant to any positive rescaling.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4:</strong> Why does it take `4×` as many flights to halve estimation error, and why does tuned UCB `c = 0.5` beat Hoeffding's theoretical $c = 2\sqrt{2} \approx 2.83$?</summary>
+            <div class="viva-answer">
+              Because $\text{std}(\bar{x}_n) = \sigma/\sqrt{n}$, halving the denominator requires multiplying $n$ by $2^2 = 4$. Hoeffding's $c = w\sqrt{2}$ guards against the worst-case variance for `[0, w]` (a 50/50 extreme coin flip); since Drone Town's actual $\sigma$ is smaller, a tighter $c = 0.5$ avoids excessive exploratory pulls.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> If $\varepsilon$-greedy (`ε = 0.1`) already had <em>perfect</em> estimates of all 4 routes, what regret would it still expect over 20 mornings—and why does UCB avoid this?</summary>
+            <div class="viva-answer">
+              On each morning, $\varepsilon$-greedy still explores with probability `0.1`, paying average gap `0.20` (`0.1 × 0.20 = 0.02/morning`), so over 20 mornings it still loses $20 \times 0.02 = \mathbf{0.40}$ (linear regret forever!). UCB's bonus $c\sqrt{\ln t / N}$ shrinks as $N$ grows, pulling suboptimal arms only $O(\log T)$ times total.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> Why does Softmax (`τ = 1`) cost `~25×` less than $\varepsilon$-greedy (`ε = 0.1`) on the Battery Drone MDP, and what happens to state <code>Critical</code> if a policy always recharges in <code>Low</code>?</summary>
+            <div class="viva-answer">
+              $\varepsilon$-greedy forces a `5%` chance of `Deliver` in `Critical` (losing `8.73` points each time), costing `[0.98, 0.75, 1.14]`. Softmax (`τ = 1`) puts `~50/50` exploration in `Low` (only a `0.013` gap!) and `0.02%` on `Critical → Deliver`, costing just `[0.05, 0.04, 0.04]`. However, a policy that always recharges in `Low` <em>never reaches `Critical` at all</em>—showing why MDPs need state-level exploration too!
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🎉 DRL Unit 1.5 Complete (4 / 4 Lessons Live)!</div>
+          <p>
+            You have completed the entire <strong>Sir's Bridge (Unit 1.5)</strong> sequence—from MDPs, Markov property, and Bellman optimality to $k$-armed bandits, regret, UCB, and state-by-state MDP exploration! Ready to put Bellman backups into full Dynamic Programming practice? Launch the <a href="../drl-unit2/workbook.html#home">DRL Unit 02 Interactive Workbook</a> or return to the <a href="index.html">DRL Unit 1.5 Hub</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>CAI601C · Unit 1.5 · Lesson 1.5.4 — Exploration Strategies &amp; State-by-State MDP Bridge · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to DRL Unit 1.5 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const REWARDS = [2.0, 0.5, 0.0];
+      const ROUTES = [
+        { name: 'River',   short: 'Ri', probs: [0.40, 0.40, 0.20], gap: 0.20 },
+        { name: 'Market',  short: 'Ma', probs: [0.50, 0.40, 0.10], gap: 0.00 },
+        { name: 'Hill',    short: 'Hi', probs: [0.20, 0.60, 0.20], gap: 0.50 },
+        { name: 'Highway', short: 'Hw', probs: [0.55, 0.00, 0.45], gap: 0.10 }
+      ];
+      const TAPE = [
+        [0.5, 2, 0, 2, 0.5, 2, 0.5, 0, 2, 0.5, 2, 0],
+        [0.5, 2, 2, 0, 2, 2, 0.5, 2, 0.5, 2, 2, 0],
+        [2, 0.5, 0.5, 0, 0.5, 0.5, 0, 2, 0.5, 0, 0.5, 2],
+        [2, 0, 2, 0, 0, 2, 2, 0, 2, 0, 0, 2]
+      ];
+
+      function softmax(Q, tau) {
+        const m = Math.max.apply(null, Q);
+        const ex = Q.map((q) => Math.exp((q - m) / tau));
+        const z = ex.reduce((a, b) => a + b, 0);
+        return ex.map((e) => e / z);
+      }
+
+      // --- Step 5: 12-Morning Fixed Tape Stepper ---
+      function buildTapeTrace(mode) {
+        const Q = [0, 0, 0, 0], N = [0, 0, 0, 0];
+        const forced = { 2: 1, 5: 3, 9: 2 };
+        let cumReg = 0;
+        const rows = [];
+        for (let t = 1; t <= 12; t++) {
+          const qBefore = Q.slice();
+          let a = 0, scores = null, tag = 'exploit';
+          if (mode === 'greedy') {
+            a = Q.indexOf(Math.max.apply(null, Q));
+          } else if (mode === 'eps') {
+            if (forced[t] !== undefined) { a = forced[t]; tag = 'explore'; }
+            else a = Q.indexOf(Math.max.apply(null, Q));
+          } else {
+            scores = [0, 1, 2, 3].map((i) => N[i] === 0 ? Infinity : Q[i] + Math.sqrt(Math.log(t) / N[i]));
+            a = scores.indexOf(Math.max.apply(null, scores));
+            tag = N[a] === 0 ? 'untried (∞)' : 'max UCB';
+          }
+          const r = TAPE[a][N[a]];
+          N[a] += 1;
+          Q[a] += (r - Q[a]) / N[a];
+          cumReg += ROUTES[a].gap;
+          rows.push({ t, qBefore, scores, a, tag, r, qAfter: Q.slice(), nAfter: N.slice(), gap: ROUTES[a].gap, cumReg });
+        }
+        return rows;
+      }
+
+      const tapeTraces = {
+        greedy: buildTapeTrace('greedy'),
+        eps: buildTapeTrace('eps'),
+        ucb: buildTapeTrace('ucb')
+      };
+      let tapeMode = 'greedy', tapeIdx = 0;
+      const tapeStepLbl = document.getElementById('tapeStepLbl');
+      const tapeOut = document.getElementById('tapeOut');
+      const tapeStory = document.getElementById('tapeStory');
+
+      function renderTape() {
+        const row = tapeTraces[tapeMode][tapeIdx];
+        tapeStepLbl.textContent = String(row.t);
+        const fmt = (arr) => arr.map((x, i) => ROUTES[i].short + ':' + (x === Infinity ? '∞' : x.toFixed(3))).join('  ');
+        tapeOut.innerHTML =
+          '<strong>Morning t = ' + row.t + '</strong> · Choice: <strong style="color:#ea580c;">' + ROUTES[row.a].name + '</strong> (' + row.tag + ') → Reward <strong>' + row.r.toFixed(1) + '</strong> (Δ=' + row.gap.toFixed(1) + ')<br/>' +
+          'Before Q_t: ' + fmt(row.qBefore) + '<br/>' +
+          (row.scores ? 'UCB Scores: ' + fmt(row.scores) + '<br/>' : '') +
+          'After Q_{t+1}: ' + fmt(row.qAfter) + '  |  Counts N: [' + row.nAfter.join(', ') + ']<br/>' +
+          '<strong style="color:#dc2626;">Cumulative 12-Morning Regret so far: ' + row.cumReg.toFixed(2) + '</strong>';
+
+        if (tapeMode === 'greedy') {
+          tapeStory.textContent = 'Greedy picked River on t=1 (tie rule), got 0.5 > 0, and locked onto River forever (final regret 2.40).';
+        } else if (tapeMode === 'eps') {
+          tapeStory.textContent = 'ε-Greedy explored Market (t=2: unlucky 0.5), Highway (t=5: lucky 2), and Hill (t=9: lucky 2), wandering onto Hill (final regret 3.00).';
+        } else {
+          tapeStory.textContent = row.t === 12
+            ? 'At t = 12, Market had N = 1 so its bonus √(ln 12 / 1) = 1.576 lifted it to 2.076—UCB deliberately returned to Market, found +2, and jumped to 1.25! (Regret 2.50)'
+            : 'UCB tests all 4 arms on mornings 1–4 (∞), pulls down lucky Hill/Highway on 5–9, checks River on 10–11, and circles back to Market at t = 12!';
+        }
+      }
+
+      document.querySelectorAll('[data-tape]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tapeMode = btn.getAttribute('data-tape');
+          document.querySelectorAll('[data-tape]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          renderTape();
+        });
+      });
+      document.getElementById('tapePrev').addEventListener('click', () => { tapeIdx = Math.max(0, tapeIdx - 1); renderTape(); });
+      document.getElementById('tapeNext').addEventListener('click', () => { tapeIdx = Math.min(11, tapeIdx + 1); renderTape(); });
+      document.getElementById('tapeEnd').addEventListener('click', () => { tapeIdx = 11; renderTape(); });
+
+      // --- Step 6 Tab Switching ---
+      document.querySelectorAll('[data-stab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-stab');
+          document.querySelectorAll('[data-stab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.getElementById('spane-bandit').classList.toggle('active', t === 'bandit');
+          document.getElementById('spane-mdp').classList.toggle('active', t === 'mdp');
+        });
+      });
+
+      // --- Tab 1: Live 200-Drone Bandit Lab ---
+      const stratSel = document.getElementById('stratSel');
+      const paramName = document.getElementById('paramName');
+      const paramVal = document.getElementById('paramVal');
+      const paramSlide = document.getElementById('paramSlide');
+      const regretCanvas = document.getElementById('regretCanvas');
+      const banditLabMetrics = document.getElementById('banditLabMetrics');
+
+      function sampleArm(idx) {
+        const u = Math.random();
+        const p = ROUTES[idx].probs;
+        if (u < p[0]) return 2.0;
+        if (u < p[0] + p[1]) return 0.5;
+        return 0.0;
+      }
+
+      function configureSlider() {
+        const s = stratSel.value;
+        if (s === 'ucb') { paramName.textContent = 'c ='; paramSlide.min = '0.10'; paramSlide.max = '2.50'; paramSlide.step = '0.05'; paramSlide.value = '0.50'; }
+        if (s === 'eps') { paramName.textContent = 'ε ='; paramSlide.min = '0.01'; paramSlide.max = '0.40'; paramSlide.step = '0.01'; paramSlide.value = '0.10'; }
+        if (s === 'softmax') { paramName.textContent = 'τ ='; paramSlide.min = '0.05'; paramSlide.max = '1.00'; paramSlide.step = '0.05'; paramSlide.value = '0.20'; }
+        if (s === 'greedy') { paramName.textContent = 'Q₁ ='; paramSlide.min = '0.00'; paramSlide.max = '3.00'; paramSlide.step = '0.25'; paramSlide.value = '2.00'; }
+        paramVal.textContent = parseFloat(paramSlide.value).toFixed(2);
+      }
+
+      function run200Drones() {
+        const strat = stratSel.value;
+        const p = parseFloat(paramSlide.value);
+        paramVal.textContent = p.toFixed(2);
+        const RUNS = 200, T = 1000;
+        const avgReg = new Float64Array(T);
+        let marketLast100 = 0;
+
+        for (let r = 0; r < RUNS; r++) {
+          const q1 = strat === 'greedy' ? p : 0.0;
+          const Q = [q1, q1, q1, q1];
+          const N = [0, 0, 0, 0];
+          let cum = 0;
+          for (let t = 1; t <= T; t++) {
+            let a = 0;
+            if (strat === 'greedy') {
+              let bestV = -1e9, cands = [];
+              for (let i = 0; i < 4; i++) {
+                if (Q[i] > bestV + 1e-12) { bestV = Q[i]; cands = [i]; }
+                else if (Math.abs(Q[i] - bestV) <= 1e-12) cands.push(i);
+              }
+              a = cands[Math.floor(Math.random() * cands.length)];
+            } else if (strat === 'eps') {
+              if (Math.random() < p) a = Math.floor(Math.random() * 4);
+              else {
+                let bestV = -1e9, cands = [];
+                for (let i = 0; i < 4; i++) {
+                  if (Q[i] > bestV + 1e-12) { bestV = Q[i]; cands = [i]; }
+                  else if (Math.abs(Q[i] - bestV) <= 1e-12) cands.push(i);
+                }
+                a = cands[Math.floor(Math.random() * cands.length)];
+              }
+            } else if (strat === 'softmax') {
+              const probs = softmax(Q, p);
+              const u = Math.random();
+              let acc = 0; a = 3;
+              for (let i = 0; i < 4; i++) { acc += probs[i]; if (u <= acc) { a = i; break; } }
+            } else {
+              let bestS = -1e9;
+              for (let i = 0; i < 4; i++) {
+                const sc = N[i] === 0 ? 1e9 : Q[i] + p * Math.sqrt(Math.log(t) / N[i]);
+                if (sc > bestS) { bestS = sc; a = i; }
+              }
+            }
+            const rew = sampleArm(a);
+            N[a] += 1;
+            Q[a] += (rew - Q[a]) / N[a];
+            cum += ROUTES[a].gap;
+            avgReg[t - 1] += cum;
+            if (t > T - 100 && a === 1) marketLast100 += 1;
+          }
+        }
+        for (let t = 0; t < T; t++) avgReg[t] /= RUNS;
+
+        // Draw Canvas
+        const ctx = regretCanvas.getContext('2d');
+        const W = regretCanvas.width, H = regretCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const padL = 48, padR = 20, padT = 18, padB = 28;
+        const pW = W - padL - padR, pH = H - padT - padB;
+        const maxY = Math.max(220, avgReg[T - 1] * 1.12);
+        const toX = (t) => padL + (t / (T - 1)) * pW;
+        const toY = (v) => padT + (1 - v / maxY) * pH;
+
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+        [0, 50, 100, 150, 200].forEach((v) => {
+          if (v > maxY) return;
+          ctx.beginPath(); ctx.moveTo(padL, toY(v)); ctx.lineTo(W - padR, toY(v)); ctx.stroke();
+          ctx.fillStyle = '#475569'; ctx.font = '10px JetBrains Mono, monospace'; ctx.textAlign = 'right';
+          ctx.fillText(String(v), padL - 6, toY(v) + 4);
+        });
+
+        // Baseline Random (200 linear)
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(toX(0), toY(0)); ctx.lineTo(toX(T - 1), toY(200)); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#dc2626'; ctx.font = '10px JetBrains Mono, monospace'; ctx.textAlign = 'right';
+        ctx.fillText('Random (200)', W - padR - 4, toY(200) - 5);
+
+        // Baseline UCB c=0.5 reference (log curve to 37.4)
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#0d9488'; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let t = 0; t < T; t += 10) {
+          const ref = 37.4 * Math.log(t + 2) / Math.log(T + 2);
+          if (t === 0) ctx.moveTo(toX(t), toY(ref)); else ctx.lineTo(toX(t), toY(ref));
+        }
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#0f766e'; ctx.fillText('Ref UCB c=0.5 (~37.4)', W - padR - 4, toY(37.4) - 6);
+
+        // User Strategy Curve (Violet)
+        ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        for (let t = 0; t < T; t += 4) {
+          if (t === 0) ctx.moveTo(toX(t), toY(avgReg[t]));
+          else ctx.lineTo(toX(t), toY(avgReg[t]));
+        }
+        ctx.lineTo(toX(T - 1), toY(avgReg[T - 1]));
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155'; ctx.textAlign = 'center';
+        ctx.fillText('Mornings t (1 → 1,000)', padL + pW / 2, H - 8);
+
+        const pctMarket = (100 * marketLast100 / (RUNS * 100)).toFixed(1);
+        banditLabMetrics.innerHTML =
+          '<span><strong>L_100:</strong> ' + avgReg[99].toFixed(2) + '</span>' +
+          '<span><strong style="color:#5b21b6;">L_1000:</strong> <strong>' + avgReg[999].toFixed(2) + '</strong></span>' +
+          '<span><strong>Market Chosen (Last 100):</strong> ' + pctMarket + '%</span>';
+      }
+
+      stratSel.addEventListener('change', () => { configureSlider(); run200Drones(); });
+      paramSlide.addEventListener('input', () => { paramVal.textContent = parseFloat(paramSlide.value).toFixed(2); });
+      paramSlide.addEventListener('change', run200Drones);
+      document.getElementById('btnRun200').addEventListener('click', run200Drones);
+
+      // --- Tab 2: Battery Drone MDP Exploration Cost Lab ---
+      const MDP_P = [
+        [[0.4, 0.6, 0.0], [1.0, 0.0, 0.0]],
+        [[0.0, 0.3, 0.7], [0.8, 0.2, 0.0]],
+        [[0.0, 0.0, 1.0], [0.5, 0.5, 0.0]]
+      ];
+      const MDP_R = [[10.0, 0.0], [6.0, -1.0], [-5.0, -2.0]];
+      const MDP_QSTAR = [[30.0, 24.0], [21.6533333333, 21.6666666667], [9.9333333333, 18.6666666667]];
+      const MDP_VSTAR = [30.0, 65.0 / 3.0, 56.0 / 3.0];
+      const MDP_NAMES = ['High', 'Low', 'Critical'];
+
+      function solve3(A, b) {
+        const M = A.map((r, i) => r.slice().concat([b[i]]));
+        for (let col = 0; col < 3; col++) {
+          let piv = col;
+          for (let r = col + 1; r < 3; r++) if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+          const tmp = M[col]; M[col] = M[piv]; M[piv] = tmp;
+          for (let r = col + 1; r < 3; r++) {
+            const f = M[r][col] / M[col][col];
+            for (let c = col; c < 4; c++) M[r][c] -= f * M[col][c];
+          }
+        }
+        const x = [0, 0, 0];
+        for (let r = 2; r >= 0; r--) {
+          let s = M[r][3];
+          for (let c = r + 1; c < 3; c++) s -= M[r][c] * x[c];
+          x[r] = s / M[r][r];
+        }
+        return x;
+      }
+
+      const mdpRuleSel = document.getElementById('mdpRuleSel');
+      const mdpParamName = document.getElementById('mdpParamName');
+      const mdpParamVal = document.getElementById('mdpParamVal');
+      const mdpParamSlide = document.getElementById('mdpParamSlide');
+      const mdpBarsOut = document.getElementById('mdpBarsOut');
+      const mdpCostOut = document.getElementById('mdpCostOut');
+
+      function configMdpSlider() {
+        if (mdpRuleSel.value === 'softmax') {
+          mdpParamName.textContent = 'τ ='; mdpParamSlide.min = '0.20'; mdpParamSlide.max = '10.0'; mdpParamSlide.step = '0.10'; mdpParamSlide.value = '1.00';
+        } else {
+          mdpParamName.textContent = 'ε ='; mdpParamSlide.min = '0.00'; mdpParamSlide.max = '1.00'; mdpParamSlide.step = '0.02'; mdpParamSlide.value = '0.10';
+        }
+      }
+
+      function renderMdpTab() {
+        const rule = mdpRuleSel.value;
+        const p = parseFloat(mdpParamSlide.value);
+        mdpParamVal.textContent = p.toFixed(2);
+        const pi = MDP_QSTAR.map((row) => {
+          if (rule === 'softmax') return softmax(row, p);
+          const g = row[0] >= row[1] ? 0 : 1;
+          const out = [p / 2, p / 2];
+          out[g] += (1 - p);
+          return out;
+        });
+
+        const Ppi = [0, 1, 2].map((s) => [0, 1, 2].map((sp) => pi[s][0] * MDP_P[s][0][sp] + pi[s][1] * MDP_P[s][1][sp]));
+        const rpi = [0, 1, 2].map((s) => pi[s][0] * MDP_R[s][0] + pi[s][1] * MDP_R[s][1]);
+        const M = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? 1 : 0) - 0.8 * Ppi[i][j]));
+        const v = solve3(M, rpi);
+        const cost = [0, 1, 2].map((i) => MDP_VSTAR[i] - v[i]);
+
+        mdpBarsOut.innerHTML = [0, 1, 2].map((s) => {
+          const pd = (100 * pi[s][0]).toFixed(2);
+          const pr = (100 * pi[s][1]).toFixed(2);
+          return '<div style="margin-bottom:0.65rem;">' +
+            '<div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;margin-bottom:0.2rem;">' +
+            '<span>' + MDP_NAMES[s] + '</span>' +
+            '<span style="font-family:JetBrains Mono,monospace;"><span style="color:#ea580c;">Del ' + pd + '%</span> · <span style="color:#0d9488;">Rech ' + pr + '%</span></span>' +
+            '</div>' +
+            '<div class="prob-bar-track">' +
+            '<div class="prob-bar-del" style="width:' + pd + '%;"></div>' +
+            '<div class="prob-bar-rech" style="width:' + pr + '%;"></div>' +
+            '</div></div>';
+        }).join('');
+
+        mdpCostOut.innerHTML =
+          '<strong>Exact Battery Drone Value V^π vs. V*:</strong><br/>' +
+          'High:     ' + v[0].toFixed(2) + ' (cost <strong style="color:#dc2626;">' + cost[0].toFixed(2) + '</strong>)<br/>' +
+          'Low:      ' + v[1].toFixed(2) + ' (cost <strong style="color:#dc2626;">' + cost[1].toFixed(2) + '</strong>)<br/>' +
+          'Critical: ' + v[2].toFixed(2) + ' (cost <strong style="color:#dc2626;">' + cost[2].toFixed(2) + '</strong>)<br/>' +
+          '<strong>Avg Exploration Cost:</strong> ' + ((cost[0] + cost[1] + cost[2]) / 3).toFixed(2);
+      }
+
+      mdpRuleSel.addEventListener('change', () => { configMdpSlider(); renderMdpTab(); });
+      mdpParamSlide.addEventListener('input', renderMdpTab);
+      document.getElementById('btnMdpSoft1').addEventListener('click', () => { mdpRuleSel.value = 'softmax'; configMdpSlider(); mdpParamSlide.value = '1.00'; renderMdpTab(); });
+      document.getElementById('btnMdpEps01').addEventListener('click', () => { mdpRuleSel.value = 'eps'; configMdpSlider(); mdpParamSlide.value = '0.10'; renderMdpTab(); });
+
+      renderTape();
+      configureSlider();
+      run200Drones();
+      configMdpSlider();
+      renderMdpTab();
+    })();
+  </script>
+</body>
+</html>
