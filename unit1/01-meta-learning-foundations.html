@@ -947,10 +947,19 @@
         </p>
         <div class="callout worked">
           <div class="callout-title">End-to-End Tensor Shape Pipeline</div>
-          <p class="mono" style="font-family:var(--font-mono);font-size:0.86rem;">
-            Support Emb <strong>[N=3, K=2, d=2]</strong> &rarr; Mean over K (Eq. 2) &rarr; Prototypes <strong>[N=3, d=2]</strong>
-            &rarr; Pairwise Dist w/ Query <strong>[N_q=1, d=2]</strong> (Eq. 3) &rarr; Logits/Probs <strong>[N_q=1, N=3]</strong> &rarr; Scalar NLL Loss (Eq. 4)
-          </p>
+          <div style="display:flex;flex-wrap:wrap;gap:0.35rem 0.5rem;align-items:center;font-family:var(--font-mono);font-size:0.85rem;line-height:1.75;color:var(--accent-cyan);white-space:normal;overflow-wrap:anywhere;">
+            <span>Support Emb <strong>[N=3, K=2, d=2]</strong></span>
+            <span>&rarr;</span>
+            <span>Mean over K (Eq. 2)</span>
+            <span>&rarr;</span>
+            <span>Prototypes <strong>[N=3, d=2]</strong></span>
+            <span>&rarr;</span>
+            <span>Pairwise Dist w/ Query <strong>[N_q=1, d=2]</strong> (Eq. 3)</span>
+            <span>&rarr;</span>
+            <span>Logits/Probs <strong>[N_q=1, N=3]</strong></span>
+            <span>&rarr;</span>
+            <span>Scalar NLL Loss (Eq. 4)</span>
+          </div>
         </div>
 
         <div class="step-card">

@@ -1357,8 +1357,18 @@ details.warmup-card summary::-webkit-details-marker { display: none; }
   color: var(--ink-secondary);
 }
 .sym-col { font-family: var(--font-mono); font-weight: 700; color: var(--ink-main); white-space: nowrap; }
-.shape-col, .mono { font-family: var(--font-mono); font-size: 0.82rem; color: var(--accent-cyan); white-space: nowrap; }
+.shape-col, .mono { font-family: var(--font-mono); font-size: 0.82rem; color: var(--accent-cyan); white-space: normal; overflow-wrap: anywhere; }
+td.shape-col, td.mono, th.shape-col, th.mono { white-space: nowrap; }
 .table-wrap { overflow-x: auto; margin: 1rem 0; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+
+/* Defensive Global Overflow Containment (Preserves body-mounted .glossary-popover) */
+.callout, .warmup-card, .viva-card, .step-card, .chapter-article, .chapter-main, .chapter-section {
+  min-width: 0;
+  max-width: 100%;
+}
+.callout code { overflow-wrap: anywhere; word-break: break-word; }
+.callout pre { max-width: 100%; overflow-x: auto; }
+.callout p, .callout div { max-width: 100%; overflow-wrap: break-word; }
 
 /* Math Color Legend */
 .math-legend { display: flex; flex-wrap: wrap; gap: 0.7rem; padding: 0.65rem 1.2rem; border-top: 1px solid var(--border); font-size: 0.82rem; }
