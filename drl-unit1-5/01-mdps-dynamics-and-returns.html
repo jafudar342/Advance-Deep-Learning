@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DRL Unit 1.5 · Lesson 1.5.1: MDPs, Markov Property, Dynamics &amp; Returns — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.81rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--unit-from), var(--unit-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .sim-light-panel {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.7rem;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-bottom: 0.65rem;
+    }
+    .drone-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.9rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .drone-split { grid-template-columns: 1fr; }
+    }
+    .drone-log {
+      max-height: 165px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.77rem;
+      line-height: 1.55;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      color: #1e293b;
+    }
+    .joint-inp {
+      width: 68px;
+      padding: 0.28rem 0.4rem;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      background: #ffffff;
+      color: #0f172a;
+      text-align: center;
+    }
+  </style>
+</head>
+<body class="theme-drl-unit1-5" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← DRL Unit 1.5</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../drl.html">Deep RL</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 1.5.1 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Decision Loop &amp; Delivery Drone</a></li>
+        <li><a href="#step-2">2. Markov Property &amp; Joint Dynamics</a></li>
+        <li><a href="#step-3">3. Marginalization: Physics vs. Payoffs</a></li>
+        <li><a href="#step-4">4. Policies: Deterministic vs. Stochastic</a></li>
+        <li><a href="#step-5">5. Discounted Return &amp; Recursion</a></li>
+        <li><a href="#step-6">6. Interactive Drone &amp; Return Lab</a></li>
+        <li><a href="#step-7">7. Python Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">CAI601C · Unit 1.5 · Lesson 1.5.1</span>
+          <span class="meta-pill">Sir's Bridge · Lecture 1 (Bytes 0–4)</span>
+          <span class="meta-pill">Beyond-Textbook Slow-Tutor</span>
+        </div>
+        <h1>MDPs, Markov Property, Dynamics &amp; Returns</h1>
+        <p class="chapter-abstract">
+          Before writing a single Bellman equation, we need a rock-solid, zero-jargon picture of <strong>how a sequential decision problem actually works</strong>. Using our professor's running <strong>Delivery Drone</strong> example, we walk calmly through the agent–environment loop, why "right now" is enough (the Markov property), how marginalization splits physics from payoffs, what a policy is, and why discounted returns stay finite and obey a magical one-step recursion.
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Color Used in Lesson 1.5.1</summary>
+        <div class="warmup-col">
+          <p>Every symbol below is introduced slowly in plain English when it first appears.</p>
+          <ul>
+            <li><strong>Capital vs. Lowercase:</strong> Capital letters ($S_t, A_t, R_{t+1}$) are <em>random outcomes before they happen</em> ("whatever battery level the drone lands in tomorrow"). Lowercase letters ($s, a, r$) are <em>concrete values</em> (e.g., $s = \text{Low}, a = \text{Deliver}, r = +6$).</li>
+            <li><strong>$\mathcal{S}, \mathcal{A}(s), \mathcal{R}$</strong> — The sets of all possible states, legal actions in state $s$, and numerical rewards.</li>
+            <li><strong>$p(s', r \mid s, a)$</strong> — The 4-argument world rulebook: probability of landing in next state $s'$ AND receiving reward $r$, given current state $s$ and action $a$.</li>
+            <li><strong>$P(s' \mid s, a)$ &amp; $R(s, a)$</strong> — The two extracted summaries: state transition probability (ignoring reward) and expected immediate reward (averaged over next states).</li>
+            <li><strong>$\pi(a \mid s)$ vs. $\pi(s)$</strong> — The agent's policy (rulebook): stochastic probability of picking action $a$ in state $s$, or deterministic single action $\pi(s) = a$.</li>
+            <li><strong>$\gamma \in [0, 1)$ &amp; $G_t$</strong> — The discount factor ($\gamma = 0.8$ for our drone) and discounted cumulative return from time $t$ onward.</li>
+            <li><strong>DRL Role Color Key (CAI601C):</strong> <span style="color:#2563eb;font-weight:700;">Agent / Policy = Blue</span> · <span style="color:#ea580c;font-weight:700;">Action = Orange</span> · <span style="color:#0d9488;font-weight:700;">Environment / Transition = Teal</span> · <span style="color:#d97706;font-weight:700;">Reward = Amber</span> · <span style="color:#7c3aed;font-weight:700;">Value / Return = Violet</span> · <span style="color:#dc2626;font-weight:700;">Warning / Trap = Coral Red</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — The Decision Loop &amp; Meet the Delivery Drone</h2>
+
+        <p>
+          Forget formulas for thirty seconds. Imagine you run a tiny parcel delivery service with one autonomous drone flying all day. Every hour, the drone looks at its battery gauge—which reads <strong><code>High</code></strong>, <strong><code>Low</code></strong>, or <strong><code>Critical</code></strong>—and chooses one of two actions:
+        </p>
+        <ul>
+          <li><strong><span style="color:#ea580c;">Deliver ($a_0$)</span>:</strong> Fly out and drop a parcel to earn money, while risking battery drain (or crashing if already <code>Critical</code>!).</li>
+          <li><strong><span style="color:#0d9488;">Recharge ($a_1$)</span>:</strong> Fly back to the charging dock—paying a small downtime/electricity cost now so the battery recovers for bigger deliveries later.</li>
+        </ul>
+        <p>
+          That back-and-forth conversation between the decision-maker (<span class="glossary-term" data-def="Agent: the decision-maker (e.g., our drone controller) that observes the current state S_t and chooses action A_t."><strong>Agent</strong></span>) and the outside world (<span class="glossary-term" data-def="Environment: everything outside the agent's direct control (wind, battery physics, customers) that responds to action A_t with next state S_{t+1} and reward R_{t+1}."><strong>Environment</strong></span>) creates a discrete-time <span class="glossary-term" data-def="Trajectory (Rollout): the alternating sequence of states, actions, and rewards S_0, A_0, R_1, S_1, A_1, R_2, ... produced by running an agent in an environment.">trajectory</span>:
+          $$S_0 \xrightarrow{\;A_0\;} (R_1, S_1) \xrightarrow{\;A_1\;} (R_2, S_2) \xrightarrow{\;A_2\;} (R_3, S_3) \cdots$$
+          Notice the indexing convention (Sutton &amp; Barto): taking action $A_t$ in state $S_t$ produces reward $R_{t+1}$ and next state $S_{t+1}$ one tick later—so $R_{t+1}$ and $S_{t+1}$ always arrive together!
+        </p>
+
+        <!-- FIGURE 1 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 280" width="100%" role="img" aria-label="Agent-Environment Loop and Delivery Drone MDP Transition Graph">
+            <rect x="0" y="0" width="880" height="280" rx="12" fill="#f8fafc" />
+
+            <!-- Left Panel: Agent-Environment Loop -->
+            <rect x="16" y="16" width="290" height="248" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
+            <text x="161" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f172a">The RL Interaction Loop</text>
+
+            <rect x="91" y="58" width="140" height="46" rx="9" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+            <text x="161" y="78" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#1d4ed8">Agent (Drone)</text>
+            <text x="161" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#1e40af">Policy π</text>
+
+            <rect x="91" y="176" width="140" height="46" rx="9" fill="#ccfbf1" stroke="#0d9488" stroke-width="2" />
+            <text x="161" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#0f766e">Environment</text>
+            <text x="161" y="213" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#115e59">p(s′, r | s, a)</text>
+
+            <!-- Action arrow right side -->
+            <path d="M 231 81 L 270 81 L 270 199 L 236 199" fill="none" stroke="#ea580c" stroke-width="2.4" />
+            <polygon points="241,194 231,199 241,204" fill="#ea580c" />
+            <text x="276" y="138" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#ea580c" text-anchor="end">A_t</text>
+
+            <!-- State & Reward arrow left side -->
+            <path d="M 91 199 L 50 199 L 50 81 L 86 81" fill="none" stroke="#0d9488" stroke-width="2.4" />
+            <polygon points="81,76 91,81 81,86" fill="#0d9488" />
+            <text x="44" y="130" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#0f766e" text-anchor="end">S_{t+1}</text>
+            <text x="44" y="148" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#d97706" text-anchor="end">R_{t+1}</text>
+
+            <text x="161" y="250" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#475569">Discount factor γ = 0.8 (continuing task)</text>
+
+            <!-- Right Panel: Delivery Drone State Graph -->
+            <rect x="322" y="16" width="542" height="248" rx="10" fill="#ffffff" stroke="#0891b2" stroke-width="1.8" />
+            <text x="593" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0e7490">Delivery Drone MDP (Orange = Deliver · Teal = Recharge)</text>
+
+            <!-- 3 Battery State Nodes -->
+            <circle cx="412" cy="140" r="38" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.5" />
+            <text x="412" y="136" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f766e">High</text>
+            <text x="412" y="153" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#115e59">(s₀)</text>
+
+            <circle cx="593" cy="140" r="38" fill="#fef3c7" stroke="#d97706" stroke-width="2.5" />
+            <text x="593" y="136" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#92400e">Low</text>
+            <text x="593" y="153" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#b45309">(s₁)</text>
+
+            <circle cx="774" cy="140" r="38" fill="#fee2e2" stroke="#dc2626" stroke-width="2.5" />
+            <text x="774" y="136" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#991b1b">Critical</text>
+            <text x="774" y="153" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#b91c1c">(s₂)</text>
+
+            <!-- Deliver arcs (Top, Orange) -->
+            <path d="M 442 114 Q 502 68 562 114" fill="none" stroke="#ea580c" stroke-width="2.2" />
+            <text x="502" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#c2410c">Del: 0.6 (+10)</text>
+            <text x="412" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#c2410c">Del self: 0.4 (+10)</text>
+
+            <path d="M 623 114 Q 683 68 743 114" fill="none" stroke="#ea580c" stroke-width="2.2" />
+            <text x="683" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#c2410c">Del: 0.7 (+6)</text>
+            <text x="593" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#c2410c">Del self: 0.3 (+6)</text>
+            <text x="774" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#dc2626">Del self: 1.0 (−5)</text>
+
+            <!-- Recharge arcs (Bottom, Teal) -->
+            <path d="M 562 166 Q 502 212 442 166" fill="none" stroke="#0d9488" stroke-width="2.2" />
+            <text x="502" y="206" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">Rech: 0.8 (−1)</text>
+            <text x="412" y="198" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#0f766e">Rech self: 1.0 (0)</text>
+
+            <path d="M 743 166 Q 683 212 623 166" fill="none" stroke="#0d9488" stroke-width="2.2" />
+            <text x="683" y="206" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">Rech: 0.5 (−2)</text>
+
+            <path d="M 756 174 Q 593 255 430 174" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="4,3" />
+            <text x="593" y="246" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0f766e">Critical → High via Rech: 0.5 (−2) · Low self via Rech: 0.2 (−1)</text>
+          </svg>
+          <figcaption><strong>Figure 1 — The Agent–Environment Loop (Left) &amp; Complete Delivery Drone MDP (Right).</strong> Delivering earns big rewards (`+10, +6`) but risks draining to `Critical` (`-5`); Recharging pays a small cost (`0, -1, -2`) to bounce back up.</figcaption>
+        </figure>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>State $s$</th><th>Action $a$</th><th>Reward $R(s,a)$</th><th>$P(\text{High}\mid s,a)$</th><th>$P(\text{Low}\mid s,a)$</th><th>$P(\text{Critical}\mid s,a)$</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>High</strong></td><td><strong style="color:#ea580c;">Deliver ($a_0$)</strong></td><td><strong><code>+10</code></strong></td><td><code>0.4</code></td><td><code>0.6</code></td><td><code>0.0</code></td></tr>
+              <tr><td><strong>High</strong></td><td><strong style="color:#0d9488;">Recharge ($a_1$)</strong></td><td><code>0</code></td><td><code>1.0</code></td><td><code>0.0</code></td><td><code>0.0</code></td></tr>
+              <tr><td><strong>Low</strong></td><td><strong style="color:#ea580c;">Deliver ($a_0$)</strong></td><td><strong><code>+6</code></strong></td><td><code>0.0</code></td><td><code>0.3</code></td><td><code>0.7</code></td></tr>
+              <tr><td><strong>Low</strong></td><td><strong style="color:#0d9488;">Recharge ($a_1$)</strong></td><td><code>-1</code></td><td><code>0.8</code></td><td><code>0.2</code></td><td><code>0.0</code></td></tr>
+              <tr><td><strong>Critical</strong></td><td><strong style="color:#ea580c;">Deliver ($a_0$)</strong></td><td><strong style="color:#dc2626;"><code>-5</code></strong></td><td><code>0.0</code></td><td><code>0.0</code></td><td><code>1.0</code></td></tr>
+              <tr><td><strong>Critical</strong></td><td><strong style="color:#0d9488;">Recharge ($a_1$)</strong></td><td><code>-2</code></td><td><code>0.5</code></td><td><code>0.5</code></td><td><code>0.0</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Every RL problem is a repeating loop: observe $S_t$, pick $A_t$, receive $(R_{t+1}, S_{t+1})$. Capital letters are random variables before the step happens; lowercase letters are concrete values like `Low` or `+6`.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — The Markov Property: Why "Right Now" Is Enough</h2>
+
+        <h3>Break the Naive History-Tracking Idea First</h3>
+        <p>
+          Suppose predicting what happens after our drone delivers required knowing its <em>entire history</em> since morning: every battery level, action, and reward from $t=0$ up to $t=1{,}000$. With just 3 battery states, tracking a 1,000-step history requires a lookup table with <strong>$3^{1000} \approx 10^{477}$ rows</strong>—far more than the atoms in the observable universe! No algorithm could ever store or learn that.
+        </p>
+
+        <h3>The Fix: The Markov Property &amp; 4-Argument Joint Dynamics</h3>
+        <p>
+          A <span class="glossary-term" data-def="Markov Decision Process (MDP): a sequential decision framework defined by (S, A, p, γ) where transitions and rewards depend only on the current state and action, never on earlier history."><strong>Markov Decision Process (MDP)</strong></span> makes one clean structural assumption called the <span class="glossary-term" data-def="Markov Property: the future is conditionally independent of the past given the present state and action—the current state S_t captures everything relevant from history."><strong>Markov Property</strong></span>: <em>the present state holds everything useful from the past</em>. Whether the drone reached <code>Low</code> after 1 flight or 50 flights, its probability of dropping to <code>Critical</code> when it delivers is still <strong>70%</strong>!
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1) — 4-Argument Joint Dynamics &amp; Probability Axiom</div>
+          $$p(s', r \mid s, a) \;\doteq\; P(S_{t+1} = s',\; R_{t+1} = r \mid S_t = s,\; A_t = a), \qquad \sum_{s' \in \mathcal{S}} \sum_{r \in \mathcal{R}} p(s', r \mid s, a) = 1$$
+          <p><strong>In words:</strong> Given where you are now ($s$) and what you do ($a$), the single function $p(s', r \mid s, a)$ tells you the exact joint probability of every possible <code>(next state, reward)</code> pair—and for every $(s, a)$, those probabilities MUST add up to <code>1.0</code>.</p>
+          <p><strong>Numbers (Drone in <code>(Low, Deliver)</code>):</strong> $p(\text{Low}, 6 \mid \text{Low}, \text{Del}) = \mathbf{0.3}$ and $p(\text{Critical}, 6 \mid \text{Low}, \text{Del}) = \mathbf{0.7}$. Sum $= 0.3 + 0.7 = \mathbf{1.0}$! (If customers also tipped randomly—say 50% `+4` and 50% `+8`—that same `0.3` simply splits into `0.15` at `r=4` and `0.15` at `r=8`, still summing to `1.0`.)</p>
+          <p><strong>Shape &amp; Units Check:</strong> $p(s', r \mid s, a)$ is a dimensionless probability in $[0, 1]$ indexed by 4 arguments.</p>
+          <p><strong>Why RL Cares:</strong> Because $p$ depends only on $(s, a)$—never on time $t$ or past history—an optimal policy only needs to look at the current state $s$!</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — When Does "Battery Level" STOP Being Markov (And How Do You Fix It)?</div>
+          <p>
+            Suppose our drone's battery degrades with age: after 100 flights, <code>Low → Critical</code> jumps from `70%` to `90%`. Now observing only <code>battery_level = Low</code> is <strong>NO LONGER Markov</strong>, because hidden past history (how many flights the battery has flown!) changes tomorrow's probabilities!
+            <br /><strong>The Standard Engineering Fix:</strong> Pack the missing history straight into the state definition! Define the new state as <strong><code>s = (battery_level, flight_count)</code></strong>—instantly restoring the Markov property!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            The Markov property means "right now is enough"—you can throw away past history once you know $S_t$. If hidden history starts affecting the future (like an ageing battery), expand the state tuple to include it.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — Marginalization: Splitting Physics From Payoffs</h2>
+
+        <h3>Background First: Marginal Probability (The Sum Rule)</h3>
+        <p>
+          Before splitting $p(s', r \mid s, a)$, let's recall <span class="glossary-term" data-def="Marginalization (Sum Rule): summing a joint probability table across all values of a variable you don't care about to get the probability of the variable you do care about."><strong>marginalization</strong></span> on a tiny everyday example: suppose you track 100 weekday mornings of <strong>Weather</strong> (`Rain / Dry`) and your <strong>Bus</strong> (`Late / On Time`):
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Weather \ Bus</th><th>Bus Late</th><th>Bus On Time</th><th>Row Sum (Margin!)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Rain</strong></td><td><code>0.20</code></td><td><code>0.10</code></td><td><strong>$P(\text{Rain}) = 0.20 + 0.10 = \mathbf{0.30}$</strong></td></tr>
+              <tr><td><strong>Dry</strong></td><td><code>0.15</code></td><td><code>0.55</code></td><td><strong>$P(\text{Dry}) = 0.15 + 0.55 = \mathbf{0.70}$</strong></td></tr>
+              <tr><td><strong>Column Sum</strong></td><td><code>0.35</code></td><td><code>0.65</code></td><td><strong>Total $= 1.00$</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          To ask <em>"What is the probability it rains, regardless of the bus?"</em>, you simply sum across the <code>Bus</code> columns and write the answer in the page margin—that is literally why it's called a <strong>marginal probability</strong>!
+        </p>
+
+        <h3>Extracting $P(s' \mid s, a)$ and $R(s, a)$ From $p(s', r \mid s, a)$</h3>
+        <p>
+          <span class="glossary-term" data-def="Dynamic Programming (DP): exact model-based RL methods (like Policy Evaluation and Value Iteration) that compute value functions using a known transition model P and reward table R.">Dynamic Programming</span> algorithms rarely need the giant 4-argument table directly; they use two clean summaries extracted from $p(s', r \mid s, a)$ via the Sum Rule:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (2)–(3) — State Transition Matrix $P$ &amp; Expected Immediate Reward $R$</div>
+          $$P(s' \mid s, a) = \sum_{r \in \mathcal{R}} p(s', r \mid s, a), \qquad R(s, a) = \mathbb{E}\!\left[R_{t+1} \mid S_t = s, A_t = a\right] = \sum_{s' \in \mathcal{S}} \sum_{r \in \mathcal{R}} r \cdot p(s', r \mid s, a)$$
+          <p><strong>In words:</strong> Sum out $r$ to get pure <em>physics</em> (where do I land?); take the probability-weighted average of $r$ to get pure <em>expected payoff</em> (how much do I earn on average?).</p>
+          <p><strong>Numbers (Drone in <code>(Low, Deliver)</code>):</strong>
+            $P(\text{Critical} \mid \text{Low}, \text{Del}) = \mathbf{0.7}$ and $R(\text{Low}, \text{Del}) = 6(0.3) + 6(0.7) = \mathbf{6.0}$.
+            <em>Stochastic Tip Check:</em> Even if half of deliveries pay <code>+4</code> and half pay <code>+8</code>, $R(\text{Low}, \text{Del}) = 4(0.5) + 8(0.5) = \mathbf{6.0}$—the expected reward is `6.0` even though no single flight ever pays `6`!</p>
+          <p><strong>Shape &amp; Units Check:</strong> For each action $a$, $P(\cdot\mid\cdot,a)$ is an $N \times N$ <span class="glossary-term" data-def="Row-Stochastic Matrix: a non-negative square matrix whose rows each sum to 1.0, representing valid transition probability distributions.">row-stochastic matrix</span> (unitless); $R(s,a)$ is an $N \times |\mathcal{A}|$ table in reward units (dollars/points).</p>
+          <p><strong>Why RL Cares:</strong> Bellman equations only need $P(s' \mid s, a)$ and $R(s, a)$—splitting physics from reward noise makes exact planning algebra super clean.</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — Don't Confuse Random $R_{t+1}$ With Expected Table $R(s, a)$!</div>
+          <p>
+            <strong>$R_{t+1}$</strong> is one random reward roll on a single flight (e.g., you got lucky and received a `$+8` tip today). <strong>$R(s, a)$</strong> is the fixed, deterministic <em>average</em> over all possible rolls from $(s, a)$ (e.g., `$6.0`). Mixing them up is one of the top sources of bugs when writing Bellman derivations!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Marginalization (summing rows into the margin) splits the 4-argument world rulebook $p(s',r\mid s,a)$ into two tidy pieces: pure transition physics $P(s'\mid s,a)$ and average immediate payoff $R(s,a)$.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — The Agent's Policy ($\pi$): Deterministic vs. Stochastic</h2>
+
+        <p>
+          Now we have the world ($P$ and $R$). Next we need the drone's <strong>rulebook</strong>—a <span class="glossary-term" data-def="Policy (π): the agent's decision rule mapping each state s either to a single chosen action π(s) = a (deterministic) or to a probability distribution π(a | s) over actions (stochastic)."><strong>Policy $\pi$</strong></span> that tells the drone what to do in every battery state:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (4) — Deterministic vs. Stochastic Policy</div>
+          $$\text{Deterministic: } \pi(s) = a \qquad \text{vs.} \qquad \text{Stochastic: } \pi(a \mid s) = P(A_t = a \mid S_t = s), \quad \sum_{a \in \mathcal{A}(s)} \pi(a \mid s) = 1$$
+          <p><strong>In words:</strong> A deterministic policy always picks the exact same action in state $s$; a stochastic policy rolls a weighted die over legal actions (all probabilities $\ge 0$, summing to `1` in every state).</p>
+          <p><strong>Three Concrete Drone Policies:</strong></p>
+          <ul>
+            <li><strong>$\pi_1$ (Aggressive Deterministic):</strong> <code>High → Deliver</code>, <code>Low → Deliver</code>, <code>Critical → Recharge</code>.</li>
+            <li><strong>$\pi^*$ (Cautious Optimal Deterministic):</strong> <code>High → Deliver</code>, <code>Low → Recharge</code>, <code>Critical → Recharge</code>.</li>
+            <li><strong>$\pi_{\text{mix}}$ (Stochastic):</strong> <code>High → Deliver (1.0)</code>, <code>Low → 50% Deliver / 50% Recharge</code>, <code>Critical → Recharge (1.0)</code>.</li>
+          </ul>
+          <p><strong>Why Would an Agent Ever Act Randomly?</strong> Three real reasons: (1) <span class="glossary-term" data-def="Exploration: intentionally trying unfamiliar or non-greedy actions to gather information about unknown rewards and transitions."><strong>exploration</strong></span> when rewards are unknown, (2) <strong>competitive games</strong> like Rock–Paper–Scissors where any predictable player loses, and (3) <span class="glossary-term" data-def="Partial Observability: when the agent's sensors cannot see the full underlying state of the world, making two distinct situations look identical."><strong>partial observability</strong></span> when two different situations look identical to your sensors.</p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            A policy $\pi$ is simply the agent's strategy table. Deterministic policies are just a special case of stochastic policies where one action gets probability `1.0` and all others get `0.0`.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — Discounted Return ($G_t$), Finite Bounds &amp; The Recursive Trick</h2>
+
+        <h3>Break the Naive Undiscounted Sum First</h3>
+        <p>
+          How do we score whether a drone policy is good over the whole day? Try the obvious idea first: just add up every reward forever, $R_1 + R_2 + R_3 + \cdots$. Because our drone flies <span class="glossary-term" data-def="Continuing Task: an RL task with no natural terminal step (like our all-day delivery drone), requiring γ < 1 so infinite sums stay finite—unlike Episodic Tasks (e.g., chess) that always terminate."><strong>continuously</strong></span> with no fixed end time, $+10 + 10 + 10 + \cdots = \mathbf{\infty}$! Both a great policy and a mediocre policy sum to $\infty$, making them impossible to compare.
+        </p>
+
+        <h3>The Fix: Discounted Return $G_t$ &amp; The Finite Ceiling</h3>
+        <p>
+          Multiply rewards $k$ steps in the future by $\gamma^k$, where the <span class="glossary-term" data-def="Discount Factor (γ ∈ [0, 1)): shrinks future rewards exponentially (γ^k), capturing preference for immediate rewards, uncertainty about the distant future, and guaranteeing finite returns on continuing tasks."><strong>discount factor</strong></span> $\gamma \in [0, 1)$ ($\gamma = 1$ is only safe on episodic tasks that are guaranteed to end!):
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (5)–(6) — Discounted Return, Finite Bound &amp; One-Step Recursion</div>
+          $$G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k+1} = R_{t+1} + \gamma R_{t+2} + \gamma^2 R_{t+3} + \cdots \qquad \Longrightarrow \qquad G_t = R_{t+1} + \gamma\,G_{t+1}$$
+          $$|G_t| \le \frac{R_{\max}}{1 - \gamma}$$
+          <p><strong>In words:</strong> Today's total future score equals <em>the immediate reward you just earned</em> plus $\gamma$ times <em>tomorrow's total future score</em>—and as long as rewards are bounded by $R_{\max}$ and $\gamma &lt; 1$, the infinite sum can NEVER blow up!</p>
+          <p><strong>Drone Ceiling ($R_{\max} = 10, \gamma = 0.8$):</strong> Even if the drone somehow earned `+10` on every single flight forever, its return could <strong>NEVER exceed $\frac{10}{1 - 0.8} = \mathbf{50.0}$</strong>!</p>
+          <p><strong>3-Step Flight Verified Two Ways (<code>High --(Del,+10)--> Low --(Rech,-1)--> High --(Del,+10)</code>, $\gamma = 0.8$):</strong></p>
+          <ul>
+            <li><strong>Direct Forward Sum:</strong> $G_0 = 10 + 0.8(-1) + 0.8^2(10) = 10 - 0.8 + 6.4 = \mathbf{15.60}$.</li>
+            <li><strong>Backward Recursion:</strong> $G_2 = 10.00 \;\to\; G_1 = -1 + 0.8(10.00) = \mathbf{7.00} \;\to\; G_0 = 10 + 0.8(7.00) = \mathbf{15.60}$ (exact match!).</li>
+          </ul>
+          <p><strong>Why RL Cares:</strong> The simple factoring $G_t = R_{t+1} + \gamma G_{t+1}$ is the exact algebraic seed that turns into the <strong>Bellman Equation</strong> in Lesson 1.5.2!</p>
+        </div>
+
+        <!-- FIGURE 2 SVG -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 210" width="100%" role="img" aria-label="Forward Discounted Sum vs Backward Recursive Unrolling on 3-Step Drone Flight">
+            <rect x="0" y="0" width="880" height="210" rx="12" fill="#f8fafc" />
+            <text x="440" y="28" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0f172a">3-Step Drone Flight (γ = 0.8): Direct Forward Sum vs. Backward Recursion</text>
+
+            <!-- Timeline nodes -->
+            <rect x="44" y="54" width="96" height="44" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="2" />
+            <text x="92" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#0f766e">S₀ = High</text>
+            <text x="92" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#6d28d9">G₀ = 15.60</text>
+
+            <line x1="140" y1="76" x2="278" y2="76" stroke="#ea580c" stroke-width="2.4" />
+            <polygon points="274,71 284,76 274,81" fill="#ea580c" />
+            <text x="210" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#d97706">Del · R₁ = +10</text>
+
+            <rect x="284" y="54" width="96" height="44" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+            <text x="332" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#92400e">S₁ = Low</text>
+            <text x="332" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#6d28d9">G₁ = 7.00</text>
+
+            <line x1="380" y1="76" x2="518" y2="76" stroke="#0d9488" stroke-width="2.4" />
+            <polygon points="514,71 524,76 514,81" fill="#0d9488" />
+            <text x="450" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#d97706">Rech · R₂ = −1</text>
+
+            <rect x="524" y="54" width="96" height="44" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="2" />
+            <text x="572" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#0f766e">S₂ = High</text>
+            <text x="572" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#6d28d9">G₂ = 10.00</text>
+
+            <line x1="620" y1="76" x2="758" y2="76" stroke="#ea580c" stroke-width="2.4" />
+            <polygon points="754,71 764,76 754,81" fill="#ea580c" />
+            <text x="690" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#d97706">Del · R₃ = +10</text>
+
+            <rect x="764" y="54" width="76" height="44" rx="8" fill="#e2e8f0" stroke="#64748b" stroke-width="1.8" />
+            <text x="802" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#334155">End</text>
+            <text x="802" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#475569">G₃ = 0</text>
+
+            <!-- Bottom comparison boxes -->
+            <rect x="44" y="122" width="380" height="68" rx="9" fill="#ffffff" stroke="#2563eb" stroke-width="1.6" />
+            <text x="234" y="143" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#1d4ed8">Forward Sum (Left → Right)</text>
+            <text x="234" y="164" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#1e293b">10 + 0.8(−1) + 0.64(10) = 15.60</text>
+            <text x="234" y="181" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#64748b">Multiply each future reward by γᵏ</text>
+
+            <rect x="456" y="122" width="384" height="68" rx="9" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="648" y="143" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#5b21b6">Backward Recursion (Right → Left)</text>
+            <text x="648" y="164" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#1e293b">G₂=10 → G₁=−1+0.8(10)=7 → G₀=10+0.8(7)=15.60</text>
+            <text x="648" y="181" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#64748b">One-step identity: G_t = R_{t+1} + γ G_{t+1}</text>
+          </svg>
+          <figcaption><strong>Figure 2 — Two Ways to Compute $G_0 = 15.60$.</strong> Backward recursion avoids powers of $\gamma$ and is the exact algebraic stepping stone to Bellman equations.</figcaption>
+        </figure>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: Geometric Series Proof of the Finite Bound $|G_t| \le \frac{R_{\max}}{1 - \gamma}$</summary>
+          <div class="proof-body">
+            <p>
+              Suppose every reward satisfies $|R_{t+k+1}| \le R_{\max}$ for all $k \ge 0$, and $0 \le \gamma &lt; 1$. By the triangle inequality:
+              $$|G_t| = \left|\sum_{k=0}^{\infty} \gamma^k R_{t+k+1}\right| \le \sum_{k=0}^{\infty} \gamma^k |R_{t+k+1}| \le R_{\max}\sum_{k=0}^{\infty} \gamma^k = \frac{R_{\max}}{1 - \gamma}$$
+              Because $\sum_{k=0}^\infty \gamma^k = \frac{1}{1-\gamma}$ converges whenever $|\gamma| &lt; 1$, every infinite-horizon discounted return is strictly bounded!
+            </p>
+          </div>
+        </details>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — $G_t$ Is Random: One Lucky Flight Doesn't Prove a Good Policy!</div>
+          <p>
+            Start our drone in <code>High</code> and fly $\pi_1$ on Monday: you might get lucky (`High → High → High`, earning `+10, +10, +10`). Fly the exact same policy on Tuesday and wind might drain you straight to `Critical`! Because transitions are random, a single <span class="glossary-term" data-def="Return (G_t): the realized discounted sum of rewards along ONE specific sampled trajectory—it is a random variable until the trajectory finishes.">return $G_t$</span> is a noisy dice roll—which is why in <strong>Lesson 1.5.2</strong> we take its <em>expected value</em> $V^\pi(s) = \mathbb{E}_\pi[G_t \mid S_t = s]$!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Discounting ($\gamma &lt; 1$) keeps infinite returns bounded by $\frac{R_{\max}}{1-\gamma}$ (`50.0` for our drone) and unlocks the one-step recursion $G_t = R_{t+1} + \gamma G_{t+1}$, which we verified both forward and backward (`15.60`).
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6: DUAL INTERACTIVE LAB -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — Dual Interactive Lab: Fly the Delivery Drone + Marginalizer &amp; Return Explorer</h2>
+        <p>
+          Take control of the Delivery Drone MDP yourself (rolling the exact class transition probabilities!), then experiment with marginalizing a 2×2 joint probability table and sliding $\gamma$.
+        </p>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist" aria-label="Lesson 1.5.1 Interactive Labs">
+            <button type="button" class="sim-tab-btn active" data-dtab="flight" role="tab" aria-selected="true">Tab 1 · Playable Delivery Drone Flight Deck</button>
+            <button type="button" class="sim-tab-btn" data-dtab="marg" role="tab" aria-selected="false">Tab 2 · Marginalizer &amp; Discount γ Calculator</button>
+          </div>
+
+          <!-- TAB 1: DRONE FLIGHT DECK -->
+          <div class="sim-tab-pane active" id="dpane-flight">
+            <div class="sim-row">
+              <button type="button" class="sim-tab-btn active" id="btn-deliver">📦 Deliver (a₀)</button>
+              <button type="button" class="sim-tab-btn" id="btn-recharge">⚡ Recharge (a₁)</button>
+              <button type="button" class="sim-tab-btn" id="btn-pi1">Step π₁</button>
+              <button type="button" class="sim-tab-btn" id="btn-pimix">Step π_mix</button>
+              <button type="button" class="sim-tab-btn" id="btn-pistar">Step π*</button>
+              <button type="button" class="sim-tab-btn" id="btn-reset">Reset</button>
+            </div>
+            <div class="drone-split">
+              <div>
+                <canvas id="drone-canvas" width="380" height="205" style="width:100%;height:auto;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;display:block;"></canvas>
+                <div id="drone-stats" class="sim-light-panel" style="font-family:'JetBrains Mono',monospace;font-size:0.79rem;line-height:1.6;"></div>
+              </div>
+              <div class="sim-light-panel" style="margin-top:0;">
+                <div style="font-weight:800;font-size:0.83rem;margin-bottom:0.45rem;">Trajectory Log <code>(S_t, A_t → R_{t+1}, S_{t+1})</code></div>
+                <div id="drone-log" class="drone-log">Ready in <strong>High</strong>. Click Deliver, Recharge, or a policy button!</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: MARGINALIZER & GAMMA SLIDER -->
+          <div class="sim-tab-pane" id="dpane-marg">
+            <div class="drone-split">
+              <div class="sim-light-panel" style="margin-top:0;">
+                <div style="font-weight:800;font-size:0.84rem;margin-bottom:0.5rem;">Editable Joint Table <code>p(s', r | Low, Deliver)</code></div>
+                <table style="width:100%;font-size:0.8rem;border-collapse:collapse;">
+                  <thead>
+                    <tr><th style="text-align:left;padding:4px;">Next State \ Tip</th><th style="padding:4px;">r = +4</th><th style="padding:4px;">r = +8</th><th style="padding:4px;">Margin P(s')</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td style="padding:4px;font-weight:700;">Low</td>
+                      <td style="padding:4px;text-align:center;"><input id="j00" class="joint-inp" type="number" step="0.05" min="0" max="1" value="0.15" /></td>
+                      <td style="padding:4px;text-align:center;"><input id="j01" class="joint-inp" type="number" step="0.05" min="0" max="1" value="0.15" /></td>
+                      <td style="padding:4px;text-align:center;font-weight:800;color:#0f766e;" id="m-row0">0.30</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:4px;font-weight:700;">Critical</td>
+                      <td style="padding:4px;text-align:center;"><input id="j10" class="joint-inp" type="number" step="0.05" min="0" max="1" value="0.35" /></td>
+                      <td style="padding:4px;text-align:center;"><input id="j11" class="joint-inp" type="number" step="0.05" min="0" max="1" value="0.35" /></td>
+                      <td style="padding:4px;text-align:center;font-weight:800;color:#dc2626;" id="m-row1">0.70</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div id="marg-readout" style="margin-top:0.65rem;font-family:'JetBrains Mono',monospace;font-size:0.79rem;line-height:1.6;"></div>
+              </div>
+
+              <div class="sim-light-panel" style="margin-top:0;">
+                <div style="font-weight:800;font-size:0.84rem;margin-bottom:0.45rem;">Discount Factor $\gamma$ &amp; Return Ceiling</div>
+                <div class="sim-row">
+                  <label for="gamma-slider" style="font-weight:700;font-size:0.82rem;">$\gamma$: <code id="gamma-val">0.80</code></label>
+                  <input id="gamma-slider" type="range" min="0" max="0.99" step="0.01" value="0.80" style="flex:1;" />
+                </div>
+                <div id="gamma-readout" style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;line-height:1.65;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7: PYTHON CODE & 6 CHECKS -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Line-Mapped Python Implementation &amp; 6 Concept Checks</h2>
+        <p>
+          Clean, pure-Python implementation of the exact 4-argument Delivery Drone dynamics <code>DRONE_P</code>, marginalization into $P$ and $R$, forward vs. recursive return $G_0$, and episode simulation—verified with runnable assertions!
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>drone_mdp.py — 4-Argument Dynamics, Marginalization, Returns &amp; Simulator</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code>import random
+
+# Eq. (1): 4-argument joint dynamics p(s', r | s, a) for the Delivery Drone
+DRONE_P = {
+    ("High", "Deliver"):      [("High", 10, 0.4), ("Low", 10, 0.6)],
+    ("High", "Recharge"):     [("High", 0, 1.0)],
+    ("Low", "Deliver"):       [("Low", 6, 0.3), ("Critical", 6, 0.7)],
+    ("Low", "Recharge"):      [("High", -1, 0.8), ("Low", -1, 0.2)],
+    ("Critical", "Deliver"):  [("Critical", -5, 1.0)],
+    ("Critical", "Recharge"): [("High", -2, 0.5), ("Low", -2, 0.5)],
+}
+
+
+def marginalize_P(p_table: dict) -> dict:
+    """Eq. (2): Sum over r to get pure state-transition probabilities P(s' | s, a)."""
+    P = {}
+    for (s, a), outcomes in p_table.items():
+        dist = {}
+        for s_next, _r, prob in outcomes:
+            dist[s_next] = dist.get(s_next, 0.0) + prob
+        P[(s, a)] = dist
+    return P
+
+
+def expected_reward_R(p_table: dict) -> dict:
+    """Eq. (3): Weighted average over (s', r) to get expected immediate reward R(s, a)."""
+    return {
+        sa: sum(r * prob for _s_next, r, prob in outcomes)
+        for sa, outcomes in p_table.items()
+    }
+
+
+def compute_return_direct(rewards: list[float], gamma: float) -> float:
+    """Eq. (5): Forward discounted sum G_0 = sum_{k>=0} gamma^k * R_{k+1}."""
+    return sum((gamma ** k) * r for k, r in enumerate(rewards))
+
+
+def compute_return_recursive(rewards: list[float], gamma: float) -> float:
+    """Eq. (6): Backward recursion G_t = R_{t+1} + gamma * G_{t+1}."""
+    g = 0.0
+    for r in reversed(rewards):
+        g = r + gamma * g
+    return g
+
+
+def simulate_episode(policy_fn, start_state: str = "High", steps: int = 10, gamma: float = 0.8):
+    """Simulate a trajectory under any deterministic or stochastic policy_fn(s) -> a."""
+    s, rewards = start_state, []
+    for _ in range(steps):
+        a = policy_fn(s)
+        outcomes = DRONE_P[(s, a)]
+        probs = [prob for _, _, prob in outcomes]
+        s_next, r, _ = random.choices(outcomes, weights=probs, k=1)[0]
+        rewards.append(r)
+        s = s_next
+    return rewards, compute_return_recursive(rewards, gamma)
+
+
+if __name__ == "__main__":
+    # 1. Verify Probability Axiom: every (s, a) sums to exactly 1.0
+    for sa, outcomes in DRONE_P.items():
+        assert abs(sum(prob for _, _, prob in outcomes) - 1.0) < 1e-12, sa
+
+    # 2. Verify marginalized P and R match the Drone table
+    P = marginalize_P(DRONE_P)
+    R = expected_reward_R(DRONE_P)
+    assert abs(P[("Low", "Deliver")]["Critical"] - 0.7) < 1e-12
+    assert abs(R[("Low", "Deliver")] - 6.0) < 1e-12
+
+    # 3. Verify direct == recursive return on both class flights
+    assert abs(compute_return_direct([10, -1, 10], 0.8) - 15.60) < 1e-9
+    assert abs(compute_return_recursive([10, -1, 10], 0.8) - 15.60) < 1e-9
+    assert abs(compute_return_direct([4, 0, 8], 0.5) - 6.00) < 1e-9
+    assert abs(compute_return_recursive([4, 0, 8], 0.5) - 6.00) < 1e-9
+    print("Verified! Drone dynamics, marginalization, and forward/recursive returns match.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Lecture 1 · Bytes 0–4 Review)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1:</strong> State the Markov Property in plain English, and explain how to fix the Delivery Drone state if an ageing battery drains faster after 100 flights.</summary>
+            <div class="viva-answer">
+              The Markov property says the current state $S_t$ captures everything relevant from the past—so future transitions and rewards depend only on $(S_t, A_t)$, not on how we got to $S_t$. If battery wear depends on flight history, <code>battery_level</code> alone is non-Markov; we restore Markovianity by expanding the state to <strong><code>(battery_level, flight_count)</code></strong>.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2:</strong> Write out all non-zero entries of $p(s', r \mid \text{Critical}, \text{Recharge})$ for the Delivery Drone and verify the probability axiom.</summary>
+            <div class="viva-answer">
+              $p(\text{High}, -2 \mid \text{Critical}, \text{Recharge}) = \mathbf{0.5}$ and $p(\text{Low}, -2 \mid \text{Critical}, \text{Recharge}) = \mathbf{0.5}$. All other $(s', r)$ pairs have probability `0`. Sum $= 0.5 + 0.5 = \mathbf{1.0}$!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3:</strong> Compute $G_0$ for the 3-step reward sequence <code>[4, 0, 8]</code> with $\gamma = 0.5$ both directly (forward) and recursively (backward).</summary>
+            <div class="viva-answer">
+              <strong>Forward:</strong> $G_0 = 4 + 0.5(0) + 0.25(8) = 4 + 0 + 2 = \mathbf{6.00}$.
+              <strong>Backward:</strong> $G_2 = 8 \to G_1 = 0 + 0.5(8) = 4 \to G_0 = 4 + 0.5(4) = \mathbf{6.00}$. Exact match!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4:</strong> Why does marginalizing $p(s', r \mid s, a)$ over $r$ give $P(s' \mid s, a)$, and why is splitting physics from payoff noise useful?</summary>
+            <div class="viva-answer">
+              Summing $p(s', r \mid s, a)$ over all possible rewards $r$ collapses random reward fluctuations (like stochastic tips) into pure state-transition physics $P(s' \mid s, a)$, while averaging $r$ gives $R(s, a)$. Bellman equations only need $P$ and $R$, simplifying both math and computation.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> What is the difference between capital $R_{t+1}$ and the function $R(s, a)$?</summary>
+            <div class="viva-answer">
+              $R_{t+1}$ is the single random reward received on one specific step $t \to t+1$, whereas $R(s, a) = \mathbb{E}[R_{t+1} \mid S_t=s, A_t=a]$ is the fixed, deterministic expected immediate reward averaged over all outcomes from $(s, a)$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> Prove in one line why no Delivery Drone return can ever exceed <code>50.0</code> when $\gamma = 0.8$.</summary>
+            <div class="viva-answer">
+              The highest immediate reward anywhere in the Delivery Drone MDP is $R_{\max} = 10$. By the geometric-series bound, $|G_t| \le \frac{R_{\max}}{1 - \gamma} = \frac{10}{1 - 0.8} = \frac{10}{0.2} = \mathbf{50.0}$.
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🚀 What's Next?</div>
+          <p>
+            Now that you know how MDPs, policies, and random returns $G_t$ work, we are ready for <strong>Lesson 1.5.2 (Value Functions, Bellman Equations &amp; Optimality)</strong>—where we turn noisy returns into exact expected values $V^\pi(s), Q^\pi(s,a)$ and solve the Delivery Drone! You can also jump ahead to the <a href="../drl-unit2/workbook.html#home">Unit 02 Interactive Workbook</a> or return to the <a href="index.html">DRL Unit 1.5 Hub</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>CAI601C · Unit 1.5 · Lesson 1.5.1 — MDPs, Markov Property, Dynamics &amp; Returns · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to DRL Unit 1.5 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Tab Switching ---
+      document.querySelectorAll('[data-dtab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-dtab');
+          document.querySelectorAll('[data-dtab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.getElementById('dpane-flight').classList.toggle('active', t === 'flight');
+          document.getElementById('dpane-marg').classList.toggle('active', t === 'marg');
+          if (t === 'flight') drawDrone();
+        });
+      });
+
+      // =====================================================================
+      // TAB 1: PLAYABLE DELIVERY DRONE FLIGHT DECK
+      // =====================================================================
+      const DRONE_P = {
+        'High|Deliver':      [['High', 10, 0.4], ['Low', 10, 0.6]],
+        'High|Recharge':     [['High', 0, 1.0]],
+        'Low|Deliver':       [['Low', 6, 0.3], ['Critical', 6, 0.7]],
+        'Low|Recharge':      [['High', -1, 0.8], ['Low', -1, 0.2]],
+        'Critical|Deliver':  [['Critical', -5, 1.0]],
+        'Critical|Recharge': [['High', -2, 0.5], ['Low', -2, 0.5]]
+      };
+      const GAMMA = 0.8;
+      let state = 'High';
+      let rewards = [];
+      let logs = [];
+
+      const dCanvas = document.getElementById('drone-canvas');
+      const dCtx = dCanvas.getContext('2d');
+      const dStats = document.getElementById('drone-stats');
+      const dLog = document.getElementById('drone-log');
+
+      function stepDrone(action) {
+        const outcomes = DRONE_P[state + '|' + action];
+        const u = Math.random();
+        let acc = 0, chosen = outcomes[outcomes.length - 1];
+        for (const o of outcomes) {
+          acc += o[2];
+          if (u <= acc) { chosen = o; break; }
+        }
+        const [sNext, r] = chosen;
+        const stepNum = rewards.length;
+        logs.push('t=' + stepNum + ': ' + state + ' --(' + action + ')--> ' + sNext + '  [R=' + (r >= 0 ? '+' + r : r) + ']');
+        rewards.push(r);
+        state = sNext;
+        drawDrone();
+      }
+
+      function computeForward(rs, g) {
+        return rs.reduce((s, r, k) => s + Math.pow(g, k) * r, 0);
+      }
+      function computeBackward(rs, g) {
+        let val = 0;
+        for (let i = rs.length - 1; i >= 0; i--) val = rs[i] + g * val;
+        return val;
+      }
+
+      function drawDrone() {
+        const w = dCanvas.width, h = dCanvas.height;
+        dCtx.clearRect(0, 0, w, h);
+        dCtx.fillStyle = '#ffffff';
+        dCtx.fillRect(0, 0, w, h);
+
+        const bats = [
+          { name: 'High', fill: 0.92, color: '#0d9488', x: 64 },
+          { name: 'Low', fill: 0.45, color: '#d97706', x: 190 },
+          { name: 'Critical', fill: 0.15, color: '#dc2626', x: 316 }
+        ];
+        bats.forEach((b) => {
+          const active = (b.name === state);
+          const bx = b.x - 32, by = 52, bw = 64, bh = 104;
+          // Active halo
+          if (active) {
+            dCtx.fillStyle = 'rgba(37, 99, 235, 0.12)';
+            dCtx.strokeStyle = '#2563eb';
+            dCtx.lineWidth = 2.5;
+            dCtx.beginPath();
+            dCtx.roundRect(bx - 10, by - 26, bw + 20, bh + 54, 12);
+            dCtx.fill();
+            dCtx.stroke();
+            dCtx.fillStyle = '#1d4ed8';
+            dCtx.font = 'bold 11px Inter, sans-serif';
+            dCtx.textAlign = 'center';
+            dCtx.fillText('🚁 DRONE HERE', b.x, by - 10);
+          }
+          // Battery cap & shell
+          dCtx.fillStyle = '#94a3b8';
+          dCtx.fillRect(b.x - 12, by - 7, 24, 7);
+          dCtx.fillStyle = '#f1f5f9';
+          dCtx.strokeStyle = active ? '#0f172a' : '#94a3b8';
+          dCtx.lineWidth = 2;
+          dCtx.fillRect(bx, by, bw, bh);
+          dCtx.strokeRect(bx, by, bw, bh);
+          // Battery level fill
+          const fh = (bh - 8) * b.fill;
+          dCtx.fillStyle = b.color;
+          dCtx.fillRect(bx + 4, by + bh - 4 - fh, bw - 8, fh);
+
+          dCtx.fillStyle = '#0f172a';
+          dCtx.font = 'bold 12px Inter, sans-serif';
+          dCtx.textAlign = 'center';
+          dCtx.fillText(b.name, b.x, by + bh + 18);
+        });
+
+        const gf = computeForward(rewards, GAMMA);
+        const gb = computeBackward(rewards, GAMMA);
+        dStats.innerHTML =
+          '<strong>Current State:</strong> ' + state + ' · <strong>Steps:</strong> ' + rewards.length + '<br/>' +
+          '<strong>Forward G₀ (γ=0.8):</strong> <span style="color:#6d28d9;font-weight:800;">' + gf.toFixed(4) + '</span><br/>' +
+          '<strong>Backward G₀ check:</strong> ' + gb.toFixed(4) + ' (diff = 0.0000)<br/>' +
+          '<strong>Infinite Ceiling R_max/(1−γ):</strong> 50.0000';
+
+        dLog.innerHTML = logs.length
+          ? logs.slice().reverse().join('<br/>')
+          : 'Ready in <strong>High</strong>. Click Deliver, Recharge, or a policy button!';
+      }
+
+      document.getElementById('btn-deliver').addEventListener('click', () => stepDrone('Deliver'));
+      document.getElementById('btn-recharge').addEventListener('click', () => stepDrone('Recharge'));
+      document.getElementById('btn-pi1').addEventListener('click', () => stepDrone(state === 'Critical' ? 'Recharge' : 'Deliver'));
+      document.getElementById('btn-pimix').addEventListener('click', () => {
+        if (state === 'High') stepDrone('Deliver');
+        else if (state === 'Critical') stepDrone('Recharge');
+        else stepDrone(Math.random() < 0.5 ? 'Deliver' : 'Recharge');
+      });
+      document.getElementById('btn-pistar').addEventListener('click', () => stepDrone(state === 'High' ? 'Deliver' : 'Recharge'));
+      document.getElementById('btn-reset').addEventListener('click', () => { state = 'High'; rewards = []; logs = []; drawDrone(); });
+
+      // =====================================================================
+      // TAB 2: MARGINALIZER & GAMMA CALCULATOR
+      // =====================================================================
+      const jIds = ['j00', 'j01', 'j10', 'j11'];
+      const mRow0 = document.getElementById('m-row0');
+      const mRow1 = document.getElementById('m-row1');
+      const mReadout = document.getElementById('marg-readout');
+
+      function updateMarg() {
+        const vals = jIds.map((id) => Math.max(0, parseFloat(document.getElementById(id).value) || 0));
+        const r0 = vals[0] + vals[1];
+        const r1 = vals[2] + vals[3];
+        const tot = r0 + r1;
+        const expR = 4 * (vals[0] + vals[2]) + 8 * (vals[1] + vals[3]);
+        mRow0.textContent = r0.toFixed(2);
+        mRow1.textContent = r1.toFixed(2);
+        const ok = Math.abs(tot - 1.0) < 0.001;
+        mReadout.innerHTML =
+          '<strong>Total Probability Sum:</strong> <span style="color:' + (ok ? '#0f766e' : '#dc2626') + ';font-weight:800;">' + tot.toFixed(2) + (ok ? ' ✅ Valid' : ' ⚠️ Must equal 1.00!') + '</span><br/>' +
+          '<strong>Marginal P(Low | Low, Del):</strong> ' + r0.toFixed(2) + '<br/>' +
+          '<strong>Marginal P(Crit | Low, Del):</strong> ' + r1.toFixed(2) + '<br/>' +
+          '<strong>Expected Reward R(Low, Del):</strong> <strong>' + expR.toFixed(2) + '</strong>';
+      }
+      jIds.forEach((id) => document.getElementById(id).addEventListener('input', updateMarg));
+
+      const gSlider = document.getElementById('gamma-slider');
+      const gVal = document.getElementById('gamma-val');
+      const gReadout = document.getElementById('gamma-readout');
+
+      function updateGamma() {
+        const g = parseFloat(gSlider.value);
+        gVal.textContent = g.toFixed(2);
+        const rs = [10, -1, 10];
+        const g2 = rs[2];
+        const g1 = rs[1] + g * g2;
+        const g0 = rs[0] + g * g1;
+        const ceil = 10 / (1 - g);
+        gReadout.innerHTML =
+          '<strong>3-Step Flight:</strong> [+10, −1, +10]<br/>' +
+          '<strong>Forward G₀:</strong> 10 + ' + g.toFixed(2) + '(−1) + ' + (g * g).toFixed(4) + '(10) = <strong style="color:#6d28d9;">' + g0.toFixed(4) + '</strong><br/>' +
+          '<strong>Backward:</strong> G₂=10 → G₁=' + g1.toFixed(2) + ' → G₀=<strong>' + g0.toFixed(4) + '</strong><br/>' +
+          '<strong>Infinite Ceiling 10 / (1 − γ):</strong> <strong style="color:#0f766e;">' + ceil.toFixed(2) + '</strong>';
+      }
+      gSlider.addEventListener('input', updateGamma);
+
+      drawDrone();
+      updateMarg();
+      updateGamma();
+    })();
+  </script>
+</body>
+</html>

@@ -57,6 +57,7 @@
   --sp-from: #9f1239; --sp-to: #d97706; --sp-tint: rgba(159, 18, 57, 0.16); --sp-border: rgba(251, 113, 133, 0.32);
   --drl-from: #059669; --drl-to: #0284c7; --drl-tint: rgba(5, 150, 105, 0.15); --drl-border: rgba(16, 185, 129, 0.32);
   --drl1-from: #0d9488; --drl1-to: #0284c7; --drl1-tint: rgba(13, 148, 136, 0.15); --drl1-border: rgba(45, 212, 191, 0.32);
+  --drl15-from: #0891b2; --drl15-to: #4f46e5; --drl15-tint: rgba(8, 145, 178, 0.15); --drl15-border: rgba(34, 211, 238, 0.32);
   --drl2-from: #2563eb; --drl2-to: #7c3aed; --drl2-tint: rgba(37, 99, 235, 0.15); --drl2-border: rgba(96, 165, 250, 0.32);
   --drl3-from: #d97706; --drl3-to: #ea580c; --drl3-tint: rgba(217, 119, 6, 0.15); --drl3-border: rgba(251, 191, 36, 0.32);
   --drl4-from: #7c3aed; --drl4-to: #db2777; --drl4-tint: rgba(124, 58, 237, 0.15); --drl4-border: rgba(192, 132, 252, 0.32);
@@ -129,6 +130,7 @@
   --sp-tint: #fff1f2; --sp-border: #fecdd3;
   --drl-tint: #ecfdf5; --drl-border: #a7f3d0;
   --drl1-tint: #f0fdfa; --drl1-border: #99f6e4;
+  --drl15-tint: #ecfeff; --drl15-border: #a5f3fc;
   --drl2-tint: #eff6ff; --drl2-border: #bfdbfe;
   --drl3-tint: #fffbeb; --drl3-border: #fde68a;
   --drl4-tint: #faf5ff; --drl4-border: #e9d5ff;
@@ -145,6 +147,7 @@
 .theme-special-papers, [data-unit="special-papers"] { --unit-from: var(--sp-from); --unit-to: var(--sp-to); --unit-tint: var(--sp-tint); --unit-border: var(--sp-border); }
 .theme-drl, [data-unit="drl"] { --unit-from: var(--drl-from); --unit-to: var(--drl-to); --unit-tint: var(--drl-tint); --unit-border: var(--drl-border); }
 .theme-drl-unit1, [data-unit="drl-unit1"] { --unit-from: var(--drl1-from); --unit-to: var(--drl1-to); --unit-tint: var(--drl1-tint); --unit-border: var(--drl1-border); }
+.theme-drl-unit1-5, [data-unit="drl-unit1-5"] { --unit-from: var(--drl15-from); --unit-to: var(--drl15-to); --unit-tint: var(--drl15-tint); --unit-border: var(--drl15-border); }
 .theme-drl-unit2, [data-unit="drl-unit2"] { --unit-from: var(--drl2-from); --unit-to: var(--drl2-to); --unit-tint: var(--drl2-tint); --unit-border: var(--drl2-border); }
 .theme-drl-unit3, [data-unit="drl-unit3"] { --unit-from: var(--drl3-from); --unit-to: var(--drl3-to); --unit-tint: var(--drl3-tint); --unit-border: var(--drl3-border); }
 .theme-drl-unit4, [data-unit="drl-unit4"] { --unit-from: var(--drl4-from); --unit-to: var(--drl4-to); --unit-tint: var(--drl4-tint); --unit-border: var(--drl4-border); }
