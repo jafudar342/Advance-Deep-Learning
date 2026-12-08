@@ -14,14 +14,24 @@
   'use strict';
 
   /* ========================================================================
-     1. Persistent 3-Theme Engine (Obsidian Dark · Daylight · Night City 2077)
+     1. Persistent 4-Theme Engine (Obsidian · Daylight · 2077 · Modern Warfare)
      ======================================================================== */
   const THEME_KEY = 'jdn-theme';
-  const THEMES = ['dark', 'light', 'cyberpunk'];
+  const THEMES = ['dark', 'light', 'cyberpunk', 'mw'];
+  const MW_RETICLE_SVG =
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">' +
+      '<circle cx="8" cy="8" r="5" />' +
+      '<line x1="8" y1="1.2" x2="8" y2="4.2" />' +
+      '<line x1="8" y1="11.8" x2="8" y2="14.8" />' +
+      '<line x1="1.2" y1="8" x2="4.2" y2="8" />' +
+      '<line x1="11.8" y1="8" x2="14.8" y2="8" />' +
+      '<circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />' +
+    '</svg>';
   const THEME_META = {
-    dark:      { idx: 0, icon: '🌙', label: 'Obsidian Dark',   toast: '// OBSIDIAN DARK' },
-    light:     { idx: 1, icon: '☀️', label: 'Daylight Light',  toast: '// DAYLIGHT MODE' },
-    cyberpunk: { idx: 2, icon: '⚡', label: 'Night City 2077', toast: '// NETLINK: NIGHT CITY 2077' }
+    dark:      { idx: 0, icon: '🌙',           label: 'Obsidian Dark',          toast: '// OBSIDIAN DARK' },
+    light:     { idx: 1, icon: '☀️',           label: 'Daylight Light',         toast: '// DAYLIGHT MODE' },
+    cyberpunk: { idx: 2, icon: '⚡',           label: 'Night City 2077',        toast: '// NETLINK: NIGHT CITY 2077' },
+    mw:        { idx: 3, icon: MW_RETICLE_SVG, label: 'Modern Warfare (TF-141)', toast: '// BRAVO SIX, GOING DARK · TF-141' }
   };
 
   let hudToastEl = null;
@@ -58,6 +68,17 @@
     window.setTimeout(() => {
       if (fx.parentNode) fx.parentNode.removeChild(fx);
     }, 340);
+  }
+
+  function triggerMwNvg() {
+    if (!document.body) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const fx = document.createElement('div');
+    fx.className = 'mw-nvg-flash';
+    document.body.appendChild(fx);
+    window.setTimeout(() => {
+      if (fx.parentNode) fx.parentNode.removeChild(fx);
+    }, 380);
   }
 
   function commitThemeDOM(resolved) {
@@ -101,6 +122,7 @@
 
     if (options.interactive) {
       if (resolved === 'cyberpunk' && prev !== 'cyberpunk') triggerCyberGlitch();
+      if (resolved === 'mw' && prev !== 'mw') triggerMwNvg();
       showThemeToast(resolved);
     }
   }
@@ -265,9 +287,10 @@
     const closeBtn = backdrop.querySelector('.search-modal-close');
 
     const THEME_COMMANDS = [
-      { theme: 'dark',      title: '🌙 Switch Theme: Obsidian Dark',   meta: 'Theme Action · Alt+T', tags: 'theme dark obsidian mode switch appearance' },
-      { theme: 'light',     title: '☀️ Switch Theme: Daylight Light',  meta: 'Theme Action · Alt+T', tags: 'theme light daylight bright mode switch appearance' },
-      { theme: 'cyberpunk', title: '⚡ Switch Theme: Night City 2077', meta: 'Theme Action · Alt+T', tags: 'theme cyberpunk 2077 neon night city yellow cyan mode switch appearance' }
+      { theme: 'dark',      title: '🌙 Switch Theme: Obsidian Dark',           meta: 'Theme Action · Alt+T', tags: 'theme dark obsidian mode switch appearance' },
+      { theme: 'light',     title: '☀️ Switch Theme: Daylight Light',          meta: 'Theme Action · Alt+T', tags: 'theme light daylight bright mode switch appearance' },
+      { theme: 'cyberpunk', title: '⚡ Switch Theme: Night City 2077',         meta: 'Theme Action · Alt+T', tags: 'theme cyberpunk 2077 neon night city yellow cyan mode switch appearance' },
+      { theme: 'mw',        title: '◎ Switch Theme: Modern Warfare (TF-141)', meta: 'Theme Action · Alt+T', tags: 'theme cod call of duty modern warfare mw tactical nvg 141 bravo six green mode switch appearance' }
     ];
 
     function renderResults(q) {

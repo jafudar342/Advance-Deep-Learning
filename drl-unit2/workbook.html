@@ -15,7 +15,7 @@
    COLOUR and TYPE: each chapter owns a two-colour gradient; amber sticky notes; Lexend, system fallback offline.
    LAYOUT: contents screen first; a chapter fills the screen with a slim sticky bar in that chapter's colours. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1220);--ink:light-dark(#15171c,#e9ebf5);--mut:light-dark(#5a6070,#a4abc2);--card:light-dark(#f2f4fb,#181c2e);--line:light-dark(#dde1ee,#2a3050);--blue:light-dark(#2340d8,#8aa0ff);--coral:light-dark(#e2461f,#ff8a6a);--hi:light-dark(#0f8f87,#4fd1c5);--lo:light-dark(#c77a00,#ffc04d);--cr:light-dark(#d01f3c,#ff6b81)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}:root[data-theme=cyberpunk]{color-scheme:dark;--bg:#07080f;--ink:#eef4ff;--mut:#8ba5c9;--card:#0e1124;--line:#00f0ff44;--blue:#00f0ff;--coral:#fcee0a;--hi:#00ff9f;--lo:#fcee0a;--cr:#ff003c}:root[data-theme=cyberpunk] .hero,:root[data-theme=cyberpunk] .bar{background:linear-gradient(125deg,#07080f 0%,#121735 55%,#1f1136 100%)!important;border-bottom:1px solid #00f0ff66}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}:root[data-theme=cyberpunk]{color-scheme:dark;--bg:#07080f;--ink:#eef4ff;--mut:#8ba5c9;--card:#0e1124;--line:#00f0ff44;--blue:#00f0ff;--coral:#fcee0a;--hi:#00ff9f;--lo:#fcee0a;--cr:#ff003c}:root[data-theme=cyberpunk] .hero,:root[data-theme=cyberpunk] .bar{background:linear-gradient(125deg,#07080f 0%,#121735 55%,#1f1136 100%)!important;border-bottom:1px solid #00f0ff66}:root[data-theme=mw]{color-scheme:dark;--bg:#080b09;--ink:#e6efe8;--mut:#8ca393;--card:#0e1410;--line:#4ade8040;--blue:#4ade80;--coral:#f59e0b;--hi:#4ade80;--lo:#f59e0b;--cr:#ef4444}:root[data-theme=mw] .hero,:root[data-theme=mw] .bar{background:linear-gradient(125deg,#080b09 0%,#122016 55%,#18291d 100%)!important;border-bottom:1px solid #4ade8066}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:64px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Lexend,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -3086,8 +3086,8 @@ window.addEventListener('beforeprint',()=>{opened=[...document.querySelectorAll(
 window.addEventListener('afterprint',()=>{opened.forEach(d=>d.open=false);opened=[]});
 try{renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})}catch(e){}
 (function(){
-  var order=['dark','light','cyberpunk'];
-  var labels={dark:'🌙 Obsidian',light:'☀️ Light',cyberpunk:'⚡ 2077'};
+  var order=['dark','light','cyberpunk','mw'];
+  var labels={dark:'🌙 Obsidian',light:'☀️ Light',cyberpunk:'⚡ 2077',mw:'◎ TF-141'};
   function syncTheme(t){
     var m=order.indexOf(t)>=0?t:'dark';
     document.documentElement.dataset.theme=m;

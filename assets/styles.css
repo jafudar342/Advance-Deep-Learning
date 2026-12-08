@@ -1629,14 +1629,14 @@ details.viva-card summary {
 }
 
 /* ==========================================================================
-   3-Way Magnetic Theme Switcher (Obsidian Dark · Daylight · Night City 2077)
+   4-Way Magnetic Theme Switcher (Obsidian · Daylight · 2077 · Modern Warfare)
    ========================================================================== */
 .theme-switcher {
   position: relative;
   display: inline-grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   align-items: center;
-  width: 98px;
+  width: 124px;
   height: 34px;
   padding: 3px;
   border-radius: 999px;
@@ -1647,11 +1647,15 @@ details.viva-card summary {
   user-select: none;
 }
 
+@media (max-width: 640px) {
+  .theme-switcher { width: 112px; }
+}
+
 .theme-thumb {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: calc((100% - 6px) / 3);
+  width: calc((100% - 6px) / 4);
   height: calc(100% - 6px);
   border-radius: 999px;
   pointer-events: none;
@@ -1677,6 +1681,12 @@ details.viva-card summary {
   transform: translateX(200%);
   background: #fcee0a;
   box-shadow: 0 0 0 1px #00f0ff, 0 0 14px rgba(0, 240, 255, 0.68), 0 0 20px rgba(252, 238, 10, 0.45);
+}
+
+.theme-switcher[data-active-idx="3"] .theme-thumb {
+  transform: translateX(300%);
+  background: #4ade80;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.60), 0 0 0 1px rgba(74, 222, 128, 0.85);
 }
 
 .theme-pick-btn {
@@ -1705,6 +1715,10 @@ details.viva-card summary {
   color: #07080f;
   text-shadow: none;
   font-weight: 800;
+}
+.theme-switcher[data-active-idx="3"] .theme-pick-btn[data-theme-pick="mw"] {
+  color: #060a07;
+  text-shadow: none;
 }
 
 /* ==========================================================================
@@ -2021,6 +2035,264 @@ details.viva-card summary {
   outline-offset: 2px;
 }
 
+/* ==========================================================================
+   CALL OF DUTY: MODERN WARFARE THEME ([data-theme="mw"] — Task Force 141)
+   ========================================================================== */
+.mw-nvg-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(74, 222, 128, 0.34) 0%, rgba(22, 101, 52, 0.22) 48%, rgba(6, 10, 7, 0.65) 100%),
+    linear-gradient(180deg, transparent 48%, rgba(74, 222, 128, 0.45) 50%, transparent 52%);
+  animation: jdn-mw-nvg 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes jdn-mw-nvg {
+  0%   { opacity: 0.95; transform: scale(0.92); filter: brightness(1.45); }
+  45%  { opacity: 0.55; transform: scale(1.02); filter: brightness(1.1); }
+  100% { opacity: 0;    transform: scale(1);    filter: brightness(1); }
+}
+
+.theme-hud-toast[data-toast-theme="mw"] {
+  background: #080b09;
+  color: #4ade80;
+  border: 1px solid #4ade80;
+  border-radius: 4px;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 20px rgba(74, 222, 128, 0.28), 0 8px 24px rgba(0, 0, 0, 0.65);
+}
+
+[data-theme="mw"] {
+  color-scheme: dark;
+  --bg: #080b09;
+  --bg-page: #080b09;
+  --bg-surface: rgba(14, 20, 16, 0.94);
+  --bg-surface-solid: #0e1410;
+  --bg-elevated: #131c16;
+  --bg-subtle: rgba(74, 222, 128, 0.06);
+  --bg-hover: rgba(74, 222, 128, 0.12);
+  --bg-code: #060a07;
+  --bg-code-inline: rgba(74, 222, 128, 0.13);
+  --ink-code-inline: #4ade80;
+
+  --ink-main: #e6efe8;
+  --ink-primary: #e6efe8;
+  --ink-secondary: #c5d6c9;
+  --ink-muted: #8ca393;
+
+  --border: rgba(74, 222, 128, 0.20);
+  --border-light: rgba(74, 222, 128, 0.16);
+  --border-strong: rgba(74, 222, 128, 0.34);
+
+  --accent-indigo: #4ade80;
+  --accent-violet: #f59e0b;
+  --accent-teal: #4ade80;
+  --accent-cyan: #4ade80;
+  --accent-amber: #f59e0b;
+  --accent-rose: #ef4444;
+  --accent-emerald: #4ade80;
+
+  --stroke-numeral: rgba(74, 222, 128, 0.34);
+  --glyph-color: rgba(74, 222, 128, 0.08);
+  --nav-bg: rgba(8, 12, 9, 0.90);
+  --nav-shadow: 0 0 22px rgba(74, 222, 128, 0.14), 0 12px 32px rgba(0, 0, 0, 0.65);
+  --shadow-xs: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.48), 0 0 10px rgba(74, 222, 128, 0.08);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.58), 0 0 16px rgba(74, 222, 128, 0.10);
+  --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.68), 0 0 22px rgba(74, 222, 128, 0.12);
+
+  --stage-bg: #f8fafc;
+  --stage-ink: #0f172a;
+  --stage-border: rgba(74, 222, 128, 0.36);
+
+  /* Harmonized Task Force 141 Tactical Unit Tokens */
+  --u1-from: #4ade80; --u1-to: #16a34a; --u1-tint: rgba(74, 222, 128, 0.09); --u1-border: rgba(74, 222, 128, 0.32);
+  --u2-from: #4ade80; --u2-to: #0d9488; --u2-tint: rgba(74, 222, 128, 0.09); --u2-border: rgba(74, 222, 128, 0.34);
+  --u3-from: #f59e0b; --u3-to: #d97706; --u3-tint: rgba(245, 158, 11, 0.10); --u3-border: rgba(245, 158, 11, 0.36);
+  --u4-from: #22c55e; --u4-to: #15803d; --u4-tint: rgba(34, 197, 94, 0.09); --u4-border: rgba(74, 222, 128, 0.32);
+  --u5-from: #f59e0b; --u5-to: #4ade80; --u5-tint: rgba(245, 158, 11, 0.09); --u5-border: rgba(245, 158, 11, 0.34);
+  --sf-from: #4ade80; --sf-to: #f59e0b; --sf-tint: rgba(74, 222, 128, 0.09); --sf-border: rgba(74, 222, 128, 0.32);
+  --sp-from: #ef4444; --sp-to: #f59e0b; --sp-tint: rgba(239, 68, 68, 0.11); --sp-border: rgba(239, 68, 68, 0.36);
+  --drl-from: #4ade80; --drl-to: #22c55e; --drl-tint: rgba(74, 222, 128, 0.10); --drl-border: rgba(74, 222, 128, 0.35);
+  --drl1-from: #4ade80; --drl1-to: #0d9488; --drl1-tint: rgba(74, 222, 128, 0.09); --drl1-border: rgba(74, 222, 128, 0.34);
+  --drl15-from: #4ade80; --drl15-to: #f59e0b; --drl15-tint: rgba(74, 222, 128, 0.10); --drl15-border: rgba(74, 222, 128, 0.38);
+  --drl2-from: #22c55e; --drl2-to: #4ade80; --drl2-tint: rgba(74, 222, 128, 0.09); --drl2-border: rgba(74, 222, 128, 0.34);
+  --drl3-from: #f59e0b; --drl3-to: #ea580c; --drl3-tint: rgba(245, 158, 11, 0.10); --drl3-border: rgba(245, 158, 11, 0.36);
+  --drl4-from: #ef4444; --drl4-to: #f59e0b; --drl4-tint: rgba(239, 68, 68, 0.10); --drl4-border: rgba(239, 68, 68, 0.36);
+  --drl5-from: #4ade80; --drl5-to: #16a34a; --drl5-tint: rgba(74, 222, 128, 0.09); --drl5-border: rgba(74, 222, 128, 0.34);
+
+  --grad-emblem: linear-gradient(135deg, #4ade80 0%, #16a34a 60%, #f59e0b 100%);
+}
+
+/* Tactical coordinate grid background */
+[data-theme="mw"] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+  background-image:
+    linear-gradient(rgba(74, 222, 128, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74, 222, 128, 0.032) 1px, transparent 1px),
+    radial-gradient(ellipse 65% 42% at 20% 0%, rgba(74, 222, 128, 0.08), transparent 65%);
+  background-size: 40px 40px, 40px 40px, 100% 100%;
+}
+
+/* Subtle dark optical NVG edge vignette */
+[data-theme="mw"] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9000;
+  background: radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(2, 6, 3, 0.38) 100%);
+}
+
+/* Tactical Typography & Accents */
+[data-theme="mw"] h1,
+[data-theme="mw"] .chapter-header h1,
+[data-theme="mw"] .hub-header h1 {
+  color: #4ade80;
+  text-shadow: 0 0 14px rgba(74, 222, 128, 0.18);
+}
+
+[data-theme="mw"] h2,
+[data-theme="mw"] .chapter-section h2 {
+  color: #e6efe8;
+  border-bottom-color: rgba(74, 222, 128, 0.24);
+}
+
+[data-theme="mw"] h3,
+[data-theme="mw"] .callout-title {
+  color: #4ade80;
+}
+
+[data-theme="mw"] .eyebrow-pill,
+[data-theme="mw"] .meta-pill,
+[data-theme="mw"] .portal-badge {
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+[data-theme="mw"] .nav-emblem {
+  color: #060a07;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
+}
+
+[data-theme="mw"] .nav-link.active,
+[data-theme="mw"] .sim-tab-btn.active {
+  background: #4ade80;
+  color: #060a07;
+  border-color: #4ade80;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.32);
+}
+
+[data-theme="mw"] .reading-progress-bar {
+  background: linear-gradient(90deg, #4ade80, #22c55e, #f59e0b);
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+}
+
+/* Mil-Spec Targeting Corner Brackets (Pure CSS Layered Gradients — Zero Clipping!) */
+[data-theme="mw"] .unit-chapter-card,
+[data-theme="mw"] .bento-card,
+[data-theme="mw"] .portal-card,
+[data-theme="mw"] .sim-card,
+[data-theme="mw"] .callout,
+[data-theme="mw"] .warmup-card,
+[data-theme="mw"] .viva-card {
+  border-radius: 4px;
+  border-color: rgba(74, 222, 128, 0.28);
+  background-image:
+    linear-gradient(#4ade80, #4ade80), linear-gradient(#4ade80, #4ade80),
+    linear-gradient(#4ade80, #4ade80), linear-gradient(#4ade80, #4ade80),
+    linear-gradient(#4ade80, #4ade80), linear-gradient(#4ade80, #4ade80),
+    linear-gradient(#4ade80, #4ade80), linear-gradient(#4ade80, #4ade80);
+  background-repeat: no-repeat;
+  background-size:
+    10px 2px, 2px 10px,
+    10px 2px, 2px 10px,
+    10px 2px, 2px 10px,
+    10px 2px, 2px 10px;
+  background-position:
+    top left, top left,
+    top right, top right,
+    bottom left, bottom left,
+    bottom right, bottom right;
+}
+
+[data-theme="mw"] .unit-chapter-card:hover,
+[data-theme="mw"] .bento-card:hover,
+[data-theme="mw"] .portal-card:hover {
+  border-color: #4ade80;
+  box-shadow: 0 0 20px rgba(74, 222, 128, 0.18);
+}
+
+[data-theme="mw"] .callout.what-breaks {
+  border-left-color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.42);
+  background-color: rgba(239, 68, 68, 0.08);
+}
+[data-theme="mw"] .callout.what-breaks .callout-title { color: #f87171; }
+
+[data-theme="mw"] .callout.intuition-bridge {
+  border-left-color: #4ade80;
+  background-color: rgba(74, 222, 128, 0.07);
+}
+[data-theme="mw"] .callout.intuition-bridge .callout-title { color: #4ade80; }
+
+[data-theme="mw"] .callout.worked {
+  border-left-color: #f59e0b;
+  background-color: rgba(245, 158, 11, 0.07);
+}
+[data-theme="mw"] .callout.worked .callout-title { color: #fbbf24; }
+
+/* Math, Code Blocks, Tables & Paper Tables in MW Mode */
+[data-theme="mw"] .katex { color: #f0f8f2; }
+[data-theme="mw"] .code-block {
+  background: #060a07;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  border-radius: 4px;
+}
+[data-theme="mw"] .code-header {
+  background: rgba(74, 222, 128, 0.08);
+  border-bottom-color: rgba(74, 222, 128, 0.24);
+  color: #4ade80;
+}
+[data-theme="mw"] .copy-code-btn {
+  background: #4ade80;
+  color: #060a07;
+  border-color: #4ade80;
+  font-weight: 800;
+}
+[data-theme="mw"] table tbody tr:hover {
+  background: rgba(74, 222, 128, 0.07);
+}
+[data-theme="mw"] .table-scroll { background: var(--bg-elevated); border-color: var(--border); }
+[data-theme="mw"] .paper-table th { background: rgba(74, 222, 128, 0.11); color: #4ade80; border-bottom-color: rgba(74, 222, 128, 0.34); }
+[data-theme="mw"] .paper-table td { border-bottom-color: var(--border); color: var(--ink-secondary); }
+[data-theme="mw"] .sim-metric-box { background: var(--bg-subtle); border-color: var(--border-strong); }
+[data-theme="mw"] .sim-metric-box .k { color: #4ade80; }
+[data-theme="mw"] .sim-metric-box .v { color: #f59e0b; }
+[data-theme="mw"] .glossary-popover {
+  background: #060a07;
+  border: 1px solid #4ade80;
+  color: #e6efe8;
+  box-shadow: 0 0 20px rgba(74, 222, 128, 0.24);
+}
+[data-theme="mw"] .glossary-popover-title { color: #4ade80; }
+[data-theme="mw"] .status-pill.live,
+[data-theme="mw"] .stat-chip.is-live {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.10);
+}
+[data-theme="mw"] :focus-visible {
+  outline: 2px solid #4ade80;
+  outline-offset: 2px;
+}
+
 /* Reduced Motion Fallbacks */
 @media (prefers-reduced-motion: reduce) {
   .theme-thumb,
@@ -2029,8 +2301,10 @@ details.viva-card summary {
     transition: none !important;
   }
   ::view-transition-new(root),
-  .cyber-glitch-flash {
+  .cyber-glitch-flash,
+  .mw-nvg-flash {
     animation: none !important;
   }
 }
+
 
