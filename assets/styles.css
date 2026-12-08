@@ -1627,3 +1627,410 @@ details.viva-card summary {
   .portal-grid, .track-grid, .chapter-list-grid, .warmup-grid, .sim-grid, .bento-grid { grid-template-columns: 1fr; }
   .chapter-section, .chapter-header { padding: 1.4rem 1.25rem; }
 }
+
+/* ==========================================================================
+   3-Way Magnetic Theme Switcher (Obsidian Dark · Daylight · Night City 2077)
+   ========================================================================== */
+.theme-switcher {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  width: 98px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.theme-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  height: calc(100% - 6px);
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s ease, box-shadow 0.25s ease;
+  background: linear-gradient(135deg, #334155, #4f46e5);
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.45);
+}
+
+.theme-switcher[data-active-idx="0"] .theme-thumb {
+  transform: translateX(0%);
+  background: linear-gradient(135deg, #334155, #4f46e5);
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.45);
+}
+
+.theme-switcher[data-active-idx="1"] .theme-thumb {
+  transform: translateX(100%);
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  box-shadow: 0 0 11px rgba(245, 158, 11, 0.55);
+}
+
+.theme-switcher[data-active-idx="2"] .theme-thumb {
+  transform: translateX(200%);
+  background: #fcee0a;
+  box-shadow: 0 0 0 1px #00f0ff, 0 0 14px rgba(0, 240, 255, 0.68), 0 0 20px rgba(252, 238, 10, 0.45);
+}
+
+.theme-pick-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 999px;
+  transition: color 0.2s ease, transform 0.16s ease;
+}
+
+.theme-pick-btn:hover { color: var(--ink-main); transform: scale(1.1); }
+.theme-pick-btn:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
+.theme-pick-btn[aria-checked="true"] { color: #ffffff; }
+.theme-switcher[data-active-idx="2"] .theme-pick-btn[data-theme-pick="cyberpunk"] {
+  color: #07080f;
+  text-shadow: none;
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   View Transitions Circular Wipe, Cyber Glitch Flash & HUD Toast
+   ========================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) {
+  z-index: 9999;
+  animation: jdn-theme-wipe 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes jdn-theme-wipe {
+  from { clip-path: circle(0px at var(--tx, 50vw) var(--ty, 36px)); }
+  to { clip-path: circle(150vmax at var(--tx, 50vw) var(--ty, 36px)); }
+}
+
+.cyber-glitch-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 240, 255, 0.14) 0px,
+      rgba(0, 240, 255, 0.14) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    linear-gradient(90deg, rgba(255, 0, 60, 0.16), rgba(252, 238, 10, 0.12), rgba(0, 240, 255, 0.18));
+  animation: jdn-cyber-glitch 0.32s steps(4, end) forwards;
+}
+
+@keyframes jdn-cyber-glitch {
+  0%   { opacity: 0.95; transform: translateX(-6px) skewX(-2deg); clip-path: inset(12% 0 64% 0); }
+  35%  { opacity: 0.78; transform: translateX(7px) skewX(2deg);   clip-path: inset(48% 0 18% 0); }
+  70%  { opacity: 0.45; transform: translateX(-3px);              clip-path: inset(0 0 0 0); }
+  100% { opacity: 0;    transform: translateX(0);                 clip-path: inset(0 0 0 0); }
+}
+
+.theme-hud-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 14px);
+  z-index: 10001;
+  padding: 0.52rem 1.05rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(12, 16, 30, 0.94);
+  color: #f8fafc;
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.theme-hud-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.theme-hud-toast[data-toast-theme="light"] {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  border-color: #f59e0b;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+
+.theme-hud-toast[data-toast-theme="cyberpunk"] {
+  background: #07080f;
+  color: #fcee0a;
+  border: 1px solid #00f0ff;
+  border-radius: 4px;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  box-shadow: 0 0 22px rgba(0, 240, 255, 0.35), 0 0 12px rgba(252, 238, 10, 0.22);
+}
+
+/* ==========================================================================
+   CYBERPUNK 2077 THEME ([data-theme="cyberpunk"] — Night City Netlink Mode)
+   ========================================================================== */
+[data-theme="cyberpunk"] {
+  color-scheme: dark;
+  --bg: #07080f;
+  --bg-page: #07080f;
+  --bg-surface: rgba(13, 16, 33, 0.92);
+  --bg-surface-solid: #0d1021;
+  --bg-elevated: #131730;
+  --bg-subtle: rgba(0, 240, 255, 0.06);
+  --bg-hover: rgba(0, 240, 255, 0.12);
+  --bg-code: #090b18;
+  --bg-code-inline: rgba(0, 240, 255, 0.13);
+  --ink-code-inline: #00f0ff;
+
+  --ink-main: #eef4ff;
+  --ink-primary: #eef4ff;
+  --ink-secondary: #c9d9f0;
+  --ink-muted: #8ba5c9;
+
+  --border: rgba(0, 240, 255, 0.22);
+  --border-light: rgba(0, 240, 255, 0.18);
+  --border-strong: rgba(0, 240, 255, 0.42);
+
+  --accent-indigo: #00f0ff;
+  --accent-violet: #fcee0a;
+  --accent-teal: #00f0ff;
+  --accent-cyan: #00f0ff;
+  --accent-amber: #fcee0a;
+  --accent-rose: #ff003c;
+  --accent-emerald: #00ff9f;
+
+  --stroke-numeral: rgba(252, 238, 10, 0.38);
+  --glyph-color: rgba(0, 240, 255, 0.09);
+  --nav-bg: rgba(9, 11, 24, 0.88);
+  --nav-shadow: 0 0 28px rgba(0, 240, 255, 0.18), 0 12px 32px rgba(0, 0, 0, 0.65);
+  --shadow-xs: 0 2px 10px rgba(0, 240, 255, 0.10);
+  --shadow-sm: 0 6px 20px rgba(0, 0, 0, 0.48), 0 0 14px rgba(0, 240, 255, 0.10);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.60), 0 0 22px rgba(0, 240, 255, 0.14);
+  --shadow-lg: 0 20px 52px rgba(0, 0, 0, 0.72), 0 0 28px rgba(252, 238, 10, 0.14);
+
+  --stage-bg: #f8fafc;
+  --stage-ink: #0f172a;
+  --stage-border: rgba(0, 240, 255, 0.42);
+
+  /* Harmonized Night City Unit Tokens */
+  --u1-from: #00f0ff; --u1-to: #fcee0a; --u1-tint: rgba(0, 240, 255, 0.10); --u1-border: rgba(0, 240, 255, 0.40);
+  --u2-from: #00f0ff; --u2-to: #00ff9f; --u2-tint: rgba(0, 240, 255, 0.10); --u2-border: rgba(0, 240, 255, 0.42);
+  --u3-from: #ff003c; --u3-to: #fcee0a; --u3-tint: rgba(255, 0, 60, 0.12); --u3-border: rgba(255, 0, 60, 0.42);
+  --u4-from: #00ff9f; --u4-to: #00f0ff; --u4-tint: rgba(0, 255, 159, 0.10); --u4-border: rgba(0, 255, 159, 0.40);
+  --u5-from: #fcee0a; --u5-to: #ff003c; --u5-tint: rgba(252, 238, 10, 0.10); --u5-border: rgba(252, 238, 10, 0.42);
+  --sf-from: #00f0ff; --sf-to: #fcee0a; --sf-tint: rgba(0, 240, 255, 0.10); --sf-border: rgba(0, 240, 255, 0.40);
+  --sp-from: #ff003c; --sp-to: #fcee0a; --sp-tint: rgba(255, 0, 60, 0.12); --sp-border: rgba(255, 0, 60, 0.42);
+  --drl-from: #00ff9f; --drl-to: #00f0ff; --drl-tint: rgba(0, 255, 159, 0.10); --drl-border: rgba(0, 240, 255, 0.42);
+  --drl1-from: #00f0ff; --drl1-to: #00ff9f; --drl1-tint: rgba(0, 240, 255, 0.10); --drl1-border: rgba(0, 240, 255, 0.42);
+  --drl15-from: #fcee0a; --drl15-to: #00f0ff; --drl15-tint: rgba(0, 240, 255, 0.10); --drl15-border: rgba(252, 238, 10, 0.45);
+  --drl2-from: #00f0ff; --drl2-to: #fcee0a; --drl2-tint: rgba(0, 240, 255, 0.10); --drl2-border: rgba(0, 240, 255, 0.42);
+  --drl3-from: #fcee0a; --drl3-to: #ff003c; --drl3-tint: rgba(252, 238, 10, 0.10); --drl3-border: rgba(252, 238, 10, 0.42);
+  --drl4-from: #ff003c; --drl4-to: #00f0ff; --drl4-tint: rgba(255, 0, 60, 0.11); --drl4-border: rgba(255, 0, 60, 0.42);
+  --drl5-from: #00ff9f; --drl5-to: #fcee0a; --drl5-tint: rgba(0, 255, 159, 0.10); --drl5-border: rgba(0, 255, 159, 0.42);
+
+  --grad-emblem: linear-gradient(135deg, #fcee0a 0%, #00f0ff 60%, #ff003c 100%);
+}
+
+/* Faint cyber-grid background */
+[data-theme="cyberpunk"] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+    radial-gradient(ellipse 68% 45% at 15% 0%, rgba(0, 240, 255, 0.11), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 88% 10%, rgba(252, 238, 10, 0.07), transparent 65%);
+  background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100%;
+}
+
+/* Subtle CRT scanline sheen */
+[data-theme="cyberpunk"] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9000;
+  opacity: 0.04;
+  background: repeating-linear-gradient(
+    0deg,
+    #00f0ff 0px,
+    #00f0ff 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+/* Crisp Night City Typography & Links */
+[data-theme="cyberpunk"] h1,
+[data-theme="cyberpunk"] .chapter-header h1,
+[data-theme="cyberpunk"] .hub-header h1 {
+  color: #fcee0a;
+  text-shadow: 0 0 18px rgba(252, 238, 10, 0.22);
+}
+
+[data-theme="cyberpunk"] h2,
+[data-theme="cyberpunk"] .chapter-section h2 {
+  color: #eef4ff;
+  border-bottom-color: rgba(0, 240, 255, 0.28);
+}
+
+[data-theme="cyberpunk"] h3,
+[data-theme="cyberpunk"] .callout-title {
+  color: #00f0ff;
+}
+
+[data-theme="cyberpunk"] .nav-emblem {
+  color: #07080f;
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+}
+
+[data-theme="cyberpunk"] .nav-link.active,
+[data-theme="cyberpunk"] .sim-tab-btn.active {
+  background: #fcee0a;
+  color: #07080f;
+  border-color: #fcee0a;
+  box-shadow: 0 0 14px rgba(252, 238, 10, 0.38);
+}
+
+[data-theme="cyberpunk"] .reading-progress-bar {
+  background: linear-gradient(90deg, #fcee0a, #00f0ff, #ff003c);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.65);
+}
+
+/* Signature 45-degree Chamfered Corners on Cards & Callouts */
+[data-theme="cyberpunk"] .unit-chapter-card,
+[data-theme="cyberpunk"] .bento-card,
+[data-theme="cyberpunk"] .portal-card,
+[data-theme="cyberpunk"] .sim-card,
+[data-theme="cyberpunk"] .callout,
+[data-theme="cyberpunk"] .warmup-card,
+[data-theme="cyberpunk"] .viva-card {
+  border-radius: 4px;
+  border-color: rgba(0, 240, 255, 0.34);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+
+[data-theme="cyberpunk"] .unit-chapter-card:hover,
+[data-theme="cyberpunk"] .bento-card:hover,
+[data-theme="cyberpunk"] .portal-card:hover {
+  border-color: #fcee0a;
+  box-shadow: 0 0 24px rgba(0, 240, 255, 0.22), 0 0 12px rgba(252, 238, 10, 0.16);
+}
+
+[data-theme="cyberpunk"] .callout.what-breaks {
+  border-left-color: #ff003c;
+  border-color: rgba(255, 0, 60, 0.45);
+  background: rgba(255, 0, 60, 0.08);
+}
+
+[data-theme="cyberpunk"] .callout.what-breaks .callout-title {
+  color: #ff4d79;
+}
+
+[data-theme="cyberpunk"] .callout.intuition-bridge {
+  border-left-color: #00ff9f;
+  background: rgba(0, 255, 159, 0.07);
+}
+
+[data-theme="cyberpunk"] .callout.intuition-bridge .callout-title {
+  color: #00ff9f;
+}
+
+[data-theme="cyberpunk"] .callout.worked {
+  border-left-color: #fcee0a;
+  background: rgba(252, 238, 10, 0.06);
+}
+
+[data-theme="cyberpunk"] .callout.worked .callout-title {
+  color: #fcee0a;
+}
+
+/* Math, Code Blocks, Tables & Paper Tables in Night City Mode */
+[data-theme="cyberpunk"] .katex { color: #f4f7ff; }
+[data-theme="cyberpunk"] .code-block {
+  background: #090b18;
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.10);
+}
+[data-theme="cyberpunk"] .code-header {
+  background: rgba(0, 240, 255, 0.08);
+  border-bottom-color: rgba(0, 240, 255, 0.25);
+  color: #00f0ff;
+}
+[data-theme="cyberpunk"] .copy-code-btn {
+  background: #fcee0a;
+  color: #07080f;
+  border-color: #fcee0a;
+  font-weight: 800;
+}
+[data-theme="cyberpunk"] table tbody tr:hover {
+  background: rgba(0, 240, 255, 0.07);
+}
+[data-theme="cyberpunk"] .table-scroll { background: var(--bg-elevated); border-color: var(--border); }
+[data-theme="cyberpunk"] .paper-table th { background: rgba(0, 240, 255, 0.12); color: #fcee0a; border-bottom-color: rgba(0, 240, 255, 0.35); }
+[data-theme="cyberpunk"] .paper-table td { border-bottom-color: var(--border); color: var(--ink-secondary); }
+[data-theme="cyberpunk"] .sim-metric-box { background: var(--bg-subtle); border-color: var(--border-strong); }
+[data-theme="cyberpunk"] .sim-metric-box .k { color: #00f0ff; }
+[data-theme="cyberpunk"] .sim-metric-box .v { color: #fcee0a; }
+[data-theme="cyberpunk"] .glossary-popover {
+  background: #090b18;
+  border: 1px solid #00f0ff;
+  color: #eef4ff;
+  box-shadow: 0 0 22px rgba(0, 240, 255, 0.28);
+}
+[data-theme="cyberpunk"] .glossary-popover-title { color: #fcee0a; }
+[data-theme="cyberpunk"] .status-pill.live,
+[data-theme="cyberpunk"] .stat-chip.is-live {
+  color: #00ff9f;
+  border-color: rgba(0, 255, 159, 0.45);
+  background: rgba(0, 255, 159, 0.10);
+}
+[data-theme="cyberpunk"] :focus-visible {
+  outline: 2px solid #fcee0a;
+  outline-offset: 2px;
+}
+
+/* Reduced Motion Fallbacks */
+@media (prefers-reduced-motion: reduce) {
+  .theme-thumb,
+  .theme-pick-btn,
+  .theme-hud-toast {
+    transition: none !important;
+  }
+  ::view-transition-new(root),
+  .cyber-glitch-flash {
+    animation: none !important;
+  }
+}
+

@@ -14,25 +14,101 @@
   'use strict';
 
   /* ========================================================================
-     1. Persistent Dark / Light Theme Engine (Default: Dark)
+     1. Persistent 3-Theme Engine (Obsidian Dark · Daylight · Night City 2077)
      ======================================================================== */
   const THEME_KEY = 'jdn-theme';
+  const THEMES = ['dark', 'light', 'cyberpunk'];
+  const THEME_META = {
+    dark:      { idx: 0, icon: '🌙', label: 'Obsidian Dark',   toast: '// OBSIDIAN DARK' },
+    light:     { idx: 1, icon: '☀️', label: 'Daylight Light',  toast: '// DAYLIGHT MODE' },
+    cyberpunk: { idx: 2, icon: '⚡', label: 'Night City 2077', toast: '// NETLINK: NIGHT CITY 2077' }
+  };
 
-  function applyTheme(theme) {
-    const resolved = theme === 'light' ? 'light' : 'dark';
+  let hudToastEl = null;
+  let hudToastTimer = null;
+
+  function resolveTheme(theme) {
+    return THEMES.indexOf(theme) >= 0 ? theme : 'dark';
+  }
+
+  function showThemeToast(theme) {
+    if (!document.body) return;
+    if (!hudToastEl) {
+      hudToastEl = document.createElement('div');
+      hudToastEl.className = 'theme-hud-toast';
+      hudToastEl.setAttribute('role', 'status');
+      hudToastEl.setAttribute('aria-live', 'polite');
+      document.body.appendChild(hudToastEl);
+    }
+    hudToastEl.textContent = THEME_META[theme].toast;
+    hudToastEl.setAttribute('data-toast-theme', theme);
+    hudToastEl.classList.add('is-visible');
+    if (hudToastTimer) window.clearTimeout(hudToastTimer);
+    hudToastTimer = window.setTimeout(() => {
+      if (hudToastEl) hudToastEl.classList.remove('is-visible');
+    }, 1400);
+  }
+
+  function triggerCyberGlitch() {
+    if (!document.body) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const fx = document.createElement('div');
+    fx.className = 'cyber-glitch-flash';
+    document.body.appendChild(fx);
+    window.setTimeout(() => {
+      if (fx.parentNode) fx.parentNode.removeChild(fx);
+    }, 340);
+  }
+
+  function commitThemeDOM(resolved) {
     document.documentElement.setAttribute('data-theme', resolved);
     try {
       localStorage.setItem(THEME_KEY, resolved);
     } catch (_) {}
 
-    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
-      const isDark = resolved === 'dark';
-      btn.setAttribute('aria-label', isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
-      btn.setAttribute('title', isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
-      btn.innerHTML = isDark
-        ? '<span aria-hidden="true">☀️</span><span class="theme-btn-text">Light</span>'
-        : '<span aria-hidden="true">🌙</span><span class="theme-btn-text">Dark</span>';
+    const idx = THEME_META[resolved].idx;
+    document.querySelectorAll('.theme-switcher[data-theme-toggle]').forEach((sw) => {
+      sw.setAttribute('data-active-idx', String(idx));
+      sw.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+        const active = btn.getAttribute('data-theme-pick') === resolved;
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      });
     });
+
+    window.dispatchEvent(new CustomEvent('jdn-theme-change', { detail: { theme: resolved } }));
+  }
+
+  function applyTheme(theme, opts) {
+    const resolved = resolveTheme(theme);
+    const options = opts || {};
+    const prev = resolveTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (options.interactive) {
+      const tx = typeof options.x === 'number' ? options.x + 'px' : '50vw';
+      const ty = typeof options.y === 'number' ? options.y + 'px' : '36px';
+      document.documentElement.style.setProperty('--tx', tx);
+      document.documentElement.style.setProperty('--ty', ty);
+    }
+
+    if (options.interactive && !reduced && typeof document.startViewTransition === 'function' && resolved !== prev) {
+      document.startViewTransition(() => {
+        commitThemeDOM(resolved);
+      });
+    } else {
+      commitThemeDOM(resolved);
+    }
+
+    if (options.interactive) {
+      if (resolved === 'cyberpunk' && prev !== 'cyberpunk') triggerCyberGlitch();
+      showThemeToast(resolved);
+    }
+  }
+
+  function cycleTheme(coords) {
+    const cur = resolveTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+    const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+    applyTheme(next, { interactive: true, x: coords && coords.x, y: coords && coords.y });
   }
 
   function initThemeToggle() {
@@ -40,13 +116,50 @@
     try {
       saved = localStorage.getItem(THEME_KEY) || 'dark';
     } catch (_) {}
-    applyTheme(saved);
 
-    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme') || 'dark';
-        applyTheme(current === 'dark' ? 'light' : 'dark');
+    document.querySelectorAll('[data-theme-toggle]').forEach((el) => {
+      const switcher = document.createElement('div');
+      switcher.className = 'theme-switcher';
+      switcher.setAttribute('data-theme-toggle', '');
+      switcher.setAttribute('role', 'radiogroup');
+      switcher.setAttribute('aria-label', 'Color theme');
+      switcher.innerHTML =
+        '<span class="theme-thumb" aria-hidden="true"></span>' +
+        THEMES.map((t) =>
+          '<button type="button" class="theme-pick-btn" data-theme-pick="' + t + '" role="radio" aria-checked="false" aria-label="Switch to ' + THEME_META[t].label + '" title="' + THEME_META[t].label + ' (Alt+T)">' +
+            '<span aria-hidden="true">' + THEME_META[t].icon + '</span>' +
+          '</button>'
+        ).join('');
+
+      if (el.parentNode) el.parentNode.replaceChild(switcher, el);
+
+      switcher.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          const picked = btn.getAttribute('data-theme-pick');
+          const cur = resolveTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+          const rect = btn.getBoundingClientRect();
+          const x = e.clientX || (rect.left + rect.width / 2);
+          const y = e.clientY || (rect.top + rect.height / 2);
+          if (picked === cur) {
+            cycleTheme({ x, y });
+          } else {
+            applyTheme(picked, { interactive: true, x, y });
+          }
+        });
       });
+    });
+
+    applyTheme(saved, { interactive: false });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 't') {
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable)) {
+          return;
+        }
+        e.preventDefault();
+        cycleTheme();
+      }
     });
   }
 
@@ -151,19 +264,29 @@
     const resultsEl = backdrop.querySelector('.search-modal-results');
     const closeBtn = backdrop.querySelector('.search-modal-close');
 
+    const THEME_COMMANDS = [
+      { theme: 'dark',      title: '🌙 Switch Theme: Obsidian Dark',   meta: 'Theme Action · Alt+T', tags: 'theme dark obsidian mode switch appearance' },
+      { theme: 'light',     title: '☀️ Switch Theme: Daylight Light',  meta: 'Theme Action · Alt+T', tags: 'theme light daylight bright mode switch appearance' },
+      { theme: 'cyberpunk', title: '⚡ Switch Theme: Night City 2077', meta: 'Theme Action · Alt+T', tags: 'theme cyberpunk 2077 neon night city yellow cyan mode switch appearance' }
+    ];
+
     function renderResults(q) {
       const query = (q || '').trim().toLowerCase();
       const matches = CHAPTER_INDEX.filter((item) => {
         if (!query) return true;
         return (item.title + ' ' + item.unit + ' ' + item.tags).toLowerCase().includes(query);
       });
+      const themeMatches = THEME_COMMANDS.filter((cmd) => {
+        if (!query) return true;
+        return (cmd.title + ' ' + cmd.meta + ' ' + cmd.tags).toLowerCase().includes(query);
+      });
 
-      if (matches.length === 0) {
-        resultsEl.innerHTML = '<div style="padding:1.25rem;text-align:center;color:var(--ink-muted);font-size:0.9rem;">No matching chapters or papers found.</div>';
+      if (matches.length === 0 && themeMatches.length === 0) {
+        resultsEl.innerHTML = '<div style="padding:1.25rem;text-align:center;color:var(--ink-muted);font-size:0.9rem;">No matching chapters, papers, or actions found.</div>';
         return;
       }
 
-      resultsEl.innerHTML = matches.map((item) => {
+      const chapterHtml = matches.map((item) => {
         const badge = '<span class="search-result-badge ' + item.status + '">' + item.status + '</span>';
         const inner =
           '<div>' +
@@ -175,6 +298,28 @@
         }
         return '<div class="search-result-item is-planned">' + inner + '</div>';
       }).join('');
+
+      const curTheme = resolveTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+      const themeHtml = themeMatches.map((cmd) => {
+        const isActive = cmd.theme === curTheme;
+        const badge = '<span class="search-result-badge ' + (isActive ? 'live' : 'planned') + '">' + (isActive ? 'active' : 'theme') + '</span>';
+        return '<button type="button" class="search-result-item" data-cmd-theme="' + cmd.theme + '" style="width:100%;text-align:left;background:transparent;cursor:pointer;font-family:inherit;">' +
+          '<div>' +
+            '<span class="search-result-title">' + cmd.title + '</span>' +
+            '<span class="search-result-meta">' + cmd.meta + '</span>' +
+          '</div>' + badge +
+        '</button>';
+      }).join('');
+
+      resultsEl.innerHTML = chapterHtml + themeHtml;
+
+      resultsEl.querySelectorAll('[data-cmd-theme]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          const picked = btn.getAttribute('data-cmd-theme');
+          closeModal();
+          applyTheme(picked, { interactive: true, x: e.clientX || window.innerWidth / 2, y: e.clientY || 60 });
+        });
+      });
     }
 
     function openModal() {
