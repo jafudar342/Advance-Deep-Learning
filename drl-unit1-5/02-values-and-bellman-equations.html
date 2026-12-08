@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DRL Unit 1.5 · Lesson 1.5.2: Value Functions, Bellman Equations &amp; Optimality — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.81rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--unit-from), var(--unit-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .sim-light-panel {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.7rem;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-bottom: 0.65rem;
+    }
+    .bellman-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 0.9rem;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .bellman-split { grid-template-columns: 1fr; }
+    }
+    .sim-select {
+      padding: 0.32rem 0.55rem;
+      border-radius: 7px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.79rem;
+      font-weight: 600;
+    }
+    .mat-box {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      line-height: 1.55;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      color: #0f172a;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 0.24rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .pill-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .pill-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .pill-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .sim-canvas {
+      width: 100%;
+      max-width: 100%;
+      height: 220px;
+      display: block;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body class="theme-drl-unit1-5" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← DRL Unit 1.5</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../drl.html">Deep RL</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 1.5.2 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Expectations, $V^\pi$ &amp; $Q^\pi$</a></li>
+        <li><a href="#step-2">2. Bellman Expectation (Steps A–F)</a></li>
+        <li><a href="#step-3">3. $V^\pi \leftrightarrow Q^\pi$ &amp; Matrix Solve</a></li>
+        <li><a href="#step-4">4. Partial Order &amp; Bellman Optimality</a></li>
+        <li><a href="#step-5">5. Lecture 1 Quick-Ref &amp; Mental Model</a></li>
+        <li><a href="#step-6">6. Interactive Policy &amp; Backup Lab</a></li>
+        <li><a href="#step-7">7. Python Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">CAI601C · Unit 1.5 · Lesson 1.5.2</span>
+          <span class="meta-pill">Sir's Bridge · Lecture 1 (Bytes B2, 5–9, B3)</span>
+          <span class="meta-pill">Beyond-Textbook Slow-Tutor</span>
+        </div>
+        <h1>Value Functions, Bellman Equations &amp; Optimality</h1>
+        <p class="chapter-abstract">
+          In <a href="01-mdps-dynamics-and-returns.html">Lesson 1.5.1</a>, we built the Delivery Drone MDP and saw that a single flight's return $G_t$ is a noisy roll of the dice. Now we turn noisy returns into exact long-term scores—<strong>state values $V^\pi(s)$</strong> and <strong>action values $Q^\pi(s,a)$</strong>—derive the Bellman Expectation Equation line-by-line, solve it exactly with a `3×3` matrix, and replace "average" with "max" to unlock the <strong>Bellman Optimality Equations ($V^*, Q^*, \pi^*$)</strong>.
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Color Used in Lesson 1.5.2</summary>
+        <div class="warmup-col">
+          <p>Every symbol below is explained calmly in plain English right where it first appears.</p>
+          <ul>
+            <li><strong>$\mathbb{E}[X]$ &amp; $\mathbb{E}_\pi[\cdot]$</strong> — Probability-weighted average of random variable $X$; the subscript $\pi$ means "average when the agent picks actions using policy $\pi$."</li>
+            <li><strong>$V^\pi(s)$</strong> — State-value function: expected discounted return starting in state $s$ and following $\pi$ forever (`N = 3` numbers for our drone).</li>
+            <li><strong>$Q^\pi(s, a)$</strong> — Action-value function: expected discounted return starting in state $s$, forcing action $a$ right now, and following $\pi$ from the next step onward (`N × |A| = 3 × 2` table).</li>
+            <li><strong>$v^\pi, r^\pi, P^\pi$</strong> — Vector/matrix stacked forms: $v^\pi \in \mathbb{R}^N$ (all state values), $r^\pi \in \mathbb{R}^N$ (expected immediate rewards under $\pi$), and $P^\pi \in \mathbb{R}^{N \times N}$ (policy-induced state transition matrix).</li>
+            <li><strong>$\pi \ge \pi'$</strong> — Partial ordering of policies: $\pi$ is better than or equal to $\pi'$ if $V^\pi(s) \ge V^{\pi'}(s)$ in <em>every</em> state $s$.</li>
+            <li><strong>$V^*(s), Q^*(s, a), \pi^*$</strong> — Optimal state value, optimal action value, and an optimal policy achieving them simultaneously in every state.</li>
+            <li><strong>DRL Role Color Key (CAI601C):</strong> <span style="color:#2563eb;font-weight:700;">Agent / Policy = Blue</span> · <span style="color:#ea580c;font-weight:700;">Action = Orange</span> · <span style="color:#0d9488;font-weight:700;">Environment / Transition = Teal</span> · <span style="color:#d97706;font-weight:700;">Reward = Amber</span> · <span style="color:#7c3aed;font-weight:700;">Value / Return = Violet</span> · <span style="color:#dc2626;font-weight:700;">Warning / Trap = Coral Red</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — Expectations &amp; Value Functions: Scoring States ($V^\pi$) and Actions ($Q^\pi$)</h2>
+
+        <p>
+          In <a href="01-mdps-dynamics-and-returns.html">Lesson 1.5.1</a>, our drone flew one 3-step trajectory and earned a discounted return $G_0 = 15.60$. But next morning, wind gusts or lucky battery holds could produce a completely different return from the exact same starting state! One flight is just a single lucky or unlucky dice roll. To judge a policy $\pi$ honestly, we need its <strong>long-run average return</strong> across infinitely many runs.
+        </p>
+
+        <h3>Background First (Byte B2): Expectation &amp; The 3 Simple Rules</h3>
+        <p>
+          The <span class="glossary-term" data-def="Expectation E[X]: the probability-weighted average value of a random variable X—multiply each possible outcome x by its probability P(X=x) and sum them up."><strong>expectation</strong></span> $\mathbb{E}[X]$ of a discrete random variable $X$ is simply its probability-weighted average:
+          $$\mathbb{E}[X] = \sum_x x \cdot P(X = x)$$
+          When we write <span class="glossary-term" data-def="Policy Expectation E_π[·]: the average value of a random quantity when the agent selects actions according to policy π and the environment responds according to p(s', r | s, a).">$\mathbb{E}_\pi[\cdot]$</span>, the tiny subscript $\pi$ just reminds us: <em>"take this average while the drone follows policy $\pi$."</em> Every single line of the Bellman proof uses just <strong>3 simple rules</strong> of expectation:
+        </p>
+        <ol>
+          <li><strong>Linearity:</strong> $\mathbb{E}[X + cY \mid C] = \mathbb{E}[X \mid C] + c\,\mathbb{E}[Y \mid C]$ — the average of a sum equals the sum of the averages, and any fixed multiplier $c$ (like $\gamma$) slides right outside.</li>
+          <li><strong>Constants come out:</strong> Once a condition tells us $R_{t+1} = r$ (a concrete number like `+6`), its average is just $r$ itself: $\mathbb{E}[r \mid C] = r$.</li>
+          <li><strong><span class="glossary-term" data-def="Law of Total Expectation (Tower Property): to average a random quantity, split the world into mutually exclusive cases, compute the average inside each case, and take a probability-weighted average of those case averages.">Law of Total Expectation</span>:</strong> To average something complicated, <em>split it into cases</em>, compute the average inside each case, and weight each case by its probability:
+          $$\mathbb{E}[X \mid C] = \sum_y P(Y = y \mid C)\,\mathbb{E}[X \mid C,\, Y = y]$$</li>
+        </ol>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">🚁 Quick Drone Check (Byte B2) — Expected Immediate Reward Under $\pi_{\text{mix}}$</div>
+          <p>
+            In battery state <code>Low</code>, recall our stochastic policy $\pi_{\text{mix}}$ flips a fair coin: 50% <span style="color:#ea580c;font-weight:700;">Deliver</span> (reward `+6`) and 50% <span style="color:#0d9488;font-weight:700;">Recharge</span> (reward `-1`). By the Law of Total Expectation (splitting by action $A_t$):
+            $$\mathbb{E}_{\pi_{\text{mix}}}[R_{t+1} \mid S_t = \text{Low}] = 0.5(6) + 0.5(-1) = 3.0 - 0.5 = \mathbf{2.50}$$
+            Notice `2.50` sits cleanly halfway between `-1` and `+6`, even though no single flight ever pays `2.50`!
+          </p>
+        </div>
+
+        <h3>Scoring States ($V^\pi$) vs. Scoring State–Action Pairs ($Q^\pi$) (Byte 5)</h3>
+        <p>
+          Now apply expectation to the full discounted return $G_t$. We get two complementary scorecards:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1)–(2) — State-Value Function $V^\pi(s)$ &amp; Action-Value Function $Q^\pi(s, a)$</div>
+          $$\begin{aligned}
+          V^\pi(s) &\;\doteq\; \mathbb{E}_\pi\!\left[G_t \mid S_t = s\right] \\
+          Q^\pi(s, a) &\;\doteq\; \mathbb{E}_\pi\!\left[G_t \mid S_t = s,\; A_t = a\right]
+          \end{aligned}$$
+          <p><strong>In words:</strong> <span class="glossary-term" data-def="State-Value Function V^π(s): the expected total discounted future reward starting from state s if the agent follows policy π from step t onward."><strong>$V^\pi(s)$</strong></span> asks: <em>"How good is it to BE in state $s$ and follow $\pi$ from now on?"</em> <span class="glossary-term" data-def="Action-Value Function Q^π(s, a): the expected total discounted future reward if you start in state s, take specific action a right now, and then follow policy π from step t+1 onward."><strong>$Q^\pi(s, a)$</strong></span> asks: <em>"How good is it to force ONE specific action $a$ right now in state $s$, and then return to $\pi$ afterward?"</em></p>
+          <p><strong>Numbers (Drone Preview for $\pi^* = (\text{Del, Rech, Rech})$ at $\gamma = 0.8$):</strong>
+            $V^{\pi^*}(\text{High}) = \mathbf{30.0000}$, $V^{\pi^*}(\text{Low}) = \mathbf{21.6667}$, $V^{\pi^*}(\text{Critical}) = \mathbf{18.6667}$.
+            Every single value sits safely below Lesson 1.5.1's geometric-series ceiling $R_{\max}/(1-\gamma) = 10/0.2 = \mathbf{50.0}$, and <code>High &gt; Low &gt; Critical</code> matches our physical intuition!</p>
+          <p><strong>Shape &amp; Units Check:</strong> $V^\pi$ is a list of $N = |\mathcal{S}|$ numbers (3 numbers for our drone); $Q^\pi$ is an $N \times |\mathcal{A}|$ table (`3 × 2 = 6` numbers). Both are measured in <em>reward units</em> (dollars/points).</p>
+          <p><strong>Why RL Cares:</strong> $V^\pi$ tells you how valuable a situation is, while $Q^\pi$ lets you compare individual actions directly—even when you don't know the physics $P$!</p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            $G_t$ is one noisy flight's discounted score; $V^\pi(s)$ is its exact average starting from state $s$; $Q^\pi(s, a)$ forces one test action $a$ first and then follows $\pi$ forever after.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — Breaking Trial-and-Error: The Bellman Expectation Equation for $V^\pi$</h2>
+
+        <h3>Break the Naive Idea First ("Just Simulate 10,000 Flights!")</h3>
+        <p>
+          How could we compute $V^\pi(\text{High})$? The naive approach is brute-force Monte Carlo simulation: fly the drone 10,000 times for 500 hours each, add up the discounted rewards, and take the average. That is slow, noisy, and only ever approximate. When we already know the world's rules $p(s', r \mid s, a)$, there is a much smarter shortcut: <strong><span class="glossary-term" data-def="Self-Consistency (Bellman Principle): the value of a state today must equal the expected immediate reward plus γ times the expected value of the next state—linking V(s) directly to V(s').">self-consistency</span></strong>! Today's value MUST equal <em>"reward right now + $\gamma \times$ value of wherever you land next"</em>, averaged over all possibilities.
+        </p>
+
+        <h3>Zero-Skip Derivation (Byte 6 · Steps A–F)</h3>
+        <p>
+          Watch how each line below uses <strong>exactly one</strong> rule from Step 1 or the Markov property from Lesson 1.5.1—zero magic leaps:
+        </p>
+        <div class="callout worked">
+          <div class="callout-title">Eq. (3) — Step-by-Step Derivation of the Bellman Expectation Equation for $V^\pi(s)$</div>
+          $$\begin{aligned}
+          \textbf{Step A:} \quad V^\pi(s) &= \mathbb{E}_\pi\!\left[G_t \mid S_t = s\right] = \mathbb{E}_\pi\!\left[R_{t+1} + \gamma G_{t+1} \mid S_t = s\right] && \text{(Recursive } G_t\text{)} \\[6pt]
+          \textbf{Step B:} \quad &= \sum_{a \in \mathcal{A}(s)} \pi(a \mid s)\,\mathbb{E}_\pi\!\left[R_{t+1} + \gamma G_{t+1} \mid S_t = s,\, A_t = a\right] && \text{(Law of Total Exp. over } a\text{)} \\[6pt]
+          \textbf{Step C:} \quad &= \sum_{a} \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a)\,\mathbb{E}_\pi\!\left[R_{t+1} + \gamma G_{t+1} \mid S_t = s,\, A_t = a,\, S_{t+1} = s',\, R_{t+1} = r\right] && \text{(Law of Total Exp. over } s', r\text{)} \\[6pt]
+          \textbf{Step D:} \quad &= \sum_{a} \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a)\Bigl(r + \gamma\,\mathbb{E}_\pi\!\left[G_{t+1} \mid S_t = s,\, A_t = a,\, S_{t+1} = s',\, R_{t+1} = r\right]\Bigr) && \text{(Linearity \& Constant } r\text{)} \\[6pt]
+          \textbf{Step E:} \quad &\text{By the Markov property, } \mathbb{E}_\pi\!\left[G_{t+1} \mid S_t=s, A_t=a, S_{t+1}=s', R_{t+1}=r\right] = \mathbb{E}_\pi\!\left[G_{t+1} \mid S_{t+1}=s'\right] = V^\pi(s') && \text{(Drop past } s, a, r\text{)} \\[6pt]
+          \textbf{Step F:} \quad V^\pi(s) &= \sum_{a \in \mathcal{A}(s)} \pi(a \mid s) \sum_{s' \in \mathcal{S}} \sum_{r \in \mathcal{R}} p(s', r \mid s, a)\bigl[r + \gamma V^\pi(s')\bigr] && \text{(Bellman Expectation Eq.)}
+          \end{aligned}$$
+          <p><strong>In words:</strong> Look one step ahead—branch over actions weighted by $\pi(a \mid s)$, then over environment outcomes weighted by $p(s', r \mid s, a)$, score each leaf as $r + \gamma V^\pi(s')$, and average everything back up to $s$!</p>
+          <p><strong>Shape &amp; Units Check:</strong> Scalar equation in reward units, written once for each state $s \in \mathcal{S}$ ($N$ equations in $N$ unknowns).</p>
+          <p><strong>Why RL Cares:</strong> This single identity turns an infinite-horizon future sum into a tidy <strong>one-step lookahead</strong> that computers can solve exactly or iteratively.</p>
+        </div>
+
+        <!-- FIGURE 1 SVG: TOP-DOWN BELLMAN BACKUP DIAGRAM -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 285" width="100%" role="img" aria-label="Top-Down Bellman Expectation Backup Diagram">
+            <rect x="0" y="0" width="880" height="285" rx="12" fill="#f8fafc" />
+            <text x="440" y="28" text-anchor="middle" font-family="Inter, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">Figure 1 — Top-Down Bellman Expectation Backup Diagram for V^π(s)</text>
+
+            <!-- Level Labels on Left -->
+            <rect x="18" y="48" width="112" height="30" rx="7" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" />
+            <text x="74" y="67" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#5b21b6">State s</text>
+
+            <rect x="18" y="122" width="112" height="30" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5" />
+            <text x="74" y="141" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#9a3412">Action a</text>
+
+            <rect x="18" y="204" width="112" height="30" rx="7" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.5" />
+            <text x="74" y="223" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#115e59">Next State s′</text>
+
+            <!-- Root State s -->
+            <circle cx="485" cy="63" r="22" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.6" />
+            <text x="485" y="68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" font-weight="800" fill="#5b21b6">s</text>
+
+            <!-- Policy Branches (Blue) -->
+            <line x1="466" y1="75" x2="310" y2="128" stroke="#2563eb" stroke-width="2.5" />
+            <line x1="504" y1="75" x2="660" y2="128" stroke="#2563eb" stroke-width="2.5" />
+            <rect x="298" y="82" width="124" height="22" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2" />
+            <text x="360" y="97" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">π(Deliver | s)</text>
+            <rect x="548" y="82" width="132" height="22" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2" />
+            <text x="614" y="97" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">π(Recharge | s)</text>
+
+            <!-- Action Dots (Orange) -->
+            <circle cx="305" cy="137" r="11" fill="#ea580c" stroke="#9a3412" stroke-width="2" />
+            <text x="235" y="141" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#c2410c">a = Deliver</text>
+
+            <circle cx="665" cy="137" r="11" fill="#ea580c" stroke="#9a3412" stroke-width="2" />
+            <text x="742" y="141" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#c2410c">a = Recharge</text>
+
+            <!-- Transition Branches Left (Teal) -->
+            <line x1="297" y1="146" x2="215" y2="202" stroke="#0d9488" stroke-width="2.2" />
+            <line x1="305" y1="148" x2="305" y2="200" stroke="#0d9488" stroke-width="2.2" />
+            <line x1="313" y1="146" x2="395" y2="202" stroke="#0d9488" stroke-width="2.2" />
+
+            <!-- Transition Branches Right (Teal) -->
+            <line x1="657" y1="146" x2="575" y2="202" stroke="#0d9488" stroke-width="2.2" />
+            <line x1="665" y1="148" x2="665" y2="200" stroke="#0d9488" stroke-width="2.2" />
+            <line x1="673" y1="146" x2="755" y2="202" stroke="#0d9488" stroke-width="2.2" />
+
+            <!-- Next-State Leaves Left -->
+            <circle cx="215" cy="218" r="18" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.2" />
+            <text x="215" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#115e59">s′₀</text>
+
+            <circle cx="305" cy="218" r="18" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.2" />
+            <text x="305" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#115e59">s′₁</text>
+
+            <circle cx="395" cy="218" r="18" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.2" />
+            <text x="395" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#115e59">s′₂</text>
+
+            <!-- Next-State Leaves Right -->
+            <circle cx="575" cy="218" r="18" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.2" />
+            <text x="575" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#115e59">s′₀</text>
+
+            <circle cx="665" cy="218" r="18" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.2" />
+            <text x="665" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#115e59">s′₁</text>
+
+            <circle cx="755" cy="218" r="18" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.2" />
+            <text x="755" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#115e59">s′₂</text>
+
+            <!-- Leaf Footer Badges -->
+            <rect x="160" y="248" width="290" height="24" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.2" />
+            <text x="305" y="264" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#92400e">weights p(s′,r|s,a); leaf = r + γV^π(s′)</text>
+
+            <rect x="520" y="248" width="290" height="24" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.2" />
+            <text x="665" y="264" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#92400e">weights p(s′,r|s,a); leaf = r + γV^π(s′)</text>
+          </svg>
+          <figcaption><strong>Figure 1:</strong> Read top-down: from state $s$, branch over actions weighted by $\pi(a \mid s)$ (Step B), then over outcomes weighted by $p(s', r \mid s, a)$ (Step C); score each leaf as $r + \gamma V^\pi(s')$ (Steps D–E) and average back up to $s$.</figcaption>
+        </figure>
+
+        <h3>Drone Self-Consistency Check ($\pi^* = (\text{Del, Rech, Rech})$ at $\gamma = 0.8$)</h3>
+        <p>
+          With a deterministic policy and fixed rewards per $(s, a)$, Eq. (3) simplifies cleanly to $V^\pi(s) = R(s, \pi(s)) + \gamma \sum_{s'} P(s' \mid s, \pi(s)) V^\pi(s')$. Let's plug our claimed values $V^{\pi^*} = [30.0000,\; 21.6667,\; 18.6667]^T$ into the right-hand side (RHS) of all 3 states:
+        </p>
+        <ul>
+          <li><strong>High (<span style="color:#ea580c;">Deliver</span>):</strong> $10 + 0.8\bigl(0.4 \cdot 30.0000 + 0.6 \cdot 21.6667\bigr) = 10 + 0.8(25.0000) = \mathbf{30.0000}\;\checkmark$</li>
+          <li><strong>Low (<span style="color:#0d9488;">Recharge</span>):</strong> $-1 + 0.8\bigl(0.8 \cdot 30.0000 + 0.2 \cdot 21.6667\bigr) = -1 + 0.8(28.3333) = \mathbf{21.6667}\;\checkmark$</li>
+          <li><strong>Critical (<span style="color:#0d9488;">Recharge</span>):</strong> $-2 + 0.8\bigl(0.5 \cdot 30.0000 + 0.5 \cdot 21.6667\bigr) = -2 + 0.8(25.8333) = \mathbf{18.6667}\;\checkmark$</li>
+        </ul>
+        <p>
+          Every single value reproduces itself! By contrast, test a <strong>wrong guess</strong> like $V = [0, 0, 0]$: the RHS immediately spits out $[10, -1, -2] \ne [0, 0, 0]$—self-consistency catches wrong guesses on the spot!
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            The Bellman Expectation Equation is a balance scale: the true value vector $V^\pi$ is the <em>unique</em> list of numbers that reproduces itself when you push it through one step of "reward now + $\gamma \times$ expected value next."
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — The $V^\pi \leftrightarrow Q^\pi$ Loop &amp; Exact Matrix Solution</h2>
+
+        <h3>Two-Way Bridge Between $V^\pi$ and $Q^\pi$ (Byte 7)</h3>
+        <p>
+          Look back at Figure 1: the orange action dot sits right in the middle of the tree! The value at that orange dot is literally $Q^\pi(s, a)$. Splitting the backup tree at that dot immediately gives two clean mutual identities:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (4)–(6) — Coupling $V^\pi \leftrightarrow Q^\pi$ &amp; Bellman Expectation for $Q^\pi$</div>
+          $$\begin{aligned}
+          V^\pi(s) &= \sum_{a \in \mathcal{A}(s)} \pi(a \mid s)\,Q^\pi(s, a) && \text{(State value = policy average of } Q\text{)} \\[5pt]
+          Q^\pi(s, a) &= \sum_{s', r} p(s', r \mid s, a)\bigl[r + \gamma V^\pi(s')\bigr] && \text{(Action value = 1-step lookahead to } V\text{)} \\[5pt]
+          Q^\pi(s, a) &= \sum_{s', r} p(s', r \mid s, a)\Bigl[r + \gamma \sum_{a' \in \mathcal{A}(s')} \pi(a' \mid s')\,Q^\pi(s', a')\Bigr] && \text{(Substitute } V^\pi(s')\text{)}
+          \end{aligned}$$
+          <p><strong>In words:</strong> A state's value is the policy-weighted average of its action values; an action's value is its immediate reward plus $\gamma$ times the average next-state value.</p>
+          <p><strong>Numbers (Stochastic Policy $\pi_{\text{mix}}$ in <code>Low</code>):</strong> Under $\pi_{\text{mix}}$ (50% Deliver / 50% Recharge in <code>Low</code>), the exact state values are $V^{\pi_{\text{mix}}} = [29.9877,\; 21.6493,\; 18.6548]^T$. Computing both actions in <code>Low</code> gives $Q^{\pi_{\text{mix}}}(\text{Low, Del}) = \mathbf{21.6425}$ and $Q^{\pi_{\text{mix}}}(\text{Low, Rech}) = \mathbf{21.6560}$. Their 50/50 average is $0.5(21.6425) + 0.5(21.6560) = \mathbf{21.6493} = V^{\pi_{\text{mix}}}(\text{Low})\;\checkmark$!</p>
+          <p><strong>Shape &amp; Units Check:</strong> Eq. (4) collapses an $N \times |\mathcal{A}|$ table into an $N$-vector; Eq. (5) expands an $N$-vector into an $N \times |\mathcal{A}|$ table.</p>
+          <p><strong>Why RL Cares:</strong> In model-free RL (like Q-Learning and SARSA), we don't know $p(s',r\mid s,a)$—learning $Q$ directly via Eq. (6) lets us pick the best action without ever needing a physics model!</p>
+        </div>
+
+        <h3>Background First (Byte B3): Solving Coupled Equations With $Mx = b$</h3>
+        <p>
+          Because $V^\pi(\text{High})$ depends on $V^\pi(\text{Low})$ and $V^\pi(\text{Low})$ depends on $V^\pi(\text{High})$, we have a system of <span class="glossary-term" data-def="Coupled Linear System (Mx = b): multiple linear equations whose unknowns depend on each other, solved simultaneously by inverting M (x = M^{-1}b) or Gaussian elimination."><strong>coupled linear equations</strong></span>. Before doing `3×3`, test a tiny `2×2` system:
+          $$x_1 = 1 + 0.5 x_2, \qquad x_2 = 2 + 0.5 x_1$$
+          Move all $x$'s to the left: $1.0 x_1 - 0.5 x_2 = 1$ and $-0.5 x_1 + 1.0 x_2 = 2$. In matrix form $M x = b$, solving $x = M^{-1} b$ gives $x_1 = \mathbf{8/3 \approx 2.6667}$ and $x_2 = \mathbf{10/3 \approx 3.3333}$ (check: $1 + 0.5(10/3) = 8/3\;\checkmark$!).
+        </p>
+
+        <h3>Exact Matrix Policy Evaluation (Byte 8)</h3>
+        <p>
+          For any fixed policy $\pi$, collect its expected immediate rewards into a vector $r^\pi \in \mathbb{R}^N$ and its policy-averaged transition probabilities into an $N \times N$ matrix $P^\pi$ (where $P^\pi_{s, s'} = \sum_a \pi(a \mid s) P(s' \mid s, a)$). Stacking all $N$ Bellman Expectation Equations gives one sleek matrix equation:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (7) — Matrix Form &amp; Closed-Form Policy Evaluation</div>
+          $$v^\pi = r^\pi + \gamma P^\pi v^\pi \;\implies\; (I - \gamma P^\pi)\,v^\pi = r^\pi \;\implies\; v^\pi = (I - \gamma P^\pi)^{-1} r^\pi$$
+          <p><strong>In words:</strong> Subtract $\gamma P^\pi v^\pi$ from both sides, factor out $v^\pi$ using the identity matrix $I$, and invert $(I - \gamma P^\pi)$ to get every state's exact value in one shot!</p>
+          <p><strong>Numbers (Exact `3×3` Drone Solve for $\pi^* = (\text{Del, Rech, Rech})$ at $\gamma = 0.8$):</strong></p>
+          $$r^{\pi^*} = \begin{bmatrix} 10 \\ -1 \\ -2 \end{bmatrix}, \qquad P^{\pi^*} = \begin{bmatrix} 0.4 & 0.6 & 0.0 \\ 0.8 & 0.2 & 0.0 \\ 0.5 & 0.5 & 0.0 \end{bmatrix}, \qquad I - 0.8 P^{\pi^*} = \begin{bmatrix} 0.68 & -0.48 & 0.00 \\ -0.64 & 0.84 & 0.00 \\ -0.40 & -0.40 & 1.00 \end{bmatrix}$$
+          <p>
+            The first two rows only involve `High` ($x_0$) and `Low` ($x_1$): $0.68 x_0 - 0.48 x_1 = 10$ and $-0.64 x_0 + 0.84 x_1 = -1$, which solve cleanly to $x_0 = \mathbf{30}$ and $x_1 = \mathbf{65/3 \approx 21.6667}$. Plugging into row 3 gives $x_2 = -2 + 0.4(30) + 0.4(65/3) = \mathbf{56/3 \approx 18.6667}$.
+            <br /><strong>Compare With Aggressive $\pi_1 = (\text{Del, Del, Rech})$:</strong> The exact same solve yields $v^{\pi_1} = [29.9751,\; 21.6314,\; 18.6426]^T$—strictly lower than $\pi^*$ in every single state!
+          </p>
+          <p><strong>Shape &amp; Units Check:</strong> $P^\pi$: $N \times N$ (rows sum to 1); $r^\pi, v^\pi$: $N \times 1$ (reward units); $P^\pi v^\pi$: $N \times 1$ (expected next-state value from each state).</p>
+          <p><strong>Why RL Cares:</strong> For tiny MDPs ($N \le 1{,}000$), Eq. (7) gives the exact answer with zero iteration error—an awesome ground-truth benchmark for debugging RL code!</p>
+        </div>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: Why Is $(I - \gamma P^\pi)$ ALWAYS Invertible When $\gamma \in [0, 1)$?</summary>
+          <div class="proof-body">
+            <p>
+              Every row of $P^\pi$ contains non-negative probabilities summing to $1$, so its <span class="glossary-term" data-def="Spectral Radius ρ(A): the largest absolute value among all eigenvalues of a square matrix A. When ρ(A) < 1, powers A^k shrink to zero and (I - A) is always invertible.">spectral radius</span> satisfies $\rho(P^\pi) = 1$ (by the Gershgorin Circle Theorem / Perron–Frobenius). Scaling by $\gamma \in [0, 1)$ shrinks every eigenvalue inside the open unit disk:
+              $$\rho(\gamma P^\pi) = \gamma \cdot \rho(P^\pi) = \gamma < 1$$
+              Therefore $1$ can <em>never</em> be an eigenvalue of $\gamma P^\pi$, which means $\det(I - \gamma P^\pi) \ne 0$ and the <span class="glossary-term" data-def="Neumann Series: the matrix generalization of 1/(1-x) = 1 + x + x^2 + ...; when ρ(A) < 1, (I - A)^{-1} = Σ_{k=0}^∞ A^k converges absolutely.">Neumann series</span> converges absolutely:
+              $$(I - \gamma P^\pi)^{-1} = \sum_{k=0}^{\infty} (\gamma P^\pi)^k \implies v^\pi = \sum_{k=0}^{\infty} \gamma^k (P^\pi)^k r^\pi$$
+              Read that final sum physically: $(P^\pi)^k r^\pi$ is the exact expected reward earned $k$ steps in the future, discounted by $\gamma^k$!
+            </p>
+          </div>
+        </details>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — Why $O(|S|^3)$ Kills Exact Matrix Inversion in Real RL!</div>
+          <p>
+            Matrix inversion takes <strong>$O(|S|^3)$</strong> operations and $O(|S|^2)$ memory. For our 3-state drone, $3^3 = 27$ operations takes microseconds. Now scale up to a modest grid/game with $|S| = 100{,}000$ states (still tiny compared to Atari or robotics!):
+            $$|S|^3 = (10^5)^3 = \mathbf{10^{15}\text{ operations}}, \qquad 8\text{ bytes} \times (10^5)^2 = \mathbf{80\text{ TB of RAM!}}$$
+            Not even a cluster can invert that matrix directly—which is <em>exactly</em> why Unit 02 switches to fast iterative sweeps (Iterative Policy Evaluation, Value Iteration, and TD learning).
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            For any fixed policy $\pi$, the Bellman Expectation Equation is just a linear system $v^\pi = (I - \gamma P^\pi)^{-1} r^\pi$. It always has a unique exact solution for $\gamma &lt; 1$, but $O(|S|^3)$ cost limits exact inversion to small MDPs.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — Policy Ordering &amp; The Bellman Optimality Equations ($V^*, Q^*$)</h2>
+
+        <h3>Break the "Every Two Policies Can Be Ranked" Assumption (Byte 9)</h3>
+        <p>
+          So far we only <em>evaluated</em> a given policy $\pi$. Now we want to find the <strong>best possible policy</strong>! First, define when policy $\pi$ is at least as good as $\pi'$:
+          $$\pi \ge \pi' \iff V^\pi(s) \ge V^{\pi'}(s) \quad \forall s \in \mathcal{S}$$
+          Notice the crucial word <strong><span class="glossary-term" data-def="Partial Ordering (π ≥ π'): a comparison where some pairs of policies cannot be ranked because one is better in certain states while the other is better in different states.">partial ordering</span></strong>! Can two policies be <em>incomparable</em>? YES! Look at two real drone policies at $\gamma = 0.8$:
+        </p>
+        <ul>
+          <li><strong>$\pi_a = (\text{Del, Del, Del})$:</strong> $V^{\pi_a} = [\mathbf{+7.2755},\; -10.5263,\; -25.0000]^T$ (better in <code>High</code>!).</li>
+          <li><strong>$\pi_b = (\text{Rech, Del, Rech})$:</strong> $V^{\pi_b} = [0.0000,\; \mathbf{+9.1045},\; \mathbf{+1.6418}]^T$ (better in <code>Low</code> and <code>Critical</code>!).</li>
+        </ul>
+        <p>
+          Neither $\pi_a \ge \pi_b$ nor $\pi_b \ge \pi_a$! Yet here is the <strong>Fundamental Theorem of Finite MDPs</strong>: even though random pairs can be incomparable, there ALWAYS exists at least one <span class="glossary-term" data-def="Optimal Policy (π*): a policy whose state values V^{π*}(s) are greater than or equal to every other policy's values in ALL states simultaneously."><strong>optimal policy $\pi^*$</strong></span> that beats or ties <em>every</em> other policy in <em>every</em> state simultaneously! Among all $2^3 = 8$ deterministic drone policies, $\pi^* = (\text{Del, Rech, Rech})$ dominates all 8 in every single state.
+        </p>
+
+        <h3>From Averaging ($\sum_a \pi$) to Choosing Best ($\max_a$)</h3>
+        <p>
+          Define the <span class="glossary-term" data-def="Optimal State-Value Function V*(s): the highest expected discounted return achievable from state s across all possible policies: V*(s) = max_π V^π(s)."><strong>optimal state-value</strong></span> $V^*(s) \doteq \max_\pi V^\pi(s)$ and <span class="glossary-term" data-def="Optimal Action-Value Function Q*(s, a): the highest expected discounted return achievable by taking action a in state s and acting optimally thereafter: Q*(s, a) = max_π Q^π(s, a)."><strong>optimal action-value</strong></span> $Q^*(s, a) \doteq \max_\pi Q^\pi(s, a)$. Since an optimal agent never averages over suboptimal actions—it simply picks the best one—we replace $\sum_a \pi(a \mid s)$ with $\max_a$:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (8)–(10) — Bellman Optimality Equations for $V^*(s)$ and $Q^*(s, a)$</div>
+          $$\begin{aligned}
+          V^*(s) &= \max_{a \in \mathcal{A}(s)} Q^*(s, a) \\[5pt]
+          V^*(s) &= \max_{a \in \mathcal{A}(s)} \sum_{s' \in \mathcal{S}} \sum_{r \in \mathcal{R}} p(s', r \mid s, a)\bigl[r + \gamma V^*(s')\bigr] \\[5pt]
+          Q^*(s, a) &= \sum_{s' \in \mathcal{S}} \sum_{r \in \mathcal{R}} p(s', r \mid s, a)\Bigl[r + \gamma \max_{a' \in \mathcal{A}(s')} Q^*(s', a')\Bigr]
+          \end{aligned}$$
+          <p><strong>In words:</strong> The optimal value of a state equals the value of its single best action; the optimal value of an action equals its immediate reward plus $\gamma$ times the best possible future action from wherever you land!</p>
+          <p><strong>Numbers (Drone Optimality Check at $\gamma = 0.8$):</strong> See the verified table right below—in every state, $\max_a Q^*(s, a)$ reproduces $V^*(s)$ to 4 decimal places!</p>
+          <p><strong>Shape &amp; Units Check:</strong> $N$ non-linear equations for $V^*$ (reward units); $N \times |\mathcal{A}|$ non-linear equations for $Q^*$ (reward units).</p>
+          <p><strong>Why RL Cares:</strong> Once you know $Q^*$, acting optimally is trivial: $\pi^*(s) = \arg\max_a Q^*(s, a)$—just look up the biggest number in row $s$, no physics model $P$ needed!</p>
+        </div>
+
+        <!-- FIGURE 2 SVG: BELLMAN EXPECTATION VS BELLMAN OPTIMALITY -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 260" width="100%" role="img" aria-label="Comparison of Bellman Expectation Backup versus Bellman Optimality Backup">
+            <rect x="0" y="0" width="880" height="260" rx="12" fill="#f8fafc" />
+
+            <!-- Left Card: Bellman Expectation -->
+            <rect x="16" y="16" width="414" height="228" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="223" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#1d4ed8">Bellman Expectation (Evaluate Fixed π)</text>
+            <text x="223" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#475569">LINEAR · Weighted Average Σ π(a|s)</text>
+
+            <circle cx="223" cy="94" r="18" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.4" />
+            <text x="223" y="99" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#5b21b6">s</text>
+
+            <line x1="208" y1="106" x2="145" y2="152" stroke="#2563eb" stroke-width="2.2" />
+            <line x1="238" y1="106" x2="301" y2="152" stroke="#2563eb" stroke-width="2.2" />
+            <text x="150" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1d4ed8">π(a₀|s)</text>
+            <text x="296" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1d4ed8">π(a₁|s)</text>
+
+            <circle cx="145" cy="162" r="9" fill="#ea580c" />
+            <circle cx="301" cy="162" r="9" fill="#ea580c" />
+
+            <line x1="145" y1="171" x2="110" y2="205" stroke="#0d9488" stroke-width="1.8" />
+            <line x1="145" y1="171" x2="180" y2="205" stroke="#0d9488" stroke-width="1.8" />
+            <line x1="301" y1="171" x2="266" y2="205" stroke="#0d9488" stroke-width="1.8" />
+            <line x1="301" y1="171" x2="336" y2="205" stroke="#0d9488" stroke-width="1.8" />
+
+            <rect x="44" y="210" width="358" height="24" rx="6" fill="#dbeafe" />
+            <text x="223" y="226" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1e40af">V^π(s) = Σ_a π(a|s) · Q^π(s, a)</text>
+
+            <!-- Right Card: Bellman Optimality -->
+            <rect x="450" y="16" width="414" height="228" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="657" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#6d28d9">Bellman Optimality (Find Best π*)</text>
+            <text x="657" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#475569">NON-LINEAR · Pick Winner max_a</text>
+
+            <circle cx="657" cy="94" r="18" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.4" />
+            <text x="657" y="99" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#5b21b6">s</text>
+
+            <!-- Max arc -->
+            <path d="M 615 125 Q 657 142 699 125" fill="none" stroke="#dc2626" stroke-width="2.4" />
+            <rect x="633" y="128" width="48" height="18" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2" />
+            <text x="657" y="141" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="#991b1b">max</text>
+
+            <line x1="642" y1="106" x2="579" y2="152" stroke="#7c3aed" stroke-width="2.2" />
+            <line x1="672" y1="106" x2="735" y2="152" stroke="#7c3aed" stroke-width="2.2" />
+
+            <circle cx="579" cy="162" r="9" fill="#ea580c" />
+            <circle cx="735" cy="162" r="9" fill="#ea580c" />
+
+            <line x1="579" y1="171" x2="544" y2="205" stroke="#0d9488" stroke-width="1.8" />
+            <line x1="579" y1="171" x2="614" y2="205" stroke="#0d9488" stroke-width="1.8" />
+            <line x1="735" y1="171" x2="700" y2="205" stroke="#0d9488" stroke-width="1.8" />
+            <line x1="735" y1="171" x2="770" y2="205" stroke="#0d9488" stroke-width="1.8" />
+
+            <rect x="478" y="210" width="358" height="24" rx="6" fill="#ede9fe" />
+            <text x="657" y="226" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5b21b6">V*(s) = max_a Q*(s, a)  [non-linear!]</text>
+          </svg>
+          <figcaption><strong>Figure 2:</strong> Only ONE change separates evaluation from control: the red <code>max</code> arc replaces the policy average $\sum_a \pi(a \mid s)$—turning a linear matrix solve into a non-linear fixed-point problem.</figcaption>
+        </figure>
+
+        <h3>Drone Optimality Verification Table ($\gamma = 0.8$)</h3>
+        <p>
+          Using $V^* = [30.0000,\; 21.6667,\; 18.6667]^T$, compute $Q^*(s, a) = R(s, a) + 0.8 \sum_{s'} P(s' \mid s, a) V^*(s')$ for all 6 state–action pairs:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>State $s$</th><th>$Q^*(s, \text{Deliver})$</th><th>$Q^*(s, \text{Recharge})$</th><th>$\max_a Q^* = V^*(s)$?</th><th>Optimal Action $\pi^*(s)$</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>High</strong></td><td><strong><code>30.0000</code></strong></td><td><code>24.0000</code></td><td><code>30.0000</code> ✓</td><td><strong style="color:#ea580c;">Deliver</strong></td></tr>
+              <tr><td><strong>Low</strong></td><td><code>21.6533</code></td><td><strong><code>21.6667</code></strong></td><td><code>21.6667</code> ✓</td><td><strong style="color:#0d9488;">Recharge</strong> (by `0.0133`!)</td></tr>
+              <tr><td><strong>Critical</strong></td><td><code>9.9333</code></td><td><strong><code>18.6667</code></strong></td><td><code>18.6667</code> ✓</td><td><strong style="color:#0d9488;">Recharge</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Look how razor-thin the trade-off in <code>Low</code> is! Delivering earns `+6` right now but carries a `70%` chance of dropping into `Critical`; recharging pays `-1` now but jumps back to `High` `80%` of the time. At $\gamma = 0.80$, recharging edges out delivering by just <strong><code>0.0133</code></strong>—and if you slide $\gamma$ slightly below <strong><code>0.7984</code></strong> in our simulator below, the optimal action in `Low` actually flips to `Deliver`!
+        </p>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — Why You CANNOT Plug $V^*$ Directly Into $(I - \gamma P)^{-1} r$!</div>
+          <p>
+            Students often ask: <em>"If $v^\pi = (I - \gamma P^\pi)^{-1} r^\pi$ solves $V^\pi$ in one step, why not do the same for $V^*$?"</em>
+            <br />Because of the <strong>$\max_a$</strong> operator! The Bellman Optimality Equations are <strong><span class="glossary-term" data-def="Non-Linear System: equations containing non-linear operations like max_a(·), which cannot be written as Mx = b and must be solved iteratively via Policy Iteration, Value Iteration, or Q-learning.">non-linear</span></strong>: you don't know which action row belongs in $P^{\pi^*}$ and $r^{\pi^*}$ until you <em>already</em> know $V^*$! That chicken-and-egg non-linearity is why <a href="../drl-unit2/workbook.html#ch3">Unit 02 (Policy Iteration &amp; Value Iteration)</a> uses iterative backups instead of a single matrix inverse.
+          </p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — $Q^*(s, a)$ Assumes You Act Optimally AFTER Taking Action $a$!</div>
+          <p>
+            Look at $Q^*(\text{High, Recharge}) = \mathbf{24.0000}$ above. A classic exam slip is thinking that means "recharging forever from High" (which would earn `0` forever!). No—$Q^*(\text{High, Recharge})$ means: recharge <em>once</em> in `High` (reward `0`, staying in `High` with prob `1.0`), and then immediately switch back to optimal $\pi^*$ from the next tick onward:
+            $$Q^*(\text{High, Recharge}) = 0 + 0.8 \times V^*(\text{High}) = 0 + 0.8(30.0) = \mathbf{24.0000}$$
+            Switching to Recharge for just one step in `High` still throws away `6.0` points compared to delivering (`30.0`), so it's a bad move!
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Policy ordering is partial (some policies beat each other in different states), yet every finite MDP has an optimal policy $\pi^*$ dominating all others everywhere. Replacing $\sum_a \pi$ with $\max_a$ gives the Bellman Optimality Equations—non-linear, which leads straight into Unit 02's iterative solvers.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — Complete Lecture 1 Quick-Reference Formula Sheet &amp; Mental Model</h2>
+
+        <p>
+          Everything across Lessons 1.5.1 and 1.5.2 (Sir's Lecture 1, Bytes `0–9`) fits on one crisp reference sheet:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Concept</th><th>Mathematical Formula</th><th>Shape / Primary Role</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Joint Dynamics</strong></td><td>$p(s', r \mid s, a) = P(S_{t+1}=s', R_{t+1}=r \mid S_t=s, A_t=a)$</td><td>4-arg world rulebook; sums to 1 per $(s,a)$</td></tr>
+              <tr><td><strong>Transition / Reward</strong></td><td>$P(s'\mid s,a) = \sum_r p(s',r\mid s,a),\; R(s,a) = \sum_{s',r} r\,p(s',r\mid s,a)$</td><td>$P$: $N\times N$ physics · $R$: $N\times|\mathcal{A}|$ payoffs</td></tr>
+              <tr><td><strong>Policy</strong></td><td>$\pi(a \mid s) = P(A_t = a \mid S_t = s)$</td><td>Action probabilities per state; sums to 1</td></tr>
+              <tr><td><strong>Discounted Return</strong></td><td>$G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k+1} = R_{t+1} + \gamma G_{t+1}$</td><td>Random scalar; bounded by $R_{\max}/(1-\gamma)$</td></tr>
+              <tr><td><strong>Value Functions</strong></td><td>$V^\pi(s) = \mathbb{E}_\pi[G_t \mid S_t=s],\; Q^\pi(s,a) = \mathbb{E}_\pi[G_t \mid S_t=s, A_t=a]$</td><td>$V^\pi$: $N$ vector · $Q^\pi$: $N\times|\mathcal{A}|$ table</td></tr>
+              <tr><td><strong>Bellman Exp. ($V^\pi$)</strong></td><td>$V^\pi(s) = \sum_a \pi(a\mid s)\sum_{s',r} p(s',r\mid s,a)[r + \gamma V^\pi(s')]$</td><td>Linear self-consistency for fixed $\pi$</td></tr>
+              <tr><td><strong>Bellman Exp. ($Q^\pi$)</strong></td><td>$Q^\pi(s,a) = \sum_{s',r} p(s',r\mid s,a)[r + \gamma \sum_{a'} \pi(a'\mid s') Q^\pi(s',a')]$</td><td>Action-centric consistency for fixed $\pi$</td></tr>
+              <tr><td><strong>Matrix Form</strong></td><td>$v^\pi = r^\pi + \gamma P^\pi v^\pi \implies v^\pi = (I - \gamma P^\pi)^{-1} r^\pi$</td><td>Exact closed-form solve; $O(|S|^3)$ cost</td></tr>
+              <tr><td><strong>Bellman Opt. ($V^*$)</strong></td><td>$V^*(s) = \max_a \sum_{s',r} p(s',r\mid s,a)[r + \gamma V^*(s')]$</td><td>Non-linear equation for best state values</td></tr>
+              <tr><td><strong>Bellman Opt. ($Q^*$)</strong></td><td>$Q^*(s,a) = \sum_{s',r} p(s',r\mid s,a)[r + \gamma \max_{a'} Q^*(s',a')]$</td><td>Non-linear equation for best action values</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">🧠 Consolidated 4-Piece Mental Model (Lecture 1 Complete)</div>
+          <ol>
+            <li><strong>The World (Bytes 0–2):</strong> A Markov state plus $p(s', r \mid s, a)$ captures everything the environment can do; marginalizing splits it into physics $P$ and expected payoffs $R$.</li>
+            <li><strong>The Agent (Bytes 3–5):</strong> A policy $\pi$ picks actions; return $G_t$ scores one run; $V^\pi$ and $Q^\pi$ are the exact average scores.</li>
+            <li><strong>Self-Consistency (Bytes 6–8):</strong> Because $G_t = R_{t+1} + \gamma G_{t+1}$ and the state is Markov, every value equals "reward now + $\gamma \times$ value next." For a fixed $\pi$, that's a linear system $(I - \gamma P^\pi)^{-1} r^\pi$.</li>
+            <li><strong>Optimality (Byte 9):</strong> Replace "average over $\pi$'s actions" with "$\max$ over actions" to get $V^*$ and $Q^*$. The $\max$ makes it non-linear—launching Unit 02's iterative algorithms!</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — Interactive Lab: All-8-Policy Drone Explorer &amp; Bellman Self-Consistency Checker</h2>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist">
+            <button type="button" class="sim-tab-btn active" data-btab="policy" role="tab" aria-selected="true">📊 Tab 1: All-8-Policy Explorer &amp; Partial Ordering</button>
+            <button type="button" class="sim-tab-btn" data-btab="backup" role="tab" aria-selected="false">⚖️ Tab 2: Bellman Self-Consistency ("Break the Balance!")</button>
+          </div>
+
+          <!-- TAB 1: ALL-8-POLICY EXPLORER -->
+          <div class="sim-tab-pane active" id="bpane-policy">
+            <div class="sim-row">
+              <strong>Presets:</strong>
+              <button type="button" class="timer-btn" data-preset="star">π* (Del,Rech,Rech)</button>
+              <button type="button" class="timer-btn" data-preset="pi1">π₁ (Del,Del,Rech)</button>
+              <button type="button" class="timer-btn" data-preset="mix">π_mix (50/50 Low)</button>
+              <button type="button" class="timer-btn" data-preset="pia">π_a (All Del)</button>
+              <button type="button" class="timer-btn" data-preset="pib">π_b (Rech,Del,Rech)</button>
+            </div>
+
+            <div class="sim-row">
+              <label><strong>High:</strong>
+                <select id="selHigh" class="sim-select">
+                  <option value="del" selected>Deliver (100%)</option>
+                  <option value="rech">Recharge (100%)</option>
+                  <option value="mix">50/50 Mix</option>
+                </select>
+              </label>
+              <label><strong>Low:</strong>
+                <select id="selLow" class="sim-select">
+                  <option value="del">Deliver (100%)</option>
+                  <option value="rech" selected>Recharge (100%)</option>
+                  <option value="mix">50/50 Mix</option>
+                </select>
+              </label>
+              <label><strong>Critical:</strong>
+                <select id="selCrit" class="sim-select">
+                  <option value="del">Deliver (100%)</option>
+                  <option value="rech" selected>Recharge (100%)</option>
+                  <option value="mix">50/50 Mix</option>
+                </select>
+              </label>
+              <label><strong>$\gamma$ = <span id="gammaLbl">0.80</span></strong>
+                <input type="range" id="gammaRange" min="0.10" max="0.95" step="0.01" value="0.80" style="width:120px;vertical-align:middle;" />
+              </label>
+            </div>
+
+            <div class="sim-light-panel">
+              <div class="bellman-split">
+                <div>
+                  <div style="margin-bottom:0.45rem;">
+                    <strong>Exact Solve $v^\pi = (I - \gamma P^\pi)^{-1} r^\pi$:</strong>
+                    <span id="orderBadge" class="status-pill pill-ok" style="margin-left:0.4rem;">Optimal π*!</span>
+                  </div>
+                  <div class="mat-box" id="matOut"></div>
+                  <p id="gammaFlipNote" style="margin:0.5rem 0 0;font-size:0.82rem;color:#334155;"></p>
+                </div>
+                <div>
+                  <div style="font-weight:700;font-size:0.84rem;margin-bottom:0.4rem;color:#0f172a;">Partial-Ordering Chart: Your Policy (Violet) vs. Optimal $V^*$ (Teal)</div>
+                  <canvas id="orderCanvas" class="sim-canvas" width="420" height="220"></canvas>
+                  <div id="qTableOut" style="margin-top:0.5rem;font-family:'JetBrains Mono',monospace;font-size:0.77rem;color:#1e293b;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: BELLMAN SELF-CONSISTENCY LAB -->
+          <div class="sim-tab-pane" id="bpane-backup">
+            <div class="sim-row">
+              <strong>Presets:</strong>
+              <button type="button" class="timer-btn" data-vpreset="zero">Wrong Guess [0, 0, 0]</button>
+              <button type="button" class="timer-btn" data-vpreset="close">Close Guess [25, 18, 15]</button>
+              <button type="button" class="timer-btn" data-vpreset="exact">Exact V* [30, 21.67, 18.67]</button>
+              <button type="button" class="timer-btn" id="btnOneBackup" style="background:#7c3aed;color:#ffffff;border-color:#7c3aed;">⚡ Apply 1 Bellman Backup</button>
+            </div>
+
+            <div class="sim-row">
+              <label><strong>$V(\text{High})$:</strong> <span id="v0Lbl">0.00</span>
+                <input type="range" id="v0Slide" min="0" max="40" step="0.1" value="0" style="width:120px;vertical-align:middle;" />
+              </label>
+              <label><strong>$V(\text{Low})$:</strong> <span id="v1Lbl">0.00</span>
+                <input type="range" id="v1Slide" min="0" max="40" step="0.1" value="0" style="width:120px;vertical-align:middle;" />
+              </label>
+              <label><strong>$V(\text{Crit})$:</strong> <span id="v2Lbl">0.00</span>
+                <input type="range" id="v2Slide" min="0" max="40" step="0.1" value="0" style="width:120px;vertical-align:middle;" />
+              </label>
+            </div>
+
+            <div class="sim-light-panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem;">
+                <strong>Policy $\pi^* = (\text{Del, Rech, Rech})$ at $\gamma = 0.8$ · Backup Step #<span id="backupStep">0</span></strong>
+                <span id="resBadge" class="status-pill pill-err">Max Residual = 10.0000</span>
+              </div>
+              <div class="table-wrap" style="margin:0;">
+                <table style="margin:0;color:#0f172a;background:#ffffff;">
+                  <thead>
+                    <tr><th>State $s$</th><th>LHS Guess $V(s)$</th><th>RHS Backup $R + \gamma P V$</th><th>Error $|V - \text{RHS}|$</th></tr>
+                  </thead>
+                  <tbody id="backupTbody"></tbody>
+                </table>
+              </div>
+              <p style="margin:0.6rem 0 0;font-size:0.83rem;color:#334155;">
+                <strong>Try this:</strong> Start at <code>[0, 0, 0]</code> and click <strong>⚡ Apply 1 Bellman Backup</strong> repeatedly. Watch the max residual shrink by at least $\gamma = 0.8$ every click until LHS and RHS lock onto <code>[30.0000, 21.6667, 18.6667]</code>!
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Line-Mapped Python Code &amp; 6 Graduate Concept Checks</h2>
+
+        <p>
+          Every number in Lesson 1.5.2 is verified by the compact, zero-magic NumPy script below—including exact matrix evaluation, $Q^\pi$ computation, Bellman optimality residual, and an exhaustive check over all $2^3 = 8$ deterministic drone policies:
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Python / NumPy · bellman_drone.py (Equations 1–10)</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code class="language-python">import numpy as np
+
+# Delivery Drone MDP: states 0=High, 1=Low, 2=Critical; actions 0=Deliver, 1=Recharge
+P = np.array([
+    [[0.4, 0.6, 0.0], [1.0, 0.0, 0.0]],  # High
+    [[0.0, 0.3, 0.7], [0.8, 0.2, 0.0]],  # Low
+    [[0.0, 0.0, 1.0], [0.5, 0.5, 0.0]],  # Critical
+], dtype=float)                          # shape: [N=3, A=2, N=3]
+
+R = np.array([
+    [10.0,  0.0],                        # High
+    [ 6.0, -1.0],                        # Low
+    [-5.0, -2.0],                        # Critical
+], dtype=float)                          # shape: [N=3, A=2]
+
+def evaluate_policy_matrix(P, R, pi, gamma=0.8):
+    """Eq. (7): Exact closed-form v^pi = (I - gamma * P^pi)^{-1} r^pi."""
+    P_pi = np.einsum("sa,sat->st", pi, P)          # shape: [N, N]
+    r_pi = np.einsum("sa,sa->s", pi, R)            # shape: [N]
+    I = np.eye(P.shape[0])
+    v_pi = np.linalg.solve(I - gamma * P_pi, r_pi) # O(|S|^3) solve, shape: [N]
+    return v_pi
+
+def compute_Q_from_V(P, R, V, gamma=0.8):
+    """Eq. (5): Q(s, a) = R(s, a) + gamma * sum_{s'} P(s'|s,a) V(s')."""
+    return R + gamma * np.einsum("sat,t->sa", P, V)  # shape: [N, A]
+
+def bellman_optimality_residual(P, R, V, gamma=0.8):
+    """Eq. (9): max_s |V(s) - max_a Q(s, a)| (0 iff V == V*)."""
+    Q = compute_Q_from_V(P, R, V, gamma)
+    return float(np.max(np.abs(V - np.max(Q, axis=1))))
+
+if __name__ == "__main__":
+    gamma = 0.8
+    pi_star = np.array([[1, 0], [0, 1], [0, 1]], float)       # (Del, Rech, Rech)
+    pi_mix  = np.array([[1, 0], [0.5, 0.5], [0, 1]], float)   # 50/50 in Low
+    pi_a    = np.array([[1, 0], [1, 0], [1, 0]], float)       # (Del, Del, Del)
+    pi_b    = np.array([[0, 1], [1, 0], [0, 1]], float)       # (Rech, Del, Rech)
+
+    # 1. Verify exact v(pi*) == [30, 65/3, 56/3]
+    v_star = evaluate_policy_matrix(P, R, pi_star, gamma)
+    assert np.allclose(v_star, [30.0, 65.0 / 3.0, 56.0 / 3.0], atol=1e-10)
+
+    # 2. Verify Eq. (4) on stochastic pi_mix in Low
+    v_mix = evaluate_policy_matrix(P, R, pi_mix, gamma)
+    Q_mix = compute_Q_from_V(P, R, v_mix, gamma)
+    assert abs(v_mix[1] - (0.5 * Q_mix[1, 0] + 0.5 * Q_mix[1, 1])) < 1e-10
+
+    # 3. Verify partial ordering: pi_a and pi_b are mutually incomparable
+    v_a = evaluate_policy_matrix(P, R, pi_a, gamma)
+    v_b = evaluate_policy_matrix(P, R, pi_b, gamma)
+    assert (v_a[0] > v_b[0]) and (v_b[1] > v_a[1]) and (v_b[2] > v_a[2])
+
+    # 4. Verify Bellman optimality residual == 0 and pi* dominates all 8 policies
+    assert bellman_optimality_residual(P, R, v_star, gamma) < 1e-10
+    for a0 in (0, 1):
+        for a1 in (0, 1):
+            for a2 in (0, 1):
+                pi = np.zeros((3, 2))
+                pi[0, a0] = pi[1, a1] = pi[2, a2] = 1.0
+                v = evaluate_policy_matrix(P, R, pi, gamma)
+                assert np.all(v_star >= v - 1e-10)
+
+    print("Verified! All 4 Bellman assertions and all 8 deterministic policies pass.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Lecture 1 · Review Q4–Q6 &amp; Core Exam Traps)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1 (Lecture 1 Q4):</strong> In the 6-step Bellman derivation (Steps A–F), which steps use the Law of Total Expectation, and which step uses the Markov property?</summary>
+            <div class="viva-answer">
+              <strong>Steps B and C</strong> use the Law of Total Expectation (Step B conditions over the agent's action $a \sim \pi(a \mid s)$; Step C conditions over the environment's outcome $(s', r) \sim p(s', r \mid s, a)$). <strong>Step E</strong> uses the Markov property to drop $(S_t=s, A_t=a, R_{t+1}=r)$ so $\mathbb{E}_\pi[G_{t+1} \mid S_{t+1}=s'] = V^\pi(s')$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2 (Lecture 1 Q5):</strong> Using $V^{\pi^*} = [30.0000,\; 21.6667,\; 18.6667]^T$, compute $Q^{\pi^*}(\text{High, Recharge})$ by hand. Is switching to Recharge in High for one step a good idea?</summary>
+            <div class="viva-answer">
+              In <code>High</code>, recharging earns reward `0` and stays in `High` with probability `1.0`. Therefore:
+              $$Q^{\pi^*}(\text{High, Recharge}) = 0 + 0.8 \bigl(1.0 \cdot V^{\pi^*}(\text{High})\bigr) = 0 + 0.8(30.0) = \mathbf{24.0000}$$
+              Since $24.0 &lt; 30.0 = Q^{\pi^*}(\text{High, Deliver})$, switching to Recharge in `High` for one step loses `6.0` expected points—definitely a bad idea!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3 (Lecture 1 Q6):</strong> Why can $v^\pi = (I - \gamma P^\pi)^{-1} r^\pi$ NOT be used directly to find $V^*$?</summary>
+            <div class="viva-answer">
+              Because $V^*(s) = \max_a [R(s, a) + \gamma \sum_{s'} P(s'\mid s, a) V^*(s')]$ contains the <strong>non-linear $\max_a$</strong> operator. You cannot build the matrices $P^{\pi^*}$ and $r^{\pi^*}$ without already knowing which action achieves the maximum in each state—which depends on $V^*$ itself!
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4:</strong> Prove with concrete Delivery Drone numbers why policy ordering ($\pi \ge \pi'$) is only a <em>partial</em> ordering.</summary>
+            <div class="viva-answer">
+              Compare $\pi_a = (\text{Del, Del, Del})$ with $V^{\pi_a} = [7.2755,\; -10.5263,\; -25.0000]^T$ against $\pi_b = (\text{Rech, Del, Rech})$ with $V^{\pi_b} = [0.0000,\; 9.1045,\; 1.6418]^T$. Because $\pi_a$ wins in `High` (`7.2755 > 0`) while $\pi_b$ wins in `Low` (`9.1045 > -10.5263`) and `Critical` (`1.6418 > -25`), neither $\pi_a \ge \pi_b$ nor $\pi_b \ge \pi_a$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> Why does the optimal action in state <code>Low</code> flip from <code>Recharge</code> to <code>Deliver</code> if $\gamma$ drops below `0.7984`?</summary>
+            <div class="viva-answer">
+              Recharging in `Low` sacrifices immediate reward (`-1` instead of `+6`) to buy future high-battery deliveries (`+10` later). When $\gamma$ is small (an impatient drone), future `+10` rewards are heavily discounted, so the immediate `+6` cash-in from delivering outweighs the future crash penalty in `Critical`.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> Even for a fixed policy $\pi$, why do real RL algorithms avoid computing $(I - \gamma P^\pi)^{-1} r^\pi$ directly?</summary>
+            <div class="viva-answer">
+              Matrix inversion requires <strong>$O(|S|^3)$</strong> compute and $O(|S|^2)$ memory. Even at $|S| = 100{,}000$ states, that means $10^{15}$ operations and `80 TB` of memory—completely intractable. Iterative Bellman backups (Dynamic Programming, TD, Q-Learning) scale gracefully instead.
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🚀 What's Next?</div>
+          <p>
+            You now have the complete mathematical foundation of Lecture 1! Next up in <strong>DRL Unit 1.5</strong> is <strong>Lesson 1.5.3 (k-Armed Bandits, Incremental Updates &amp; Non-Stationarity)</strong>—or jump straight into <a href="../drl-unit2/workbook.html#ch3">Unit 02's Interactive Workbook (Dynamic Programming: Policy &amp; Value Iteration)</a> to see iterative Bellman backups in action!
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>CAI601C · Unit 1.5 · Lesson 1.5.2 — Value Functions, Bellman Equations &amp; Optimality · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to DRL Unit 1.5 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // Delivery Drone MDP: 0=High, 1=Low, 2=Critical; 0=Deliver, 1=Recharge
+      const P = [
+        [[0.4, 0.6, 0.0], [1.0, 0.0, 0.0]],
+        [[0.0, 0.3, 0.7], [0.8, 0.2, 0.0]],
+        [[0.0, 0.0, 1.0], [0.5, 0.5, 0.0]]
+      ];
+      const R = [
+        [10.0,  0.0],
+        [ 6.0, -1.0],
+        [-5.0, -2.0]
+      ];
+      const STATE_NAMES = ['High', 'Low', 'Critical'];
+
+      function solve3x3(A, b) {
+        const M = A.map((row, i) => row.slice().concat([b[i]]));
+        for (let col = 0; col < 3; col++) {
+          let piv = col;
+          for (let r = col + 1; r < 3; r++) {
+            if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+          }
+          const tmp = M[col]; M[col] = M[piv]; M[piv] = tmp;
+          for (let r = col + 1; r < 3; r++) {
+            const f = M[r][col] / M[col][col];
+            for (let c = col; c < 4; c++) M[r][c] -= f * M[col][c];
+          }
+        }
+        const x = [0, 0, 0];
+        for (let r = 2; r >= 0; r--) {
+          let s = M[r][3];
+          for (let c = r + 1; c < 3; c++) s -= M[r][c] * x[c];
+          x[r] = s / M[r][r];
+        }
+        return x;
+      }
+
+      function evalPolicy(pi, gamma) {
+        const Ppi = [0, 1, 2].map((s) =>
+          [0, 1, 2].map((sp) => pi[s][0] * P[s][0][sp] + pi[s][1] * P[s][1][sp])
+        );
+        const rpi = [0, 1, 2].map((s) => pi[s][0] * R[s][0] + pi[s][1] * R[s][1]);
+        const M = [0, 1, 2].map((i) =>
+          [0, 1, 2].map((j) => (i === j ? 1 : 0) - gamma * Ppi[i][j])
+        );
+        const v = solve3x3(M, rpi);
+        const Q = [0, 1, 2].map((s) =>
+          [0, 1].map((a) => R[s][a] + gamma * (P[s][a][0] * v[0] + P[s][a][1] * v[1] + P[s][a][2] * v[2]))
+        );
+        return { Ppi, rpi, M, v, Q };
+      }
+
+      function bestPolicyForGamma(gamma) {
+        let bestV = [-Infinity, -Infinity, -Infinity];
+        let bestActs = [0, 1, 1];
+        for (let a0 = 0; a0 < 2; a0++) {
+          for (let a1 = 0; a1 < 2; a1++) {
+            for (let a2 = 0; a2 < 2; a2++) {
+              const pi = [[1 - a0, a0], [1 - a1, a1], [1 - a2, a2]];
+              const { v } = evalPolicy(pi, gamma);
+              if (v[0] + v[1] + v[2] > bestV[0] + bestV[1] + bestV[2]) {
+                bestV = v;
+                bestActs = [a0, a1, a2];
+              }
+            }
+          }
+        }
+        return { bestV, bestActs };
+      }
+
+      // --- Tab Switching ---
+      document.querySelectorAll('[data-btab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-btab');
+          document.querySelectorAll('[data-btab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.getElementById('bpane-policy').classList.toggle('active', t === 'policy');
+          document.getElementById('bpane-backup').classList.toggle('active', t === 'backup');
+        });
+      });
+
+      // --- Tab 1: All-8-Policy Explorer ---
+      const selHigh = document.getElementById('selHigh');
+      const selLow = document.getElementById('selLow');
+      const selCrit = document.getElementById('selCrit');
+      const gammaRange = document.getElementById('gammaRange');
+      const gammaLbl = document.getElementById('gammaLbl');
+      const matOut = document.getElementById('matOut');
+      const orderBadge = document.getElementById('orderBadge');
+      const gammaFlipNote = document.getElementById('gammaFlipNote');
+      const qTableOut = document.getElementById('qTableOut');
+      const orderCanvas = document.getElementById('orderCanvas');
+
+      function selToRow(val) {
+        if (val === 'del') return [1, 0];
+        if (val === 'rech') return [0, 1];
+        return [0.5, 0.5];
+      }
+
+      function drawBarChart(vCur, vOpt) {
+        const ctx = orderCanvas.getContext('2d');
+        const W = orderCanvas.width, H = orderCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const allVals = vCur.concat(vOpt).concat([0]);
+        const maxV = Math.max(32, Math.max.apply(null, allVals) + 4);
+        const minV = Math.min(0, Math.min.apply(null, allVals) - 4);
+        const span = maxV - minV || 1;
+        const padT = 20, padB = 34, padL = 42, padR = 16;
+        const plotH = H - padT - padB;
+        const zeroY = padT + (maxV / span) * plotH;
+
+        // Zero axis
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, zeroY);
+        ctx.lineTo(W - padR, zeroY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '11px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('0', padL - 6, zeroY + 4);
+        ctx.fillText(maxV.toFixed(0), padL - 6, padT + 8);
+        if (minV < 0) ctx.fillText(minV.toFixed(0), padL - 6, H - padB);
+
+        const groupW = (W - padL - padR) / 3;
+        const barW = 34;
+
+        for (let i = 0; i < 3; i++) {
+          const cx = padL + groupW * (i + 0.5);
+          // Current policy bar (Violet)
+          const hCur = (vCur[i] / span) * plotH;
+          ctx.fillStyle = '#7c3aed';
+          if (hCur >= 0) ctx.fillRect(cx - barW - 3, zeroY - hCur, barW, hCur);
+          else ctx.fillRect(cx - barW - 3, zeroY, barW, -hCur);
+
+          // Optimal V* bar (Teal)
+          const hOpt = (vOpt[i] / span) * plotH;
+          ctx.fillStyle = '#0d9488';
+          if (hOpt >= 0) ctx.fillRect(cx + 3, zeroY - hOpt, barW, hOpt);
+          else ctx.fillRect(cx + 3, zeroY, barW, -hOpt);
+
+          // Value labels
+          ctx.font = '10px JetBrains Mono, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#5b21b6';
+          ctx.fillText(vCur[i].toFixed(1), cx - barW / 2 - 3, hCur >= 0 ? zeroY - hCur - 4 : zeroY - hCur + 11);
+          ctx.fillStyle = '#0f766e';
+          ctx.fillText(vOpt[i].toFixed(1), cx + barW / 2 + 3, hOpt >= 0 ? zeroY - hOpt - 4 : zeroY - hOpt + 11);
+
+          // State label
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 11.5px Inter, sans-serif';
+          ctx.fillText(STATE_NAMES[i], cx, H - 10);
+        }
+      }
+
+      function renderPolicyTab() {
+        const gamma = parseFloat(gammaRange.value);
+        gammaLbl.textContent = gamma.toFixed(2);
+        const pi = [selToRow(selHigh.value), selToRow(selLow.value), selToRow(selCrit.value)];
+        const { Ppi, rpi, M, v, Q } = evalPolicy(pi, gamma);
+        const { bestV, bestActs } = bestPolicyForGamma(gamma);
+        const vA = evalPolicy([[1, 0], [1, 0], [1, 0]], gamma).v;
+
+        const fmtRow = (arr) => '[' + arr.map((x) => (x >= 0 ? ' ' : '') + x.toFixed(2)).join(', ') + ']';
+        matOut.textContent =
+          'r^π = [' + rpi.map((x) => x.toFixed(2)).join(', ') + ']^T\n' +
+          'P^π = ' + fmtRow(Ppi[0]) + '\n' +
+          '      ' + fmtRow(Ppi[1]) + '\n' +
+          '      ' + fmtRow(Ppi[2]) + '\n' +
+          'I-γP= ' + fmtRow(M[0]) + '\n' +
+          '      ' + fmtRow(M[1]) + '\n' +
+          '      ' + fmtRow(M[2]) + '\n' +
+          'V^π = [' + v.map((x) => x.toFixed(4)).join(', ') + ']^T';
+
+        const isOpt = v.every((val, i) => Math.abs(val - bestV[i]) < 1e-4);
+        const betterA = v.some((val, i) => val > vA[i] + 1e-4);
+        const worseA = v.some((val, i) => val < vA[i] - 1e-4);
+
+        if (isOpt) {
+          orderBadge.className = 'status-pill pill-ok';
+          orderBadge.textContent = '★ Optimal π* (dominates all 8!)';
+        } else if (betterA && worseA) {
+          orderBadge.className = 'status-pill pill-warn';
+          orderBadge.textContent = '↕ Incomparable with π_a (Dominated by π*)';
+        } else {
+          orderBadge.className = 'status-pill pill-err';
+          orderBadge.textContent = 'Suboptimal (Dominated by π*)';
+        }
+
+        const actLbl = (a) => (a === 0 ? 'Deliver' : 'Recharge');
+        gammaFlipNote.innerHTML =
+          'At <strong>γ = ' + gamma.toFixed(2) + '</strong>, the optimal policy is <strong>(' +
+          bestActs.map(actLbl).join(', ') + ')</strong>. ' +
+          (gamma < 0.7984
+            ? '<span style="color:#ea580c;font-weight:700;">Impatient regime (γ &lt; 0.7984): Deliver beats Recharge in Low!</span>'
+            : '<span style="color:#0d9488;font-weight:700;">Patient regime (γ ≥ 0.7984): Recharge beats Deliver in Low!</span>');
+
+        qTableOut.innerHTML =
+          '<strong>Q^π(s, a):</strong> ' +
+          'High(Del ' + Q[0][0].toFixed(2) + ', Rech ' + Q[0][1].toFixed(2) + ') · ' +
+          'Low(Del ' + Q[1][0].toFixed(2) + ', Rech ' + Q[1][1].toFixed(2) + ') · ' +
+          'Crit(Del ' + Q[2][0].toFixed(2) + ', Rech ' + Q[2][1].toFixed(2) + ')';
+
+        drawBarChart(v, bestV);
+      }
+
+      [selHigh, selLow, selCrit, gammaRange].forEach((el) => el.addEventListener('input', renderPolicyTab));
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.getAttribute('data-preset');
+          if (p === 'star') { selHigh.value = 'del'; selLow.value = 'rech'; selCrit.value = 'rech'; }
+          if (p === 'pi1')  { selHigh.value = 'del'; selLow.value = 'del';  selCrit.value = 'rech'; }
+          if (p === 'mix')  { selHigh.value = 'del'; selLow.value = 'mix';  selCrit.value = 'rech'; }
+          if (p === 'pia')  { selHigh.value = 'del'; selLow.value = 'del';  selCrit.value = 'del';  }
+          if (p === 'pib')  { selHigh.value = 'rech'; selLow.value = 'del'; selCrit.value = 'rech'; }
+          renderPolicyTab();
+        });
+      });
+
+      // --- Tab 2: Bellman Self-Consistency Lab ---
+      const vSlides = [
+        document.getElementById('v0Slide'),
+        document.getElementById('v1Slide'),
+        document.getElementById('v2Slide')
+      ];
+      const vLbls = [
+        document.getElementById('v0Lbl'),
+        document.getElementById('v1Lbl'),
+        document.getElementById('v2Lbl')
+      ];
+      const backupTbody = document.getElementById('backupTbody');
+      const resBadge = document.getElementById('resBadge');
+      const backupStep = document.getElementById('backupStep');
+      let bStepCount = 0;
+
+      // Fixed policy pi* = (Del, Rech, Rech) at gamma = 0.8
+      const P_STAR = [[0.4, 0.6, 0.0], [0.8, 0.2, 0.0], [0.5, 0.5, 0.0]];
+      const R_STAR = [10.0, -1.0, -2.0];
+
+      function computeBackup(V) {
+        return [0, 1, 2].map((s) =>
+          R_STAR[s] + 0.8 * (P_STAR[s][0] * V[0] + P_STAR[s][1] * V[1] + P_STAR[s][2] * V[2])
+        );
+      }
+
+      function renderBackupTab() {
+        const V = vSlides.map((sl) => parseFloat(sl.value));
+        V.forEach((x, i) => { vLbls[i].textContent = x.toFixed(2); });
+        const rhs = computeBackup(V);
+        const errs = V.map((x, i) => Math.abs(x - rhs[i]));
+        const maxErr = Math.max.apply(null, errs);
+
+        backupStep.textContent = String(bStepCount);
+        resBadge.textContent = 'Max Residual = ' + maxErr.toFixed(4);
+        if (maxErr < 0.02) resBadge.className = 'status-pill pill-ok';
+        else if (maxErr < 2.0) resBadge.className = 'status-pill pill-warn';
+        else resBadge.className = 'status-pill pill-err';
+
+        backupTbody.innerHTML = [0, 1, 2].map((i) =>
+          '<tr>' +
+          '<td><strong>' + STATE_NAMES[i] + '</strong></td>' +
+          '<td><code>' + V[i].toFixed(4) + '</code></td>' +
+          '<td><code>' + rhs[i].toFixed(4) + '</code></td>' +
+          '<td style="font-weight:700;color:' + (errs[i] < 0.02 ? '#166534' : '#dc2626') + ';">' + errs[i].toFixed(4) + '</td>' +
+          '</tr>'
+        ).join('');
+      }
+
+      vSlides.forEach((sl) => sl.addEventListener('input', () => { bStepCount = 0; renderBackupTab(); }));
+      document.querySelectorAll('[data-vpreset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const vp = btn.getAttribute('data-vpreset');
+          const vals = vp === 'zero' ? [0, 0, 0] : vp === 'close' ? [25, 18, 15] : [30.0, 21.6667, 18.6667];
+          vals.forEach((x, i) => { vSlides[i].value = x.toFixed(4); });
+          bStepCount = 0;
+          renderBackupTab();
+        });
+      });
+
+      document.getElementById('btnOneBackup').addEventListener('click', () => {
+        const V = vSlides.map((sl) => parseFloat(sl.value));
+        const nxt = computeBackup(V);
+        nxt.forEach((x, i) => { vSlides[i].value = Math.min(40, Math.max(0, x)).toFixed(4); });
+        bStepCount += 1;
+        renderBackupTab();
+      });
+
+      renderPolicyTab();
+      renderBackupTab();
+    })();
+  </script>
+</body>
+</html>
