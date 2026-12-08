@@ -55,6 +55,12 @@
   --u5-from: #059669; --u5-to: #0f766e; --u5-tint: rgba(5, 150, 105, 0.14); --u5-border: rgba(52, 211, 153, 0.30);
   --sf-from: #d97706; --sf-to: #ea580c; --sf-tint: rgba(217, 119, 6, 0.14); --sf-border: rgba(251, 191, 36, 0.30);
   --sp-from: #9f1239; --sp-to: #d97706; --sp-tint: rgba(159, 18, 57, 0.16); --sp-border: rgba(251, 113, 133, 0.32);
+  --drl-from: #059669; --drl-to: #0284c7; --drl-tint: rgba(5, 150, 105, 0.15); --drl-border: rgba(16, 185, 129, 0.32);
+  --drl1-from: #0d9488; --drl1-to: #0284c7; --drl1-tint: rgba(13, 148, 136, 0.15); --drl1-border: rgba(45, 212, 191, 0.32);
+  --drl2-from: #2563eb; --drl2-to: #7c3aed; --drl2-tint: rgba(37, 99, 235, 0.15); --drl2-border: rgba(96, 165, 250, 0.32);
+  --drl3-from: #d97706; --drl3-to: #ea580c; --drl3-tint: rgba(217, 119, 6, 0.15); --drl3-border: rgba(251, 191, 36, 0.32);
+  --drl4-from: #7c3aed; --drl4-to: #db2777; --drl4-tint: rgba(124, 58, 237, 0.15); --drl4-border: rgba(192, 132, 252, 0.32);
+  --drl5-from: #059669; --drl5-to: #4f46e5; --drl5-tint: rgba(5, 150, 105, 0.15); --drl5-border: rgba(52, 211, 153, 0.32);
 
   --unit-from: var(--u1-from);
   --unit-to: var(--u1-to);
@@ -121,6 +127,12 @@
   --u5-tint: #ecfdf5; --u5-border: #a7f3d0;
   --sf-tint: #fffbeb; --sf-border: #fde68a;
   --sp-tint: #fff1f2; --sp-border: #fecdd3;
+  --drl-tint: #ecfdf5; --drl-border: #a7f3d0;
+  --drl1-tint: #f0fdfa; --drl1-border: #99f6e4;
+  --drl2-tint: #eff6ff; --drl2-border: #bfdbfe;
+  --drl3-tint: #fffbeb; --drl3-border: #fde68a;
+  --drl4-tint: #faf5ff; --drl4-border: #e9d5ff;
+  --drl5-tint: #ecfdf5; --drl5-border: #a7f3d0;
 }
 
 /* Unit Theme Bindings */
@@ -131,6 +143,12 @@
 .theme-unit5, [data-unit="unit5"] { --unit-from: var(--u5-from); --unit-to: var(--u5-to); --unit-tint: var(--u5-tint); --unit-border: var(--u5-border); }
 .theme-special-foundations, [data-unit="special-foundations"] { --unit-from: var(--sf-from); --unit-to: var(--sf-to); --unit-tint: var(--sf-tint); --unit-border: var(--sf-border); }
 .theme-special-papers, [data-unit="special-papers"] { --unit-from: var(--sp-from); --unit-to: var(--sp-to); --unit-tint: var(--sp-tint); --unit-border: var(--sp-border); }
+.theme-drl, [data-unit="drl"] { --unit-from: var(--drl-from); --unit-to: var(--drl-to); --unit-tint: var(--drl-tint); --unit-border: var(--drl-border); }
+.theme-drl-unit1, [data-unit="drl-unit1"] { --unit-from: var(--drl1-from); --unit-to: var(--drl1-to); --unit-tint: var(--drl1-tint); --unit-border: var(--drl1-border); }
+.theme-drl-unit2, [data-unit="drl-unit2"] { --unit-from: var(--drl2-from); --unit-to: var(--drl2-to); --unit-tint: var(--drl2-tint); --unit-border: var(--drl2-border); }
+.theme-drl-unit3, [data-unit="drl-unit3"] { --unit-from: var(--drl3-from); --unit-to: var(--drl3-to); --unit-tint: var(--drl3-tint); --unit-border: var(--drl3-border); }
+.theme-drl-unit4, [data-unit="drl-unit4"] { --unit-from: var(--drl4-from); --unit-to: var(--drl4-to); --unit-tint: var(--drl4-tint); --unit-border: var(--drl4-border); }
+.theme-drl-unit5, [data-unit="drl-unit5"] { --unit-from: var(--drl5-from); --unit-to: var(--drl5-to); --unit-tint: var(--drl5-tint); --unit-border: var(--drl5-border); }
 
 @keyframes pulse-live {
   0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
@@ -561,12 +579,15 @@ code {
   margin: 0 auto;
 }
 
-/* Two Large Portal Cards on Landing */
+/* Three Glass Portal Cards on Landing */
 .portal-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.35rem;
   margin-top: 2rem;
+}
+@media (max-width: 1060px) {
+  .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .portal-card {
@@ -574,7 +595,7 @@ code {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 2rem 2rem 1.85rem;
+  padding: 1.85rem 1.75rem 1.7rem;
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   backdrop-filter: blur(14px);
@@ -594,6 +615,9 @@ code {
 
 .portal-card.portal-adl {
   background-image: linear-gradient(145deg, rgba(79, 70, 229, 0.16) 0%, rgba(13, 148, 136, 0.08) 48%, transparent 100%);
+}
+.portal-card.portal-drl {
+  background-image: linear-gradient(145deg, rgba(5, 150, 105, 0.17) 0%, rgba(2, 132, 199, 0.09) 48%, transparent 100%);
 }
 .portal-card.portal-special {
   background-image: linear-gradient(145deg, rgba(159, 18, 57, 0.16) 0%, rgba(217, 119, 6, 0.09) 48%, transparent 100%);

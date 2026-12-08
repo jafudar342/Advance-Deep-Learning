@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deep Reinforcement Learning (CAI601C) — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body class="theme-drl" data-root="./">
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="drl.html">Deep RL</a>
+        <a class="nav-link" href="special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-shell">
+    <div class="hub-breadcrumb">
+      <a href="index.html">Home</a>
+      <span>/</span>
+      <span>Deep Reinforcement Learning</span>
+    </div>
+
+    <header class="hub-header">
+      <div class="hub-header-copy">
+        <span class="eyebrow-pill">M.Tech AI · Semester III · CAI601C · 4 Credits (3-1-0) · 0 / 15 Lessons Live</span>
+        <h1>Deep Reinforcement Learning</h1>
+        <p>Five Slow-Tutor units spanning Multi-Armed Bandits, MDPs &amp; Bellman optimality, Monte Carlo, Temporal Difference (SARSA &amp; Q-Learning), and Deep RL (DQN, DDQN, Dueling DQN &amp; Policy Gradients).</p>
+      </div>
+      <input
+        type="search"
+        id="unit-filter-input"
+        class="hub-inline-search"
+        placeholder="Filter units &amp; topics (e.g., Bandit, Bellman, UCB, MC, SARSA, DQN, Actor-Critic)..."
+        autocomplete="off"
+      />
+    </header>
+
+    <!-- 5-Unit Bento Grid + Cross-Link Card -->
+    <section class="bento-grid" id="unit-bento-grid" aria-label="Deep Reinforcement Learning Units">
+      <a class="bento-card" href="drl-unit1/index.html" data-unit="drl-unit1" data-filter-text="unit 01 rl foundations agent environment state action reward return multi-armed bandits action value incremental regret">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">01</span>
+            <span class="dot-track" title="0 of 2 lessons live">
+              <span class="dot"></span><span class="dot"></span>
+              <span>0/2 Live · 5 hrs</span>
+            </span>
+          </div>
+          <h3>RL Foundations &amp; Multi-Armed Bandits</h3>
+          <p>The agent–environment interaction loop, rewards &amp; returns, episodic vs. continuing tasks, and the Multi-Armed Bandit problem.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 01 · 2 LESSONS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card" href="drl-unit2/index.html" data-unit="drl-unit2" data-filter-text="unit 02 mdp markov decision process policies value functions bellman expectation optimality dynamic programming policy iteration value iteration">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">02</span>
+            <span class="dot-track" title="0 of 3 lessons live">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span>0/3 Live · 9 hrs</span>
+            </span>
+          </div>
+          <h3>MDPs, Bellman Equations &amp; Dynamic Programming</h3>
+          <p>Markov Decision Processes, policies &amp; $V^\pi / Q^\pi$, Bellman expectation &amp; optimality equations, Policy Evaluation, Policy Iteration &amp; Value Iteration.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 02 · 3 LESSONS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card" href="drl-unit3/index.html" data-unit="drl-unit3" data-filter-text="unit 03 exploration exploitation random greedy epsilon-greedy softmax ucb monte carlo prediction first-visit every-visit control exploring starts">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">03</span>
+            <span class="dot-track" title="0 of 3 lessons live">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span>0/3 Live · 9 hrs</span>
+            </span>
+          </div>
+          <h3>Exploration &amp; Monte Carlo Methods</h3>
+          <p>Exploration vs. exploitation (Greedy, $\varepsilon$-Greedy, Softmax, UCB), First-Visit &amp; Every-Visit MC prediction, and MC Control with Exploring Starts.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 03 · 3 LESSONS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card" href="drl-unit4/index.html" data-unit="drl-unit4" data-filter-text="unit 04 temporal difference td learning bootstrapping td0 sarsa q-learning on-policy off-policy n-step td">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">04</span>
+            <span class="dot-track" title="0 of 3 lessons live">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span>0/3 Live · 8 hrs</span>
+            </span>
+          </div>
+          <h3>Temporal Difference Learning</h3>
+          <p>TD(0) bootstrapping &amp; TD error $\delta_t$, SARSA (on-policy) vs. Q-Learning (off-policy), Cliff Walking contrast, and $n$-step TD methods.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 04 · 3 LESSONS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card" href="drl-unit5/index.html" data-unit="drl-unit5" data-filter-text="unit 05 deep rl function approximation linear semi-gradient dqn experience replay target network ddqn double dueling policy gradient reinforce actor-critic">
+        <div>
+          <div class="bento-top">
+            <span class="unit-numeral">05</span>
+            <span class="dot-track" title="0 of 4 lessons live">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span>0/4 Live · 9 hrs</span>
+            </span>
+          </div>
+          <h3>Deep RL: Function Approx, DQN &amp; Policy Gradients</h3>
+          <p>Linear function approximation, Deep Q-Networks (Replay Buffer &amp; Target Net), Double &amp; Dueling DQN, plus Policy Gradients &amp; Actor-Critic.</p>
+        </div>
+        <div class="bento-foot">
+          <span>UNIT 05 · 4 LESSONS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+
+      <a class="bento-card bento-special" href="adl.html" data-filter-text="advanced deep learning cai602c meta-learning transformers gans gnn xai">
+        <div>
+          <div class="bento-top">
+            <span class="portal-badge" style="margin-bottom:0;">Companion Course</span>
+            <span class="dot-track">
+              <span class="dot filled"></span>
+              <span>12/21 Live</span>
+            </span>
+          </div>
+          <h3>Advanced Deep Learning (CAI602C)</h3>
+          <p>Switch to the companion Semester III core course covering Meta-Learning, Attention &amp; Transformers (9/9 Live), GANs, GNNs, and XAI.</p>
+        </div>
+        <div class="bento-foot">
+          <span>CAI602C · 5 UNITS</span>
+          <span>Open hub →</span>
+        </div>
+      </a>
+    </section>
+
+    <!-- Course Outcomes & Reference Shelf -->
+    <section class="cross-link-strip" style="margin-top:2rem;cursor:default;display:block;">
+      <div style="font-family:var(--font-mono);font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--unit-from);text-transform:uppercase;margin-bottom:0.6rem;">
+        CAI601C · Course Outcomes &amp; Reference Shelf
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.25rem;font-size:0.88rem;line-height:1.65;color:var(--ink-secondary);">
+        <div>
+          <strong style="color:var(--ink-main);">5 Official Course Outcomes:</strong>
+          <ul style="margin:0.4rem 0 0;padding-left:1.15rem;">
+            <li><strong>CO1:</strong> Formulate sequential decision problems as RL tasks and Multi-Armed Bandits.</li>
+            <li><strong>CO2:</strong> Model environments as MDPs and solve Bellman equations via Dynamic Programming.</li>
+            <li><strong>CO3:</strong> Design exploration strategies and model-free Monte Carlo prediction &amp; control.</li>
+            <li><strong>CO4:</strong> Implement Temporal Difference algorithms (TD(0), SARSA, Q-Learning, $n$-step TD).</li>
+            <li><strong>CO5:</strong> Scale RL to high-dimensional states via Function Approximation, DQN/DDQN/Dueling, and Policy Gradients.</li>
+          </ul>
+        </div>
+        <div>
+          <strong style="color:var(--ink-main);">Core Textbooks &amp; References:</strong>
+          <ul style="margin:0.4rem 0 0;padding-left:1.15rem;">
+            <li><strong>Sutton &amp; Barto</strong> — <em>Reinforcement Learning: An Introduction</em> (2nd Ed., MIT Press)</li>
+            <li><strong>Miguel Morales</strong> — <em>Grokking Deep Reinforcement Learning</em> (Manning)</li>
+            <li><strong>Alexander Zai &amp; Brandon Brown</strong> — <em>Deep Reinforcement Learning in Action</em> (Manning)</li>
+            <li><strong>Mohit Sewak</strong> — <em>Deep Reinforcement Learning: Frontiers of AI</em> (Springer)</li>
+            <li><strong>Masashi Sugiyama</strong> — <em>Statistical Reinforcement Learning</em> (CRC Press)</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Deep Reinforcement Learning (CAI601C) · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to Orbit Landing</a>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const inp = document.getElementById('unit-filter-input');
+      const cards = Array.from(document.querySelectorAll('#unit-bento-grid .bento-card'));
+      if (!inp) return;
+      inp.addEventListener('input', function () {
+        const q = inp.value.trim().toLowerCase();
+        cards.forEach(function (c) {
+          const txt = ((c.getAttribute('data-filter-text') || '') + ' ' + c.textContent).toLowerCase();
+          c.style.display = (!q || txt.includes(q)) ? '' : 'none';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

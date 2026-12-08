@@ -102,7 +102,23 @@
     { title: 'Flow Matching for Generative Modeling (Lipman et al., 2023)', unit: 'Track B · Paper 13', path: 'special-papers/13-flow-matching-generative-modeling.html', status: 'planned', tags: 'lipman 2023 flow matching continuous normalizing flows cnf optimal transport rectified flow iclr' },
     { title: 'Direct Preference Optimization (DPO — Rafailov et al., 2023)', unit: 'Track B · Paper 14', path: 'special-papers/14-dpo-direct-preference-optimization.html', status: 'planned', tags: 'rafailov 2023 dpo direct preference optimization rlhf bradley-terry kl alignment neurips' },
     { title: 'Mamba: Linear-Time Sequence Modeling with Selective State Spaces (Gu & Dao, 2023)', unit: 'Track B · Paper 15', path: 'special-papers/15-mamba-selective-state-spaces.html', status: 'planned', tags: 'gu dao 2023 mamba ssm state space model selective scan linear time hardware aware' },
-    { title: 'DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via RL (DeepSeek-AI, 2025)', unit: 'Track B · Paper 16', path: 'special-papers/16-deepseek-r1-reasoning-rl.html', status: 'planned', tags: 'deepseek r1 2025 nature grpo reinforcement learning reasoning chain of thought aha moment' }
+    { title: 'DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via RL (DeepSeek-AI, 2025)', unit: 'Track B · Paper 16', path: 'special-papers/16-deepseek-r1-reasoning-rl.html', status: 'planned', tags: 'deepseek r1 2025 nature grpo reinforcement learning reasoning chain of thought aha moment' },
+    // Deep Reinforcement Learning (CAI601C — 5 Units, 15 Slow-Tutor Lessons)
+    { title: 'RL Foundations & Core Loop (Agent, Environment, Reward, Return)', unit: 'DRL · Unit 01 · Lesson 1.1', path: 'drl-unit1/01-rl-foundations-and-components.html', status: 'planned', tags: 'drl cai601c rl reinforcement learning agent environment state action reward return episodic continuing' },
+    { title: 'The Multi-Armed Bandit Problem (Action-Value, Incremental Updates, Regret)', unit: 'DRL · Unit 01 · Lesson 1.2', path: 'drl-unit1/02-multi-armed-bandits.html', status: 'planned', tags: 'drl cai601c multi-armed bandit mab action value incremental sample average nonstationary regret' },
+    { title: 'MDPs, Policies & Value Functions (Markov Property, V^pi, Q^pi)', unit: 'DRL · Unit 02 · Lesson 2.1', path: 'drl-unit2/01-mdps-policies-and-values.html', status: 'planned', tags: 'drl cai601c mdp markov decision process transition probability discount factor gamma policy value function' },
+    { title: 'Bellman Expectation & Optimality Equations', unit: 'DRL · Unit 02 · Lesson 2.2', path: 'drl-unit2/02-bellman-equations.html', status: 'planned', tags: 'drl cai601c bellman expectation optimality backup diagram v star q star contraction' },
+    { title: 'Dynamic Programming (Policy Evaluation, Policy Iteration & Value Iteration)', unit: 'DRL · Unit 02 · Lesson 2.3', path: 'drl-unit2/03-dynamic-programming.html', status: 'planned', tags: 'drl cai601c dynamic programming dp policy evaluation improvement iteration value iteration gpi' },
+    { title: 'Exploration vs. Exploitation (Random, Greedy, ε-Greedy, Softmax, UCB)', unit: 'DRL · Unit 03 · Lesson 3.1', path: 'drl-unit3/01-exploration-exploitation-strategies.html', status: 'planned', tags: 'drl cai601c exploration exploitation greedy epsilon-greedy decaying softmax boltzmann ucb upper confidence bound' },
+    { title: 'Monte Carlo Policy Evaluation (First-Visit & Every-Visit MC)', unit: 'DRL · Unit 03 · Lesson 3.2', path: 'drl-unit3/02-monte-carlo-prediction.html', status: 'planned', tags: 'drl cai601c monte carlo prediction policy evaluation first-visit every-visit model-free episodic' },
+    { title: 'Monte Carlo Control & Exploring Starts (On-Policy ε-Soft MC)', unit: 'DRL · Unit 03 · Lesson 3.3', path: 'drl-unit3/03-monte-carlo-control.html', status: 'planned', tags: 'drl cai601c monte carlo control exploring starts epsilon-soft on-policy gpi' },
+    { title: 'Temporal Difference Learning & Bootstrapping (TD(0) vs. MC)', unit: 'DRL · Unit 04 · Lesson 4.1', path: 'drl-unit4/01-td-learning-and-bootstrapping.html', status: 'planned', tags: 'drl cai601c temporal difference td0 bootstrapping td error delta bias variance online' },
+    { title: 'SARSA vs. Q-Learning (On-Policy vs. Off-Policy TD Control)', unit: 'DRL · Unit 04 · Lesson 4.2', path: 'drl-unit4/02-sarsa-and-q-learning.html', status: 'planned', tags: 'drl cai601c sarsa q-learning on-policy off-policy cliff walking maximization bias' },
+    { title: 'n-Step TD Methods (Unifying TD(0) and Monte Carlo)', unit: 'DRL · Unit 04 · Lesson 4.3', path: 'drl-unit4/03-n-step-td-methods.html', status: 'planned', tags: 'drl cai601c n-step td return sarsa bootstrapping spectrum' },
+    { title: 'Function Approximation & Linear Value Methods (Semi-Gradient TD)', unit: 'DRL · Unit 05 · Lesson 5.1', path: 'drl-unit5/01-function-approximation.html', status: 'planned', tags: 'drl cai601c function approximation linear value semi-gradient td deadly triad features' },
+    { title: 'Deep Q-Networks (DQN: Experience Replay & Target Networks)', unit: 'DRL · Unit 05 · Lesson 5.2', path: 'drl-unit5/02-deep-q-networks-dqn.html', status: 'planned', tags: 'drl cai601c dqn deep q-network experience replay buffer target network atari' },
+    { title: 'Double DQN (DDQN) & Dueling DQN', unit: 'DRL · Unit 05 · Lesson 5.3', path: 'drl-unit5/03-ddqn-and-dueling-dqn.html', status: 'planned', tags: 'drl cai601c double dqn ddqn overestimation bias dueling dqn value advantage stream' },
+    { title: 'Policy Gradient & Actor-Critic Methods (REINFORCE, Baseline, A2C)', unit: 'DRL · Unit 05 · Lesson 5.4', path: 'drl-unit5/04-policy-gradients-and-actor-critic.html', status: 'planned', tags: 'drl cai601c policy gradient reinforce log-derivative trick baseline actor-critic advantage a2c' }
   ];
 
   function initGlobalSearch() {
@@ -117,7 +133,7 @@
       '<div class="search-modal">' +
         '<div class="search-modal-header">' +
           '<span aria-hidden="true">🔍</span>' +
-          '<input type="search" class="search-modal-input" placeholder="Search 42 lessons & papers (e.g., Self-Attention, CLIP, RoPE, MAML, GPT-3, Mamba)..." autocomplete="off" />' +
+          '<input type="search" class="search-modal-input" placeholder="Search 57 lessons & papers across ADL, Deep RL & Special Units (e.g., RoPE, MDP, DQN, MAML)..." autocomplete="off" />' +
           '<button type="button" class="search-modal-close">ESC</button>' +
         '</div>' +
         '<div class="search-modal-results"></div>' +

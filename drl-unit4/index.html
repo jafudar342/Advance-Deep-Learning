@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DRL Unit 04: Temporal Difference Learning — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body class="theme-drl-unit4" data-root="../">
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="../drl.html">← Deep RL</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../drl.html">Deep RL</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-shell">
+    <div class="hub-breadcrumb">
+      <a href="../index.html">Home</a><span>/</span>
+      <a href="../drl.html">Deep RL</a><span>/</span>
+      <span>Unit 04</span>
+    </div>
+
+    <header class="hub-header">
+      <div class="hub-header-copy">
+        <span class="eyebrow-pill">CAI601C · Unit 04 · 8 Hours · 0 / 3 Lessons Live</span>
+        <div style="display:flex;align-items:baseline;flex-wrap:wrap;">
+          <span class="unit-numeral hero-numeral">04</span>
+          <h1>Temporal Difference Learning</h1>
+        </div>
+        <p>Learning online at every single step via bootstrapping: TD(0) prediction, on-policy SARSA vs. off-policy Q-Learning, and unifying TD and Monte Carlo through $n$-step returns.</p>
+      </div>
+      <div class="hub-nav-pills">
+        <a class="hub-pill-link" href="../drl.html">← All DRL units</a>
+        <a class="hub-pill-link" href="../drl-unit3/index.html">← Unit 03</a>
+        <a class="hub-pill-link" href="../drl-unit5/index.html">Unit 05 →</a>
+      </div>
+    </header>
+
+    <section class="chapter-list-grid" aria-label="DRL Unit 04 Lessons">
+      <article class="unit-chapter-card is-planned">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">LESSON 4.1</span>
+            <span class="status-pill planned">Planned</span>
+          </div>
+          <h3>Temporal Difference Learning &amp; Bootstrapping</h3>
+          <p>Updating estimates from estimates without waiting for episode termination, TD(0) target &amp; TD error $\delta_t$, online continuing tasks, and bias–variance vs. Monte Carlo.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Slow-Tutor</span><span class="topic-tag">TD(0) &amp; δ_t</span><span class="topic-tag">Bootstrapping</span></div>
+          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for Slow-Tutor release</span>
+        </div>
+      </article>
+
+      <article class="unit-chapter-card is-planned">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">LESSON 4.2</span>
+            <span class="status-pill planned">Planned</span>
+          </div>
+          <h3>SARSA vs. Q-Learning (On-Policy vs. Off-Policy)</h3>
+          <p>Action-value TD control, safe path vs. optimal cliff edge in Cliff Walking, maximization bias in Q-Learning, and when on-policy caution beats off-policy greed.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Slow-Tutor</span><span class="topic-tag">SARSA &amp; Q-Learning</span><span class="topic-tag">Cliff Sim</span></div>
+          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for Slow-Tutor release</span>
+        </div>
+      </article>
+
+      <article class="unit-chapter-card is-planned">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">LESSON 4.3</span>
+            <span class="status-pill planned">Planned</span>
+          </div>
+          <h3>n-Step TD Methods</h3>
+          <p>Truncated $n$-step returns $G_{t:t+n}$ bridging TD(0) ($n=1$) and Monte Carlo ($n=\infty$), $n$-step SARSA, and finding the sweet spot along the bias–variance spectrum.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Slow-Tutor</span><span class="topic-tag">n-Step Return</span><span class="topic-tag">TD–MC Bridge</span></div>
+          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for Slow-Tutor release</span>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>CAI601C · Unit 04 — Temporal Difference Learning · Jafar's Deep Notes</span>
+    <a href="../drl.html">← All DRL Units</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>
