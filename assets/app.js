@@ -14,9 +14,12 @@
   'use strict';
 
   /* ========================================================================
-     1. Persistent 4-Theme Engine (Obsidian · Daylight · 2077 · Modern Warfare)
+     1. Full-UI 4-Theme Engine, Loadout Deck, Web Audio FX & Easter Eggs
      ======================================================================== */
   const THEME_KEY = 'jdn-theme';
+  const HUD_KEY = 'jdn-hud';
+  const SFX_KEY = 'jdn-sfx';
+  const OPTIC_KEY = 'jdn-mw-optic';
   const THEMES = ['dark', 'light', 'cyberpunk', 'mw'];
   const MW_RETICLE_SVG =
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">' +
@@ -27,21 +30,103 @@
       '<line x1="11.8" y1="8" x2="14.8" y2="8" />' +
       '<circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />' +
     '</svg>';
+
   const THEME_META = {
-    dark:      { idx: 0, icon: '🌙',           label: 'Obsidian Dark',          toast: '// OBSIDIAN DARK' },
-    light:     { idx: 1, icon: '☀️',           label: 'Daylight Light',         toast: '// DAYLIGHT MODE' },
-    cyberpunk: { idx: 2, icon: '⚡',           label: 'Night City 2077',        toast: '// NETLINK: NIGHT CITY 2077' },
-    mw:        { idx: 3, icon: MW_RETICLE_SVG, label: 'Modern Warfare (TF-141)', toast: '// BRAVO SIX, GOING DARK · TF-141' }
+    dark:      { idx: 0, icon: '🌙',           short: 'Obsidian', label: 'Obsidian Dark',           sub: 'Editorial Dark',   preview: 'tp-dark',  toast: '// OBSIDIAN DARK' },
+    light:     { idx: 1, icon: '☀️',           short: 'Daylight', label: 'Daylight Light',          sub: 'Crisp Academic',   preview: 'tp-light', toast: '// DAYLIGHT MODE' },
+    cyberpunk: { idx: 2, icon: '⚡',           short: '2077',     label: 'Night City 2077',         sub: 'Kiroshi OS HUD',   preview: 'tp-cyber', toast: '// NETLINK: NIGHT CITY 2077' },
+    mw:        { idx: 3, icon: MW_RETICLE_SVG, short: 'TF-141',   label: 'Modern Warfare (TF-141)', sub: 'Tactical + UAV',   preview: 'tp-mw',    toast: '// BRAVO SIX, GOING DARK · TF-141' }
   };
 
-  let hudToastEl = null;
-  let hudToastTimer = null;
-
+  function getPref(key, fallback) {
+    try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
+  }
+  function setPref(key, val) {
+    try { localStorage.setItem(key, val); } catch (_) {}
+  }
   function resolveTheme(theme) {
     return THEMES.indexOf(theme) >= 0 ? theme : 'dark';
   }
 
-  function showThemeToast(theme) {
+  /* --- Synthesized Web Audio Engine (Zero External Files) --- */
+  const JDN_SFX = (function () {
+    let ctx = null;
+    function getCtx() {
+      if (getPref(SFX_KEY, 'on') !== 'on') return null;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+    function playCyberBoot() {
+      const c = getCtx(); if (!c) return;
+      const now = c.currentTime;
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square';
+      o1.frequency.setValueAtTime(190, now);
+      o1.frequency.exponentialRampToValueAtTime(760, now + 0.16);
+      o2.frequency.setValueAtTime(520, now);
+      o2.frequency.exponentialRampToValueAtTime(1180, now + 0.12);
+      g.gain.setValueAtTime(0.045, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      o1.connect(g); o2.connect(g); g.connect(c.destination);
+      o1.start(now); o2.start(now); o1.stop(now + 0.23); o2.stop(now + 0.23);
+    }
+    function playCyberClick() {
+      const c = getCtx(); if (!c) return;
+      const now = c.currentTime;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(980, now);
+      o.frequency.exponentialRampToValueAtTime(480, now + 0.04);
+      g.gain.setValueAtTime(0.04, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      o.connect(g); g.connect(c.destination);
+      o.start(now); o.stop(now + 0.05);
+    }
+    function playNvgWhine() {
+      const c = getCtx(); if (!c) return;
+      const now = c.currentTime;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(850, now);
+      o.frequency.exponentialRampToValueAtTime(4100, now + 0.42);
+      g.gain.setValueAtTime(0.002, now);
+      g.gain.linearRampToValueAtTime(0.055, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.44);
+      o.connect(g); g.connect(c.destination);
+      o.start(now); o.stop(now + 0.45);
+    }
+    function playRadioSquelch() {
+      const c = getCtx(); if (!c) return;
+      const now = c.currentTime;
+      const buf = c.createBuffer(1, Math.floor(c.sampleRate * 0.09), c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.6;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const filt = c.createBiquadFilter();
+      filt.type = 'bandpass'; filt.frequency.value = 1850; filt.Q.value = 1.6;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.05, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      src.connect(filt); filt.connect(g); g.connect(c.destination);
+      src.start(now);
+      const beep = c.createOscillator(), bg = c.createGain();
+      beep.type = 'sine'; beep.frequency.setValueAtTime(1320, now + 0.07);
+      bg.gain.setValueAtTime(0.035, now + 0.07);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      beep.connect(bg); bg.connect(c.destination);
+      beep.start(now + 0.07); beep.stop(now + 0.14);
+    }
+    return { playCyberBoot, playCyberClick, playNvgWhine, playRadioSquelch };
+  })();
+
+  let hudToastEl = null;
+  let hudToastTimer = null;
+
+  function showThemeToast(theme, customMsg) {
     if (!document.body) return;
     if (!hudToastEl) {
       hudToastEl = document.createElement('div');
@@ -50,52 +135,399 @@
       hudToastEl.setAttribute('aria-live', 'polite');
       document.body.appendChild(hudToastEl);
     }
-    hudToastEl.textContent = THEME_META[theme].toast;
+    hudToastEl.textContent = customMsg || THEME_META[theme].toast;
     hudToastEl.setAttribute('data-toast-theme', theme);
     hudToastEl.classList.add('is-visible');
     if (hudToastTimer) window.clearTimeout(hudToastTimer);
     hudToastTimer = window.setTimeout(() => {
       if (hudToastEl) hudToastEl.classList.remove('is-visible');
-    }, 1400);
+    }, 1500);
   }
 
-  function triggerCyberGlitch() {
+  function triggerFlash(cls, ms) {
     if (!document.body) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const fx = document.createElement('div');
-    fx.className = 'cyber-glitch-flash';
+    fx.className = cls;
     document.body.appendChild(fx);
-    window.setTimeout(() => {
-      if (fx.parentNode) fx.parentNode.removeChild(fx);
-    }, 340);
+    window.setTimeout(() => { if (fx.parentNode) fx.parentNode.removeChild(fx); }, ms);
   }
 
-  function triggerMwNvg() {
+  /* --- Dynamic Window Chrome Injector (Zero Pollution in dark/light) --- */
+  function syncWindowChrome(theme) {
+    document.querySelectorAll('[data-jdn-chrome="1"]').forEach((el) => {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    if (theme !== 'cyberpunk' && theme !== 'mw') return;
+
+    const selectors = '.unit-chapter-card, .bento-card, .portal-card, .sim-card, .callout';
+    const nodes = document.querySelectorAll(selectors);
+    nodes.forEach((node, idx) => {
+      const hex = (0xA0 + (idx % 90)).toString(16).toUpperCase();
+      const bar = document.createElement('div');
+      bar.className = 'jdn-winbar';
+      bar.setAttribute('data-jdn-chrome', '1');
+      if (theme === 'cyberpunk') {
+        bar.innerHTML = '<span>[ SHARD // 0x2077-' + hex + ' ]</span><span class="jdn-wb-right">SYNCED</span>';
+      } else {
+        bar.innerHTML = '<span>[ INTEL DOSSIER // TF-141-' + (idx + 1) + ' ]</span><span class="jdn-wb-right">51.51°N 0.13°W</span>';
+      }
+      node.insertBefore(bar, node.firstChild);
+    });
+  }
+
+  /* --- Cyberpunk 2077: Playable 4x4 Breach Protocol Mini-Game --- */
+  function openBreachProtocol() {
+    if (document.querySelector('.breach-backdrop')) return;
+    JDN_SFX.playCyberBoot();
+    const CODES = ['1C', '55', 'BD', 'E9', '7A'];
+    const backdrop = document.createElement('div');
+    backdrop.className = 'breach-backdrop';
+
+    let grid = [], target = [], buf = [], picked = {}, mode = 'row', activeIdx = 0, done = false;
+
+    function newPuzzle() {
+      grid = [];
+      for (let r = 0; r < 4; r++) {
+        const row = [];
+        for (let c = 0; c < 4; c++) row.push(CODES[Math.floor(Math.random() * CODES.length)]);
+        grid.push(row);
+      }
+      // Guarantee a solvable 3-step path: Row 0 -> Col c0 -> Row r1 -> Col c1
+      const c0 = Math.floor(Math.random() * 4);
+      const r1 = 1 + Math.floor(Math.random() * 3);
+      let c1 = Math.floor(Math.random() * 4);
+      if (c1 === c0) c1 = (c0 + 1) % 4;
+      target = [grid[0][c0], grid[r1][c1], grid[0][c1]];
+      // Ensure step 3 is reachable from (r1, c1) in col c1 -> row r2
+      let r2 = (r1 + 1) % 4;
+      if (r2 === 0 && c1 === c0) r2 = 2;
+      target[2] = grid[r2][c1];
+      buf = []; picked = {}; mode = 'row'; activeIdx = 0; done = false;
+      render();
+    }
+
+    function checkWin() {
+      const joined = buf.join('-');
+      const goal = target.join('-');
+      return joined.indexOf(goal) >= 0;
+    }
+
+    function render() {
+      let gridHtml = '';
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          const key = r + ',' + c;
+          const isPicked = !!picked[key];
+          const isValid = !done && !isPicked && ((mode === 'row' && r === activeIdx) || (mode === 'col' && c === activeIdx));
+          gridHtml += '<button type="button" class="breach-cell' + (isPicked ? ' is-picked' : isValid ? ' is-valid' : '') + '" data-rc="' + key + '">' + grid[r][c] + '</button>';
+        }
+      }
+      const won = checkWin();
+      const failed = !won && buf.length >= 5;
+      if (won || failed) done = true;
+
+      let statusCls = 'breach-status', statusTxt = mode === 'row' ? 'Select a hex code from ROW ' + (activeIdx + 1) : 'Select a hex code from COL ' + (activeIdx + 1);
+      if (won) { statusCls += ' is-win'; statusTxt = 'DAEMON UPLOADED // EXAM PRECISION +25%!'; }
+      else if (failed) { statusCls += ' is-fail'; statusTxt = 'BUFFER FULL // ICE BLOCKED. Try New Matrix.'; }
+
+      backdrop.innerHTML =
+        '<div class="breach-modal" role="dialog" aria-label="Breach Protocol Mini-Game">' +
+          '<div class="breach-head">' +
+            '<span class="breach-title">⚡ BREACH PROTOCOL // 0x2077</span>' +
+            '<div>' +
+              '<button type="button" class="cyber-hud-btn" data-breach-new style="margin-right:6px;">New Matrix</button>' +
+              '<button type="button" class="cyber-hud-btn" data-breach-close>ESC ×</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="breach-body">' +
+            '<div>' +
+              '<div style="font-size:0.7rem;color:#00f0ff;margin-bottom:5px;">CODE MATRIX (ROW → COL → ROW)</div>' +
+              '<div class="breach-grid">' + gridHtml + '</div>' +
+            '</div>' +
+            '<div>' +
+              '<div style="font-size:0.7rem;color:#fcee0a;">TARGET DAEMON: EXAM.ICEPICK</div>' +
+              '<div class="breach-seq">' + target.map((t) => '<span class="breach-slot' + (won ? ' is-hit' : '') + '">' + t + '</span>').join('') + '</div>' +
+              '<div style="font-size:0.7rem;color:#00f0ff;">BUFFER (' + buf.length + ' / 5)</div>' +
+              '<div class="breach-buf">' +
+                [0, 1, 2, 3, 4].map((i) => '<span class="breach-slot' + (buf[i] ? ' is-hit' : '') + '">' + (buf[i] || '··') + '</span>').join('') +
+              '</div>' +
+              '<div class="' + statusCls + '">' + statusTxt + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      backdrop.querySelector('[data-breach-new]').addEventListener('click', newPuzzle);
+      backdrop.querySelector('[data-breach-close]').addEventListener('click', close);
+      backdrop.querySelectorAll('.breach-cell.is-valid').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          JDN_SFX.playCyberClick();
+          const parts = btn.getAttribute('data-rc').split(',');
+          const r = parseInt(parts[0], 10), c = parseInt(parts[1], 10);
+          picked[r + ',' + c] = true;
+          buf.push(grid[r][c]);
+          if (mode === 'row') { mode = 'col'; activeIdx = c; }
+          else { mode = 'row'; activeIdx = r; }
+          render();
+          if (checkWin()) JDN_SFX.playCyberBoot();
+        });
+      });
+    }
+
+    function close() {
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+      document.removeEventListener('keydown', onKey);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(backdrop);
+    newPuzzle();
+  }
+
+  /* --- Cyberpunk 2077: Johnny Silverhand Holocall --- */
+  const SILVERHAND_QUOTES = [
+    '"Wake up, Samurai. We\'ve got Bellman equations to burn."',
+    '"Corpos fear a netrunner who actually derives the backpropagation gradient by hand."',
+    '"Never stop exploring, choom—greedy lock-in is just a corporate cage."'
+  ];
+  let holoIdx = 0;
+
+  function triggerSilverhandHolocall() {
+    triggerFlash('cyber-glitch-flash', 340);
+    JDN_SFX.playCyberBoot();
+    document.querySelectorAll('.holocall-box').forEach((el) => el.remove());
+    const box = document.createElement('div');
+    box.className = 'holocall-box';
+    const quote = SILVERHAND_QUOTES[holoIdx % SILVERHAND_QUOTES.length];
+    holoIdx += 1;
+    box.innerHTML =
+      '<div class="holo-top">' +
+        '<span>INCOMING HOLOCALL // RELIC</span>' +
+        '<span class="holo-bars"><span></span><span></span><span></span><span></span></span>' +
+      '</div>' +
+      '<div style="color:#fcee0a;font-size:0.78rem;font-weight:800;margin-bottom:4px;">JOHNNY SILVERHAND · SAMURAI</div>' +
+      '<div style="font-size:0.78rem;line-height:1.45;color:#eef4ff;">' + quote + '</div>';
+    box.addEventListener('click', () => box.remove());
+    document.body.appendChild(box);
+    window.setTimeout(() => { if (box.parentNode) box.remove(); }, 6200);
+  }
+
+  /* --- Modern Warfare: Encrypted TF-141 Comms & Killstreak Banner --- */
+  const TF141_QUOTES = [
+    { who: 'CAPT. PRICE // TF-141', line: '"Bravo Six, going dark. Check your corners, check your tensor shapes."' },
+    { who: 'LT. SIMON "GHOST" RILEY', line: '"Stay frosty. One skipped minus sign and the whole gradient blows."' },
+    { who: 'SGT. "SOAP" MACTAVISH', line: '"Bellman backup locked on target. Keep sweeping till the residual hits zero."' }
+  ];
+  let commsIdx = 0;
+
+  function triggerBravoComms() {
+    JDN_SFX.playRadioSquelch();
+    document.querySelectorAll('.mw-comms-box').forEach((el) => el.remove());
+    const item = TF141_QUOTES[commsIdx % TF141_QUOTES.length];
+    commsIdx += 1;
+    const box = document.createElement('div');
+    box.className = 'mw-comms-box';
+    box.innerHTML =
+      '<div class="holo-top" style="color:#39ff7a;">' +
+        '<span>[ ENCRYPTED COMMS // TF-141 ]</span>' +
+        '<span class="holo-bars"><span style="background:#39ff7a;"></span><span style="background:#d4a359;"></span><span style="background:#39ff7a;"></span><span style="background:#39ff7a;"></span></span>' +
+      '</div>' +
+      '<div style="color:#d4a359;font-size:0.77rem;font-weight:800;margin-bottom:4px;">' + item.who + '</div>' +
+      '<div style="font-size:0.78rem;line-height:1.45;color:#e7f0e9;">' + item.line + '</div>';
+    box.addEventListener('click', () => box.remove());
+    document.body.appendChild(box);
+    window.setTimeout(() => { if (box.parentNode) box.remove(); }, 6000);
+  }
+
+  function showKillstreak(msg) {
+    JDN_SFX.playRadioSquelch();
+    document.querySelectorAll('.mw-killstreak-banner').forEach((el) => el.remove());
+    const b = document.createElement('div');
+    b.className = 'mw-killstreak-banner';
+    b.textContent = msg;
+    document.body.appendChild(b);
+    window.setTimeout(() => { if (b.parentNode) b.remove(); }, 2800);
+  }
+
+  /* --- Mount / Unmount Live HUDs (Cyberpunk Kiroshi HUD & MW Compass + UAV) --- */
+  let scanActive = false;
+  let scanTagEl = null;
+  let hudScrollHandler = null;
+
+  function unmountAllHuds() {
+    ['.cyber-hud', '.mw-compass-bar', '.mw-uav-widget', '.kiroshi-scan-tag'].forEach((sel) => {
+      document.querySelectorAll(sel).forEach((el) => el.remove());
+    });
+    scanActive = false;
+    scanTagEl = null;
+    if (hudScrollHandler) {
+      window.removeEventListener('scroll', hudScrollHandler);
+      hudScrollHandler = null;
+    }
+  }
+
+  function mountThemeHud(theme) {
+    unmountAllHuds();
+    if (getPref(HUD_KEY, 'on') !== 'on') return;
     if (!document.body) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const fx = document.createElement('div');
-    fx.className = 'mw-nvg-flash';
-    document.body.appendChild(fx);
-    window.setTimeout(() => {
-      if (fx.parentNode) fx.parentNode.removeChild(fx);
-    }, 380);
+
+    if (theme === 'cyberpunk') {
+      const hud = document.createElement('div');
+      hud.className = 'cyber-hud';
+      hud.innerHTML =
+        '<span>RAM</span>' +
+        '<span class="cyber-ram-bars"><i></i><i></i><i></i><i></i><i></i><i class="is-dim"></i></span>' +
+        '<span data-cyber-pct>BREACH: 0%</span>' +
+        '<button type="button" class="cyber-hud-btn" data-cyber-breach>[ BREACH ]</button>' +
+        '<button type="button" class="cyber-hud-btn" data-cyber-relic>[ RELIC ]</button>' +
+        '<button type="button" class="cyber-hud-btn" data-cyber-scan>[ SCAN ]</button>';
+      document.body.appendChild(hud);
+
+      const pctEl = hud.querySelector('[data-cyber-pct]');
+      hudScrollHandler = () => {
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docH > 0 ? Math.min(100, Math.max(0, Math.round((window.scrollY / docH) * 100))) : 100;
+        pctEl.textContent = 'BREACH: ' + pct + '%';
+      };
+      window.addEventListener('scroll', hudScrollHandler, { passive: true });
+      hudScrollHandler();
+
+      hud.querySelector('[data-cyber-breach]').addEventListener('click', openBreachProtocol);
+      hud.querySelector('[data-cyber-relic]').addEventListener('click', triggerSilverhandHolocall);
+
+      const scanBtn = hud.querySelector('[data-cyber-scan]');
+      scanTagEl = document.createElement('div');
+      scanTagEl.className = 'kiroshi-scan-tag';
+      document.body.appendChild(scanTagEl);
+
+      scanBtn.addEventListener('click', () => {
+        scanActive = !scanActive;
+        scanBtn.classList.toggle('is-active', scanActive);
+        JDN_SFX.playCyberClick();
+        if (!scanActive && scanTagEl) scanTagEl.classList.remove('is-visible');
+        showThemeToast('cyberpunk', scanActive ? '// KIROSHI OPTICS: SCANNER ACTIVE' : '// KIROSHI OPTICS: STANDBY');
+      });
+    } else if (theme === 'mw') {
+      const curOptic = getPref(OPTIC_KEY, 'tactical');
+      document.documentElement.setAttribute('data-mw-optic', curOptic);
+
+      // Compass Bar pinned below navbar
+      const comp = document.createElement('div');
+      comp.className = 'mw-compass-bar';
+      comp.innerHTML =
+        '<button type="button" class="mw-optic-btn" data-mw-comms style="color:#d4a359;border-color:#d4a359;">TF-141 // COMMS</button>' +
+        '<div class="mw-compass-track">' +
+          '<span data-mw-left>NW 315</span>' +
+          '<span class="mw-compass-notch" data-mw-deg>000° N</span>' +
+          '<span data-mw-right>NE 045</span>' +
+        '</div>' +
+        '<div class="mw-optic-group">' +
+          '<span data-mw-obj style="margin-right:6px;">OBJ: 0%</span>' +
+          '<button type="button" class="mw-optic-btn' + (curOptic === 'tactical' ? ' is-active' : '') + '" data-optic="tactical">TAC</button>' +
+          '<button type="button" class="mw-optic-btn' + (curOptic === 'nvg' ? ' is-active' : '') + '" data-optic="nvg">NVG</button>' +
+          '<button type="button" class="mw-optic-btn' + (curOptic === 'flir' ? ' is-active' : '') + '" data-optic="flir">FLIR</button>' +
+        '</div>';
+      const nav = document.querySelector('.site-nav');
+      if (nav && nav.parentNode) nav.parentNode.insertBefore(comp, nav.nextSibling);
+      else document.body.insertBefore(comp, document.body.firstChild);
+
+      comp.querySelector('[data-mw-comms]').addEventListener('click', triggerBravoComms);
+      comp.querySelectorAll('[data-optic]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const op = btn.getAttribute('data-optic');
+          setPref(OPTIC_KEY, op);
+          document.documentElement.setAttribute('data-mw-optic', op);
+          comp.querySelectorAll('[data-optic]').forEach((b) => b.classList.toggle('is-active', b === btn));
+          if (op === 'nvg') {
+            triggerFlash('mw-nvg-flash', 380);
+            JDN_SFX.playNvgWhine();
+            showThemeToast('mw', '// OPTIC: QUAD-TUBE NVG ONLINE');
+          } else if (op === 'flir') {
+            JDN_SFX.playRadioSquelch();
+            showThemeToast('mw', '// OPTIC: FLIR THERMAL ACTIVE');
+          } else {
+            showThemeToast('mw', '// OPTIC: TACTICAL STANDARD');
+          }
+        });
+      });
+
+      const degEl = comp.querySelector('[data-mw-deg]');
+      const objEl = comp.querySelector('[data-mw-obj]');
+      const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      hudScrollHandler = () => {
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const frac = docH > 0 ? Math.min(1, Math.max(0, window.scrollY / docH)) : 0;
+        const deg = Math.round(frac * 360) % 360;
+        const card = cardinals[Math.round(deg / 45) % 8];
+        degEl.textContent = String(deg).padStart(3, '0') + '° ' + card;
+        objEl.textContent = 'OBJ: ' + Math.round(frac * 100) + '%';
+      };
+      window.addEventListener('scroll', hudScrollHandler, { passive: true });
+      hudScrollHandler();
+
+      // Collapsible UAV Mini-Radar
+      const targets = Array.from(document.querySelectorAll('.chapter-section h2, .bento-card h3, .unit-chapter-card h3')).slice(0, 8);
+      const uav = document.createElement('div');
+      uav.className = 'mw-uav-widget';
+      let uavOpen = window.innerWidth >= 1100;
+
+      function renderUav() {
+        if (!uavOpen) {
+          uav.innerHTML = '<button type="button" class="mw-uav-pill" data-uav-toggle>◎ UAV RADAR</button>';
+          uav.querySelector('[data-uav-toggle]').addEventListener('click', () => { uavOpen = true; renderUav(); });
+          return;
+        }
+        const blipsHtml = targets.map((el, i) => {
+          const angle = (i / Math.max(1, targets.length)) * Math.PI * 2 - Math.PI / 2;
+          const rad = 32 + (i % 2) * 18;
+          const x = 50 + Math.cos(angle) * rad;
+          const y = 50 + Math.sin(angle) * rad;
+          const lbl = (el.textContent || 'Sector ' + (i + 1)).trim().slice(0, 26);
+          return '<button type="button" class="mw-uav-blip" data-blip="' + i + '" style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%;" title="' + lbl.replace(/"/g, '') + '" aria-label="Jump to ' + lbl.replace(/"/g, '') + '"></button>';
+        }).join('');
+        uav.innerHTML =
+          '<div class="mw-uav-panel">' +
+            '<div class="mw-uav-head"><span>UAV RECON // LIVE</span><button type="button" class="mw-optic-btn" data-uav-toggle style="padding:0 5px;">−</button></div>' +
+            '<div class="mw-uav-disc"><div class="mw-uav-sweep"></div>' + blipsHtml + '</div>' +
+            '<div class="mw-uav-caption" data-uav-cap>' + (targets.length ? targets.length + ' waypoints locked' : 'Sector clear') + '</div>' +
+          '</div>';
+        uav.querySelector('[data-uav-toggle]').addEventListener('click', () => { uavOpen = false; renderUav(); });
+        const cap = uav.querySelector('[data-uav-cap]');
+        uav.querySelectorAll('[data-blip]').forEach((b) => {
+          const idx = parseInt(b.getAttribute('data-blip'), 10);
+          b.addEventListener('mouseenter', () => { cap.textContent = (targets[idx].textContent || '').trim().slice(0, 24); });
+          b.addEventListener('click', () => {
+            JDN_SFX.playRadioSquelch();
+            targets[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+        });
+      }
+      renderUav();
+      document.body.appendChild(uav);
+    }
   }
 
   function commitThemeDOM(resolved) {
     document.documentElement.setAttribute('data-theme', resolved);
-    try {
-      localStorage.setItem(THEME_KEY, resolved);
-    } catch (_) {}
+    if (resolved !== 'mw') document.documentElement.removeAttribute('data-mw-optic');
+    setPref(THEME_KEY, resolved);
 
-    const idx = THEME_META[resolved].idx;
-    document.querySelectorAll('.theme-switcher[data-theme-toggle]').forEach((sw) => {
-      sw.setAttribute('data-active-idx', String(idx));
-      sw.querySelectorAll('[data-theme-pick]').forEach((btn) => {
-        const active = btn.getAttribute('data-theme-pick') === resolved;
-        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    // Sync Loadout Deck triggers & cards
+    const meta = THEME_META[resolved];
+    document.querySelectorAll('.theme-deck-wrap[data-theme-toggle]').forEach((wrap) => {
+      const trig = wrap.querySelector('.theme-deck-trigger');
+      if (trig) {
+        trig.innerHTML = '<span aria-hidden="true">' + meta.icon + '</span><span>' + meta.short + '</span><span class="td-caret" aria-hidden="true">▾</span>';
+      }
+      wrap.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+        btn.setAttribute('aria-checked', btn.getAttribute('data-theme-pick') === resolved ? 'true' : 'false');
       });
     });
 
+    syncWindowChrome(resolved);
+    mountThemeHud(resolved);
     window.dispatchEvent(new CustomEvent('jdn-theme-change', { detail: { theme: resolved } }));
   }
 
@@ -106,23 +538,24 @@
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (options.interactive) {
-      const tx = typeof options.x === 'number' ? options.x + 'px' : '50vw';
-      const ty = typeof options.y === 'number' ? options.y + 'px' : '36px';
-      document.documentElement.style.setProperty('--tx', tx);
-      document.documentElement.style.setProperty('--ty', ty);
+      document.documentElement.style.setProperty('--tx', typeof options.x === 'number' ? options.x + 'px' : '50vw');
+      document.documentElement.style.setProperty('--ty', typeof options.y === 'number' ? options.y + 'px' : '36px');
     }
 
     if (options.interactive && !reduced && typeof document.startViewTransition === 'function' && resolved !== prev) {
-      document.startViewTransition(() => {
-        commitThemeDOM(resolved);
-      });
+      document.startViewTransition(() => commitThemeDOM(resolved));
     } else {
       commitThemeDOM(resolved);
     }
 
     if (options.interactive) {
-      if (resolved === 'cyberpunk' && prev !== 'cyberpunk') triggerCyberGlitch();
-      if (resolved === 'mw' && prev !== 'mw') triggerMwNvg();
+      if (resolved === 'cyberpunk' && prev !== 'cyberpunk') {
+        triggerFlash('cyber-glitch-flash', 340);
+        JDN_SFX.playCyberBoot();
+      } else if (resolved === 'mw' && prev !== 'mw') {
+        triggerFlash('mw-nvg-flash', 380);
+        JDN_SFX.playNvgWhine();
+      }
       showThemeToast(resolved);
     }
   }
@@ -134,55 +567,163 @@
   }
 
   function initThemeToggle() {
-    let saved = 'dark';
-    try {
-      saved = localStorage.getItem(THEME_KEY) || 'dark';
-    } catch (_) {}
+    const saved = resolveTheme(getPref(THEME_KEY, 'dark'));
 
     document.querySelectorAll('[data-theme-toggle]').forEach((el) => {
-      const switcher = document.createElement('div');
-      switcher.className = 'theme-switcher';
-      switcher.setAttribute('data-theme-toggle', '');
-      switcher.setAttribute('role', 'radiogroup');
-      switcher.setAttribute('aria-label', 'Color theme');
-      switcher.innerHTML =
-        '<span class="theme-thumb" aria-hidden="true"></span>' +
-        THEMES.map((t) =>
-          '<button type="button" class="theme-pick-btn" data-theme-pick="' + t + '" role="radio" aria-checked="false" aria-label="Switch to ' + THEME_META[t].label + '" title="' + THEME_META[t].label + ' (Alt+T)">' +
-            '<span aria-hidden="true">' + THEME_META[t].icon + '</span>' +
-          '</button>'
-        ).join('');
+      const wrap = document.createElement('div');
+      wrap.className = 'theme-deck-wrap';
+      wrap.setAttribute('data-theme-toggle', '');
 
-      if (el.parentNode) el.parentNode.replaceChild(switcher, el);
+      const hudOn = getPref(HUD_KEY, 'on') === 'on';
+      const sfxOn = getPref(SFX_KEY, 'on') === 'on';
 
-      switcher.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+      wrap.innerHTML =
+        '<button type="button" class="theme-deck-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Open Theme Loadout Deck" title="Theme Loadout Deck (Alt+T)">' +
+          '<span>🌙</span><span>Obsidian</span><span class="td-caret">▾</span>' +
+        '</button>' +
+        '<div class="theme-deck-popover" role="dialog" aria-label="Theme Loadout Deck">' +
+          '<div class="theme-deck-head"><span>Theme Loadout</span><span>Alt + T</span></div>' +
+          '<div class="theme-deck-grid" role="radiogroup" aria-label="Choose Theme">' +
+            THEMES.map((t) => {
+              const m = THEME_META[t];
+              return '<button type="button" class="theme-preview-card" data-theme-pick="' + t + '" role="radio" aria-checked="false">' +
+                '<div class="tp-mini-win ' + m.preview + '"><div class="tp-mini-bar"></div><div class="tp-mini-lines"><span style="width:55%"></span><span style="width:30%"></span></div></div>' +
+                '<div class="tp-title">' + m.short + '</div>' +
+                '<div class="tp-sub">' + m.sub + '</div>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="theme-deck-toggles">' +
+            '<button type="button" class="td-toggle-btn" data-pref-hud aria-pressed="' + hudOn + '"><span>HUD</span><span class="td-state">' + (hudOn ? 'ON' : 'OFF') + '</span></button>' +
+            '<button type="button" class="td-toggle-btn" data-pref-sfx aria-pressed="' + sfxOn + '"><span>SFX</span><span class="td-state">' + (sfxOn ? 'ON' : 'OFF') + '</span></button>' +
+          '</div>' +
+        '</div>';
+
+      if (el.parentNode) el.parentNode.replaceChild(wrap, el);
+
+      const trig = wrap.querySelector('.theme-deck-trigger');
+      trig.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = wrap.classList.toggle('is-open');
+        trig.setAttribute('aria-expanded', String(open));
+      });
+
+      wrap.querySelectorAll('[data-theme-pick]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           const picked = btn.getAttribute('data-theme-pick');
-          const cur = resolveTheme(document.documentElement.getAttribute('data-theme') || 'dark');
-          const rect = btn.getBoundingClientRect();
-          const x = e.clientX || (rect.left + rect.width / 2);
-          const y = e.clientY || (rect.top + rect.height / 2);
-          if (picked === cur) {
-            cycleTheme({ x, y });
-          } else {
-            applyTheme(picked, { interactive: true, x, y });
-          }
+          wrap.classList.remove('is-open');
+          trig.setAttribute('aria-expanded', 'false');
+          applyTheme(picked, { interactive: true, x: e.clientX || window.innerWidth - 60, y: e.clientY || 40 });
         });
+      });
+
+      const hudBtn = wrap.querySelector('[data-pref-hud]');
+      hudBtn.addEventListener('click', () => {
+        const next = getPref(HUD_KEY, 'on') === 'on' ? 'off' : 'on';
+        setPref(HUD_KEY, next);
+        hudBtn.setAttribute('aria-pressed', String(next === 'on'));
+        hudBtn.querySelector('.td-state').textContent = next.toUpperCase();
+        mountThemeHud(resolveTheme(document.documentElement.getAttribute('data-theme') || 'dark'));
+      });
+
+      const sfxBtn = wrap.querySelector('[data-pref-sfx]');
+      sfxBtn.addEventListener('click', () => {
+        const next = getPref(SFX_KEY, 'on') === 'on' ? 'off' : 'on';
+        setPref(SFX_KEY, next);
+        sfxBtn.setAttribute('aria-pressed', String(next === 'on'));
+        sfxBtn.querySelector('.td-state').textContent = next.toUpperCase();
+        if (next === 'on') JDN_SFX.playCyberClick();
       });
     });
 
-    applyTheme(saved, { interactive: false });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 't') {
-        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable)) {
-          return;
+    document.addEventListener('click', (e) => {
+      document.querySelectorAll('.theme-deck-wrap.is-open').forEach((w) => {
+        if (!w.contains(e.target)) {
+          w.classList.remove('is-open');
+          const t = w.querySelector('.theme-deck-trigger');
+          if (t) t.setAttribute('aria-expanded', 'false');
         }
+      });
+    });
+
+    // Kiroshi Scanner hover tracking
+    document.addEventListener('mousemove', (e) => {
+      if (!scanActive || !scanTagEl) return;
+      const target = e.target && e.target.closest ? e.target.closest('.callout, .unit-chapter-card, .bento-card, h2') : null;
+      if (!target) { scanTagEl.classList.remove('is-visible'); return; }
+      const title = (target.querySelector('h3, .callout-title') || target).textContent.trim().slice(0, 44);
+      scanTagEl.innerHTML =
+        '<div style="color:#fcee0a;font-weight:800;">KIROSHI SCAN // TARGET</div>' +
+        '<div>' + title + '</div>' +
+        '<div style="color:#00ff9f;">THREAT: GRADUATE · HINT: CHECK SHAPES</div>';
+      scanTagEl.classList.add('is-visible');
+      scanTagEl.style.left = Math.min(window.innerWidth - 275, e.clientX + 16) + 'px';
+      scanTagEl.style.top = Math.min(window.innerHeight - 90, e.clientY + 16) + 'px';
+    });
+
+    // Viva Study Killstreak Tracker in MW Mode
+    const openedVivas = new Set();
+    document.querySelectorAll('.viva-card').forEach((card, idx) => {
+      card.addEventListener('toggle', () => {
+        if (card.open && document.documentElement.getAttribute('data-theme') === 'mw') {
+          openedVivas.add(idx);
+          const n = openedVivas.size;
+          if (n === 2) showKillstreak('[ 2-STREAK: PERSONAL RADAR ONLINE ]');
+          else if (n === 4) showKillstreak('[ 4-STREAK: UAV RECON READY ]');
+          else if (n === 6) showKillstreak('[ 6-STREAK: TACTICAL EXAM NUKE READY ]');
+        }
+      });
+    });
+
+    // 3x Click on .nav-brand Easter Egg
+    let brandClicks = 0, brandTimer = null;
+    document.querySelectorAll('.nav-brand').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        const cur = document.documentElement.getAttribute('data-theme');
+        if (cur !== 'cyberpunk' && cur !== 'mw') return;
+        brandClicks += 1;
+        if (brandTimer) window.clearTimeout(brandTimer);
+        brandTimer = window.setTimeout(() => { brandClicks = 0; }, 900);
+        if (brandClicks >= 3) {
+          e.preventDefault();
+          brandClicks = 0;
+          if (cur === 'cyberpunk') triggerSilverhandHolocall();
+          else triggerBravoComms();
+        }
+      });
+    });
+
+    // Keyboard shortcuts: Alt+T + secret keywords ('breach', 'samurai', 'bravo6')
+    let keyBuf = '';
+    document.addEventListener('keydown', (e) => {
+      const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+      const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable);
+      if (inInput) return;
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 't') {
         e.preventDefault();
         cycleTheme();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+        keyBuf = (keyBuf + e.key.toLowerCase()).slice(-10);
+        if (keyBuf.endsWith('breach')) {
+          keyBuf = '';
+          if (document.documentElement.getAttribute('data-theme') !== 'cyberpunk') applyTheme('cyberpunk', { interactive: true });
+          openBreachProtocol();
+        } else if (keyBuf.endsWith('samurai')) {
+          keyBuf = '';
+          if (document.documentElement.getAttribute('data-theme') !== 'cyberpunk') applyTheme('cyberpunk', { interactive: true });
+          triggerSilverhandHolocall();
+        } else if (keyBuf.endsWith('bravo6')) {
+          keyBuf = '';
+          if (document.documentElement.getAttribute('data-theme') !== 'mw') applyTheme('mw', { interactive: true });
+          triggerBravoComms();
+        }
       }
     });
+
+    applyTheme(saved, { interactive: false });
   }
 
   /* ========================================================================
@@ -293,6 +834,11 @@
       { theme: 'mw',        title: '◎ Switch Theme: Modern Warfare (TF-141)', meta: 'Theme Action · Alt+T', tags: 'theme cod call of duty modern warfare mw tactical nvg 141 bravo six green mode switch appearance' }
     ];
 
+    const EASTER_COMMANDS = [
+      { action: 'breach', title: '⚡ Cyberpunk: Launch Breach Protocol', meta: 'Mini-Game · Type "breach"', tags: 'cyberpunk 2077 breach protocol hack hex matrix mini game easter egg' },
+      { action: 'bravo6', title: '◎ MW: Trigger Bravo Six Comms',        meta: 'TF-141 Radio · Type "bravo6"', tags: 'mw modern warfare cod bravo six price ghost radio comms easter egg' }
+    ];
+
     function renderResults(q) {
       const query = (q || '').trim().toLowerCase();
       const matches = CHAPTER_INDEX.filter((item) => {
@@ -303,8 +849,12 @@
         if (!query) return true;
         return (cmd.title + ' ' + cmd.meta + ' ' + cmd.tags).toLowerCase().includes(query);
       });
+      const easterMatches = EASTER_COMMANDS.filter((cmd) => {
+        if (!query) return true;
+        return (cmd.title + ' ' + cmd.meta + ' ' + cmd.tags).toLowerCase().includes(query);
+      });
 
-      if (matches.length === 0 && themeMatches.length === 0) {
+      if (matches.length === 0 && themeMatches.length === 0 && easterMatches.length === 0) {
         resultsEl.innerHTML = '<div style="padding:1.25rem;text-align:center;color:var(--ink-muted);font-size:0.9rem;">No matching chapters, papers, or actions found.</div>';
         return;
       }
@@ -334,13 +884,35 @@
         '</button>';
       }).join('');
 
-      resultsEl.innerHTML = chapterHtml + themeHtml;
+      const easterHtml = easterMatches.map((cmd) =>
+        '<button type="button" class="search-result-item" data-cmd-easter="' + cmd.action + '" style="width:100%;text-align:left;background:transparent;cursor:pointer;font-family:inherit;">' +
+          '<div>' +
+            '<span class="search-result-title">' + cmd.title + '</span>' +
+            '<span class="search-result-meta">' + cmd.meta + '</span>' +
+          '</div><span class="search-result-badge live">action</span>' +
+        '</button>'
+      ).join('');
+
+      resultsEl.innerHTML = chapterHtml + themeHtml + easterHtml;
 
       resultsEl.querySelectorAll('[data-cmd-theme]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           const picked = btn.getAttribute('data-cmd-theme');
           closeModal();
           applyTheme(picked, { interactive: true, x: e.clientX || window.innerWidth / 2, y: e.clientY || 60 });
+        });
+      });
+      resultsEl.querySelectorAll('[data-cmd-easter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.getAttribute('data-cmd-easter');
+          closeModal();
+          if (act === 'breach') {
+            if (document.documentElement.getAttribute('data-theme') !== 'cyberpunk') applyTheme('cyberpunk', { interactive: true });
+            openBreachProtocol();
+          } else if (act === 'bravo6') {
+            if (document.documentElement.getAttribute('data-theme') !== 'mw') applyTheme('mw', { interactive: true });
+            triggerBravoComms();
+          }
         });
       });
     }
