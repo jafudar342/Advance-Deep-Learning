@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DRL Unit 1.5 · Lesson 1.5.3: The k-Armed Bandit, Regret &amp; Incremental Estimates — Jafar's Deep Notes</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('jdn-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(_){}})();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Shared Textbook Styles -->
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .sim-tab-btn {
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 700;
+      font-size: 0.81rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-tab-btn.active {
+      background: linear-gradient(135deg, var(--unit-from), var(--unit-to));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .sim-tab-pane { display: none; }
+    .sim-tab-pane.active { display: block; }
+    .sim-light-panel {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-top: 0.7rem;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-bottom: 0.65rem;
+    }
+    .bandit-app-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.65rem;
+      margin: 0.85rem 0 1rem;
+    }
+    @media (max-width: 720px) {
+      .bandit-app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .bandit-app-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0.65rem 0.8rem;
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .route-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.6rem;
+      margin-bottom: 0.75rem;
+    }
+    @media (max-width: 720px) {
+      .route-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .route-btn {
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-radius: 10px;
+      border: 2px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .route-btn:hover {
+      border-color: #2563eb;
+      transform: translateY(-1px);
+    }
+    .route-name { font-weight: 800; font-size: 0.9rem; color: #0f172a; display: block; }
+    .route-meta { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: #475569; margin-top: 0.25rem; display: block; }
+    .route-truth { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: #0d9488; font-weight: 700; margin-top: 0.2rem; display: block; }
+    .bandit-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.85rem;
+      align-items: start;
+    }
+    @media (max-width: 800px) {
+      .bandit-split { grid-template-columns: 1fr; }
+    }
+    .sim-canvas {
+      width: 100%;
+      max-width: 100%;
+      height: 195px;
+      display: block;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    .sim-select {
+      padding: 0.3rem 0.55rem;
+      border-radius: 7px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .metric-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.79rem;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="theme-drl-unit1-5" data-root="../">
+  <div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" data-reading-progress></div>
+  </div>
+
+  <!-- Floating Glass Pill Navbar -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="nav-brand" href="../index.html">
+          <span class="nav-emblem">JD</span>
+          <span>Jafar's Deep Notes</span>
+        </a>
+        <a class="nav-back-link" href="index.html">← DRL Unit 1.5</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="nav-link" href="../adl.html">Advanced Deep Learning</a>
+        <a class="nav-link active" href="../drl.html">Deep RL</a>
+        <a class="nav-link" href="../special.html">Special Units</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="study-timer" data-study-timer role="timer" aria-live="off">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span class="timer-label">Study</span>
+          <span class="timer-display" data-timer-display>00:00</span>
+          <button type="button" class="timer-btn" data-timer-toggle>Pause</button>
+          <button type="button" class="timer-btn" data-timer-reset>Reset</button>
+        </div>
+        <button type="button" class="nav-icon-btn" data-search-trigger aria-label="Search chapters and papers">
+          <span aria-hidden="true">🔍</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="nav-icon-btn" data-theme-toggle aria-label="Toggle Dark or Light Mode">
+          <span aria-hidden="true">☀️</span><span>Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Floating Table of Contents -->
+    <aside class="chapter-toc" aria-label="Chapter Table of Contents">
+      <div class="toc-heading">Lesson 1.5.3 Steps</div>
+      <ul class="toc-list">
+        <li><a href="#step-1">1. Dropping the Map: $k$-Armed Bandit</a></li>
+        <li><a href="#step-2">2. Gaps, Regret &amp; Fixed Plans</a></li>
+        <li><a href="#step-3">3. Cheap Running Score: Incremental Mean</a></li>
+        <li><a href="#step-4">4. Notebook $Q_t(a)$ &amp; Constant $\alpha$</a></li>
+        <li><a href="#step-5">5. Quick-Reference Formula Sheet</a></li>
+        <li><a href="#step-6">6. Interactive Drone &amp; Drift Lab</a></li>
+        <li><a href="#step-7">7. Python Code &amp; 6 Checks</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="chapter-article">
+      <header class="chapter-header">
+        <div class="chapter-meta">
+          <span class="meta-pill">CAI601C · Unit 1.5 · Lesson 1.5.3</span>
+          <span class="meta-pill">Sir's Bridge · Lecture 3 (Bytes 19–21, B4)</span>
+          <span class="meta-pill">Beyond-Textbook Slow-Tutor</span>
+        </div>
+        <h1>The $k$-Armed Bandit, Regret &amp; Incremental Estimates</h1>
+        <p class="chapter-abstract">
+          In <a href="02-values-and-bellman-equations.html">Lesson 1.5.2</a>, we solved the Delivery Drone exactly because someone handed us the complete rulebook $p(s', r \mid s, a)$ up front. Now we <strong>drop the map</strong>: nobody tells the drone which route pays best, and the only way to learn is by flying and observing noisy outcomes. By shrinking the MDP to a single state ($|\mathcal{S}| = 1$), we isolate the core trial-and-error dilemma—measuring what not knowing costs (<strong>expected regret $L_T$</strong>) and building a cheap $O(1)$-memory notebook (<strong>$Q_t(a)$</strong> with $1/n$ or constant $\alpha$).
+        </p>
+      </header>
+
+      <!-- Warm-Up Card -->
+      <details class="warmup-card">
+        <summary>🧭 Math &amp; Jargon Warm-Up: Every Symbol &amp; Color Used in Lesson 1.5.3</summary>
+        <div class="warmup-col">
+          <p>Every symbol below is introduced slowly in plain English when it first appears.</p>
+          <ul>
+            <li><strong>$k$ &amp; $a \in \{1,\dots,k\}$</strong> — Number of available actions ("arms" or routes); $k = 4$ for Drone Town (`River, Market, Hill, Highway`).</li>
+            <li><strong>$A_t, R_t$</strong> — The action chosen at step $t$ and the random reward observed on that <em>same</em> step $t$ (standard bandit indexing).</li>
+            <li><strong>$q_*(a)$ &amp; $a^*$</strong> — True (hidden) expected reward per pull of arm $a$ (lowercase $q_*$ is reserved for bandits!), and the true optimal arm $a^* = \arg\max_a q_*(a)$.</li>
+            <li><strong>$\Delta(a) = q_*(a^*) - q_*(a)$</strong> — The <em>gap</em> (expected loss per pull) of arm $a$ relative to the best arm.</li>
+            <li><strong>$N_T(a)$ &amp; $L_T$</strong> — Number of times arm $a$ was pulled in $T$ steps, and total expected regret $L_T = \sum_a \mathbb{E}[N_T(a)] \Delta(a)$.</li>
+            <li><strong>$Q_t(a), N_{t-1}(a), Q_1, \alpha$</strong> — The agent's running estimate of arm $a$ before step $t$, its pull count so far, initial guess $Q_1$, and constant step size $\alpha \in (0, 1]$ for drifting worlds.</li>
+            <li><strong>DRL Role Color Key (CAI601C):</strong> <span style="color:#2563eb;font-weight:700;">Agent / Policy = Blue</span> · <span style="color:#ea580c;font-weight:700;">Action / Arm = Orange</span> · <span style="color:#0d9488;font-weight:700;">Environment / Truth = Teal</span> · <span style="color:#d97706;font-weight:700;">Reward = Amber</span> · <span style="color:#7c3aed;font-weight:700;">Estimate / Value = Violet</span> · <span style="color:#dc2626;font-weight:700;">Regret / Trap = Coral Red</span>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 1 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-1">
+        <h2>Step 1 — Dropping the Map: Meet the $k$-Armed Bandit &amp; Drone Town</h2>
+
+        <p>
+          In Lessons 1.5.1 and 1.5.2, solving our drone was pure planning: we already knew every transition probability and reward before flying a single mission. In real life, <strong>nobody hands you the table</strong>! Imagine moving to a new campus with 4 cafeterias: on day 1 you don't know which one serves the best lunch, and the kitchen's quality fluctuates from day to day. You only learn by eating there—and every bad lunch costs you a meal!
+        </p>
+        <p>
+          To study this trial-and-error problem cleanly without state transitions tangling things up, we shrink the MDP to <strong>one single state ($|\mathcal{S}| = 1$)</strong>. That gives the classic <span class="glossary-term" data-def="k-Armed Bandit: a single-state (|S|=1) sequential decision problem where on each step t the agent picks one of k actions (arms) and receives a noisy reward drawn from that arm's unknown distribution."><strong>$k$-armed bandit</strong></span>—named after an old casino slang term for a slot machine ("one-armed bandit," because it has one lever and steals your coins), generalized to a row of $k$ slot machines with unknown payouts!
+        </p>
+
+        <div class="bandit-app-grid">
+          <div class="bandit-app-card"><strong>🏥 Clinical Trials</strong><br />Assign patients to $k$ treatments while minimizing ineffective doses (Thompson 1933, Robbins 1952).</div>
+          <div class="bandit-app-card"><strong>🌐 Website A/B Testing</strong><br />Route live visitors to $k$ page layouts to maximize sign-ups without wasting traffic.</div>
+          <div class="bandit-app-card"><strong>🎬 Recommendations</strong><br />Choose which headline, video, or song to show next to learn user taste quickly.</div>
+          <div class="bandit-app-card"><strong>🌾 Farming Trials</strong><br />Test $k$ fertilizers or seed varieties across plots under noisy weather.</div>
+          <div class="bandit-app-card"><strong>🚁 Delivery Routing</strong><br />Pick among $k$ town routes every morning when traffic &amp; wind are unknown.</div>
+          <div class="bandit-app-card"><strong>⚙️ Hyperparameter Tuning</strong><br />Allocate GPU runs across $k$ candidate learning rates to find the best config fast.</div>
+        </div>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (1)–(2) — True Arm Value $q_*(a)$ &amp; Optimal Arm $a^*$ (Byte 19)</div>
+          $$q_*(a) \;\doteq\; \mathbb{E}\!\left[R_t \mid A_t = a\right], \qquad a^* \;\doteq\; \arg\max_{a \in \{1,\dots,k\}} q_*(a)$$
+          <p><strong>In words:</strong> <span class="glossary-term" data-def="True Arm Value q_*(a): the hidden true expected reward per pull of arm a. Lowercase q_* is reserved for bandits so it never collides with MDP action-values Q*(s, a).">$q_*(a)$</span> is the hidden long-run average payout of arm $a$ (lowercase $q_*$ is reserved for bandits so it never clashes with MDP $Q^*(s, a)$!), and $a^*$ is the single best arm. Notice bandits use <strong>same-step indexing</strong>: picking $A_t$ gives reward $R_t$ immediately (since there is no next state $S_{t+1}$).</p>
+          <p><strong>Numbers (Drone Town's 4 Routes):</strong> On every morning delivery, the drone earns <code>2.0</code> (on time), <code>0.5</code> (late), or <code>0.0</code> (failed). From the 4-route table below, $q_* = [1.00,\; 1.20,\; 0.70,\; 1.10]$, so $a^* = \mathbf{\text{Market}}$ with $q_*(a^*) = \mathbf{1.20}$.</p>
+          <p><strong>Shape &amp; Units Check:</strong> $q_* \in \mathbb{R}^k$ ($k = 4$ numbers, in reward units per pull); $A_t \in \{1,\dots,k\}$ is an arm index; $R_t$ is a scalar reward.</p>
+          <p><strong>Why RL Cares:</strong> Because $q_*$ is <em>hidden</em>, the agent can only estimate it from noisy samples—turning decision-making into a balance between learning and earning.</p>
+        </div>
+
+        <h3>Meet the Drone's 4 Routes Across Town</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Route $a$</th><th>$P(r = 2)$ On Time</th><th>$P(r = 0.5)$ Late</th><th>$P(r = 0)$ Failed</th><th>True $q_*(a) = \sum_r r P(r)$</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>River</strong></td><td><code>0.40</code></td><td><code>0.40</code></td><td><code>0.20</code></td><td>$0.80 + 0.20 + 0 = \mathbf{1.00}$</td></tr>
+              <tr><td><strong>Market ($a^*$)</strong></td><td><code>0.50</code></td><td><code>0.40</code></td><td><code>0.10</code></td><td>$1.00 + 0.20 + 0 = \mathbf{1.20}$ ★ Best</td></tr>
+              <tr><td><strong>Hill</strong></td><td><code>0.20</code></td><td><code>0.60</code></td><td><code>0.20</code></td><td>$0.40 + 0.30 + 0 = \mathbf{0.70}$ (Worst)</td></tr>
+              <tr><td><strong>Highway</strong></td><td><strong><code>0.55</code></strong></td><td><code>0.00</code></td><td><strong style="color:#dc2626;"><code>0.45</code></strong></td><td>$1.10 + 0 + 0 = \mathbf{1.10}$</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- FIGURE 1 SVG: DRONE TOWN 4-ROUTE DISTRIBUTIONS & q_* BARS -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 265" width="100%" role="img" aria-label="Drone Town 4-Route Reward Distributions and Expected Rewards q_*">
+            <rect x="0" y="0" width="880" height="265" rx="12" fill="#f8fafc" />
+            <text x="245" y="28" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0f172a">Reward Distribution of One Delivery</text>
+            <text x="680" y="28" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#0f172a">True Expected Reward q*(a)</text>
+
+            <!-- Row 1: River -->
+            <text x="86" y="72" text-anchor="end" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#0f172a">River</text>
+            <rect x="98" y="54" width="136" height="26" fill="#0d9488" rx="3" />
+            <text x="166" y="71" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.40</text>
+            <rect x="234" y="54" width="136" height="26" fill="#f59e0b" />
+            <text x="302" y="71" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.40</text>
+            <rect x="370" y="54" width="68" height="26" fill="#dc2626" rx="3" />
+            <text x="404" y="71" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.20</text>
+            <rect x="520" y="56" width="140" height="22" fill="#7c3aed" rx="4" />
+            <text x="668" y="72" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#5b21b6">1.00</text>
+
+            <!-- Row 2: Market (Best) -->
+            <text x="86" y="114" text-anchor="end" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#0f766e">Market</text>
+            <rect x="98" y="96" width="170" height="26" fill="#0d9488" rx="3" />
+            <text x="183" y="113" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.50</text>
+            <rect x="268" y="96" width="136" height="26" fill="#f59e0b" />
+            <text x="336" y="113" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.40</text>
+            <rect x="404" y="96" width="34" height="26" fill="#dc2626" rx="3" />
+            <text x="421" y="113" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#ffffff">0.1</text>
+            <rect x="520" y="98" width="168" height="22" fill="#2563eb" rx="4" />
+            <text x="696" y="114" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#1d4ed8">1.20 ← best (a*)</text>
+
+            <!-- Row 3: Hill -->
+            <text x="86" y="156" text-anchor="end" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#0f172a">Hill</text>
+            <rect x="98" y="138" width="68" height="26" fill="#0d9488" rx="3" />
+            <text x="132" y="155" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.20</text>
+            <rect x="166" y="138" width="204" height="26" fill="#f59e0b" />
+            <text x="268" y="155" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.60</text>
+            <rect x="370" y="138" width="68" height="26" fill="#dc2626" rx="3" />
+            <text x="404" y="155" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.20</text>
+            <rect x="520" y="140" width="98" height="22" fill="#7c3aed" rx="4" />
+            <text x="626" y="156" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#5b21b6">0.70 (gap 0.50)</text>
+
+            <!-- Row 4: Highway -->
+            <text x="86" y="198" text-anchor="end" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#0f172a">Highway</text>
+            <rect x="98" y="180" width="187" height="26" fill="#0d9488" rx="3" />
+            <text x="191" y="197" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.55</text>
+            <rect x="285" y="180" width="153" height="26" fill="#dc2626" rx="3" />
+            <text x="361" y="197" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">0.45</text>
+            <rect x="520" y="182" width="154" height="22" fill="#7c3aed" rx="4" />
+            <text x="682" y="198" font-family="JetBrains Mono, monospace" font-size="11" font-weight="800" fill="#5b21b6">1.10</text>
+
+            <!-- Legend -->
+            <rect x="98" y="226" width="14" height="14" rx="3" fill="#0d9488" />
+            <text x="118" y="237" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">On time (r = 2)</text>
+            <rect x="228" y="226" width="14" height="14" rx="3" fill="#f59e0b" />
+            <text x="248" y="237" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Late (r = 0.5)</text>
+            <rect x="348" y="226" width="14" height="14" rx="3" fill="#dc2626" />
+            <text x="368" y="237" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Failed (r = 0)</text>
+
+            <line x1="520" y1="214" x2="800" y2="214" stroke="#94a3b8" stroke-width="1.2" />
+            <text x="520" y="232" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#475569">0</text>
+            <text x="590" y="232" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#475569">0.5</text>
+            <text x="660" y="232" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#475569">1.0</text>
+            <text x="730" y="232" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#475569">1.5</text>
+            <text x="800" y="232" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#475569">2.0</text>
+          </svg>
+          <figcaption><strong>Figure 1:</strong> Notice the subtle trap on <strong>Highway</strong>: it has the highest on-time chance (<code>55%</code>), yet its <code>45%</code> crash rate drags its expected payout (<code>1.10</code>) below <strong>Market</strong> (<code>1.20</code>).</figcaption>
+        </figure>
+
+        <h3>Break the Naive Idea First ("Just Try Each Route Once and Pick the Winner!")</h3>
+        <p>
+          Why not fly each route once and stick with whichever paid the most? Compare just <strong>one flight on Market</strong> (the best route) against <strong>one flight on Hill</strong> (the worst route). Across all $3 \times 3 = 9$ outcome pairs:
+        </p>
+        <ul>
+          <li><strong>Market pays strictly less than Hill:</strong> Market fails (`0`) while Hill pays `0.5` or `2` ($0.1 \times 0.8 = 0.08$), OR Market is late (`0.5`) while Hill is on time (`2`) ($0.4 \times 0.2 = 0.08$) → $P(\text{Market} &lt; \text{Hill}) = \mathbf{0.16}$ (~1 morning in 6 ranks the <em>worst</em> route above the <em>best</em>!).</li>
+          <li><strong>Exact tie:</strong> $0.5(0.2) + 0.4(0.6) + 0.1(0.2) = \mathbf{0.36}$ (over a third of mornings can't even tell them apart!).</li>
+          <li><strong>Market pays more than Hill:</strong> $\mathbf{0.48}$ (check: $0.16 + 0.36 + 0.48 = \mathbf{1.00}\;\checkmark$).</li>
+        </ul>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            A $k$-armed bandit is a 1-state MDP where arm payouts $q_*(a)$ are hidden. Because single deliveries are noisy (`16%` chance the worst route beats the best on one try!), finding $a^*$ takes repeated testing—and every test on a weak route has a cost.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 2 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-2">
+        <h2>Step 2 — Measuring What Not Knowing Costs: Gaps &amp; Expected Regret</h2>
+
+        <p>
+          Every morning before seeing the reward, our drone faces the <span class="glossary-term" data-def="Exploration–Exploitation Dilemma: the fundamental RL tension between exploiting (picking the arm that looks best right now to earn high immediate reward) and exploring (trying another arm to gather information that may pay off on future steps)."><strong>exploration–exploitation dilemma</strong></span>:
+        </p>
+        <ul>
+          <li><strong style="color:#2563eb;">Exploit:</strong> Fly the route that has looked best so far—collecting maximum expected reward <em>today</em>.</li>
+          <li><strong style="color:#ea580c;">Explore:</strong> Test a different route—possibly earning less today, but gaining knowledge that pays off on <em>all future mornings</em>.</li>
+        </ul>
+        <p>
+          You cannot do both on the same morning. To score any strategy fairly over $T$ mornings, first define each route's <span class="glossary-term" data-def="Arm Gap Δ(a): how much less expected reward arm a pays per pull compared to the true best arm a*: Δ(a) = q_*(a*) - q_*(a) ≥ 0."><strong>gap</strong></span> $\Delta(a) = q_*(a^*) - q_*(a)$:
+          $$\Delta(\text{River}) = \mathbf{0.20}, \qquad \Delta(\text{Market}) = \mathbf{0.00}, \qquad \Delta(\text{Hill}) = \mathbf{0.50}, \qquad \Delta(\text{Highway}) = \mathbf{0.10}$$
+          Flying `Market` is free ($\Delta = 0$); every flight on `Hill` costs half a reward unit on average! Adding up those expected losses over $T$ steps gives <strong>Expected Regret</strong>:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (3) — Expected Regret $L_T$ (Byte 20)</div>
+          $$L_T \;\doteq\; T\,q_*(a^*) \;-\; \mathbb{E}\!\left[\sum_{t=1}^{T} R_t\right] \;=\; \sum_{a=1}^{k} \mathbb{E}\!\left[N_T(a)\right]\,\Delta(a)$$
+          <p><strong>In words:</strong> <span class="glossary-term" data-def="Expected Regret L_T: the expected total reward lost over T steps compared to an all-knowing oracle that pulled the optimal arm a* on every single step."><strong>Expected regret $L_T$</strong></span> is the expected reward gap between an all-knowing oracle (who flies $a^*$ every morning) and our learner—equivalently, the expected pull count of each arm times its per-pull gap $\Delta(a)$.</p>
+          <p><strong>Numbers (10-Morning Worked Example: $N = (2, 5, 1, 2)$):</strong>
+            <br />• <em>Gap sum:</em> $2(0.20) + 5(0) + 1(0.50) + 2(0.10) = 0.40 + 0 + 0.50 + 0.20 = \mathbf{1.10}$.
+            <br />• <em>Oracle minus expected actual:</em> $10(1.20) - \bigl[2(1.00) + 5(1.20) + 1(0.70) + 2(1.10)\bigr] = 12.0 - 10.9 = \mathbf{1.10}\;\checkmark$!</p>
+          <p><strong>Shape &amp; Units Check:</strong> $L_T \ge 0$ is a single scalar in total reward units over $T$ pulls; $N_T(a)$ is a count summing to $T$.</p>
+          <p><strong>Why RL Cares:</strong> Regret is the universal scoreboard for comparing bandit algorithms—small $L_T$ means you quickly found $a^*$ without wasting pulls on weak arms.</p>
+        </div>
+
+        <details class="proof">
+          <summary>🔬 Optional Deep Math: 6-Step Proof That $L_T = \sum_a \mathbb{E}[N_T(a)] \Delta(a)$ (Even for Adaptive Agents!)</summary>
+          <div class="proof-body">
+            <p>
+              Even when the agent's choice $A_t$ depends on all earlier rewards, watch how the Law of Total Expectation makes the identity exact:
+              $$\begin{aligned}
+              \mathbb{E}[R_t] &= \sum_{a=1}^{k} P(A_t = a)\,\mathbb{E}[R_t \mid A_t = a] && \text{(Law of Total Expectation)} \\
+              &= \sum_{a=1}^{k} P(A_t = a)\,q_*(a) && \text{(Reward depends only on } A_t\text{)} \\
+              L_T &= \sum_{t=1}^{T} q_*(a^*) - \sum_{t=1}^{T} \sum_{a=1}^{k} P(A_t = a)\,q_*(a) && \text{(Linearity of } \mathbb{E}\text{)} \\
+              &= \sum_{t=1}^{T} \sum_{a=1}^{k} P(A_t = a)\bigl[q_*(a^*) - q_*(a)\bigr] && \text{(Since } \sum_a P(A_t=a) = 1\text{)} \\
+              &= \sum_{a=1}^{k} \left(\sum_{t=1}^{T} P(A_t = a)\right) \Delta(a) && \text{(Swap finite sums)} \\
+              &= \sum_{a=1}^{k} \mathbb{E}[N_T(a)]\,\Delta(a) && \text{(Since } \mathbb{E}[\mathbb{I}(A_t=a)] = P(A_t=a)\text{)}
+              \end{aligned}$$
+            </p>
+          </div>
+        </details>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #1 — Regret Grades Decisions, Not Luck (And the Agent Can't Compute It!)</div>
+          <p>
+            Suppose you fly <code>Hill</code> ($\Delta = 0.50$) and get lucky with an on-time `+2` delivery. Did your regret drop to zero? <strong>NO!</strong> Regret uses the true expected value $q_*(A_t)$, never the lucky single roll $R_t$—flying a bad route still costs `0.50` in regret! Also remember: the <em>agent</em> cannot compute $L_T$ while learning because it doesn't know $q_*$—regret is a <strong>designer's evaluation yardstick</strong>.
+          </p>
+        </div>
+
+        <h3>Break Fixed Plans: Why Explore-Then-Commit Still Grows Linearly</h3>
+        <p>
+          Compare four simple plans on Drone Town across horizons $T = 20, 100, 1000$:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Fixed Plan</th><th>$L_{20}$</th><th>$L_{100}$</th><th>$L_{1000}$</th><th>Why It Fails at Large $T$</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Always Hill</strong></td><td><code>10.00</code></td><td><code>50.00</code></td><td><code>500.00</code></td><td>Pays max gap `0.50` every single morning</td></tr>
+              <tr><td><strong>Always Highway</strong></td><td><code>2.00</code></td><td><code>10.00</code></td><td><code>100.00</code></td><td>Never discovers Market; pays `0.10` forever</td></tr>
+              <tr><td><strong>Pure Random</strong> (avg gap `0.20`)</td><td><code>4.00</code></td><td><code>20.00</code></td><td><code>200.00</code></td><td>Explores forever; never exploits</td></tr>
+              <tr><td><strong>Explore 3× each, then Commit</strong></td><td><code>3.30</code></td><td><code>12.34</code></td><td><code>113.96</code></td><td>Commits to Market only `39.9%` of the time (`Highway 29.5%`, `River 23.2%`, `Hill 7.4%`)!</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Look at the exact U-shaped trade-off for <span class="glossary-term" data-def="Explore-Then-Commit (ETC): a fixed-schedule bandit plan that pulls each of the k arms m times, then commits permanently to whichever arm had the highest sample average."><strong>Explore-Then-Commit</strong></span> at $T = 100$ as you vary trial flights $m$ per route:
+          $$m=1:\; 14.76 \quad\to\quad m=3:\; 12.34 \quad\to\quad \mathbf{m=5:\; 11.71\;\text{(best!)}} \quad\to\quad m=10:\; 12.64 \quad\to\quad m=25:\; 20.00$$
+          Too few trials ($m=1$) lock onto the wrong route; too many trials ($m=25$) waste the entire horizon exploring! Even the optimal $m=31$ at $T=1000$ still pays `69.44`—and any fixed $m$ gives <span class="glossary-term" data-def="Linear vs. Sublinear Regret: linear regret L_T = c·T means the agent keeps making mistakes forever (L_T/T → c > 0); sublinear regret (like O(log T)) means average regret per step L_T/T → 0."><strong>linear regret</strong></span> as $T \to \infty$. By the landmark <span class="glossary-term" data-def="Lai–Robbins Lower Bound (1985): proves that no consistent bandit algorithm can achieve asymptotically lower regret than O(log T), because eliminating suboptimal arms requires at least Ω(log T) exploratory pulls."><strong>Lai–Robbins (1985) theorem</strong></span>, no strategy can beat $O(\log T)$ regret—and adaptive algorithms like UCB (Lesson 1.5.4) actually achieve that logarithmic $O(\log T)$ bound!
+        </p>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            Regret $L_T = \sum_a \mathbb{E}[N_T(a)]\Delta(a)$ counts how much expected reward we lose by not knowing $a^*$. Fixed-trial plans always hit a U-shaped trade-off and suffer linear regret—to get sublinear $O(\log T)$ regret, we must adapt as we learn.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 3 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-3">
+        <h2>Step 3 — Keeping a Cheap Running Score: The Incremental Mean</h2>
+
+        <h3>Break the Naive Averaging Idea First ("Store Every Reward Forever!")</h3>
+        <p>
+          Suppose our drone runs for 10 million mornings. Storing every past reward in a giant list and re-summing all $n$ numbers every morning takes $O(n)$ memory and $O(n)$ time per pull! Yet you only need to remember <strong>two numbers</strong>: your previous average $\bar{x}_{n-1}$ and how many flights $n$ you've flown!
+        </p>
+
+        <h3>Zero-Skip Derivation of the Incremental Mean (Byte B4)</h3>
+        <div class="callout worked">
+          <div class="callout-title">Eq. (4) — The Incremental Mean &amp; Universal RL Update Template</div>
+          $$\begin{aligned}
+          \bar{x}_n &= \frac{1}{n}\sum_{i=1}^{n} x_i = \frac{1}{n}\Bigl(x_n + (n - 1)\bar{x}_{n-1}\Bigr) && \text{(Split off newest sample } x_n\text{)} \\[5pt]
+          &= \frac{1}{n}\Bigl(x_n + n\bar{x}_{n-1} - \bar{x}_{n-1}\Bigr) = \bar{x}_{n-1} + \frac{1}{n}\bigl(x_n - \bar{x}_{n-1}\bigr) && \text{(Group } \bar{x}_{n-1}\text{)}
+          \end{aligned}$$
+          $$\underbrace{\text{New Estimate}}_{\bar{x}_n} \;=\; \underbrace{\text{Old Estimate}}_{\bar{x}_{n-1}} \;+\; \underbrace{\text{Step Size}}_{\tfrac{1}{n}} \times \bigl(\underbrace{\text{Target}}_{x_n} - \underbrace{\text{Old Estimate}}_{\bar{x}_{n-1}}\bigr)$$
+          <p><strong>In words:</strong> Measure the <span class="glossary-term" data-def="Prediction Error (Target − Old Estimate): how surprised the agent was by the new observation; positive error nudges the estimate up, negative error nudges it down."><em>prediction error</em></span> $(x_n - \bar{x}_{n-1})$—how surprised you were—and nudge your old average a fraction $1/n$ of the way toward the new observation!</p>
+          <p><strong>Everyday Exam Intuition:</strong> Your average across 4 exams is `75`. On exam #5 you score `90` (error `+15`). New average $= 75 + \frac{1}{5}(+15) = 75 + 3 = \mathbf{78}$—without ever re-adding the first 4 scores!</p>
+          <p><strong>Numbers (6 Market Deliveries: <code>[2, 0.5, 0, 2, 2, 0.5]</code>):</strong>
+            $n=1: \mathbf{2.0000} \;\to\; n=2: 2 + \tfrac{1}{2}(-1.5) = \mathbf{1.2500} \;\to\; n=3: 1.25 + \tfrac{1}{3}(-1.25) = \mathbf{0.8333} \;\to\; n=4: \mathbf{1.1250} \;\to\; n=5: \mathbf{1.3000} \;\to\; n=6: \mathbf{1.1667}$ (exact check: $7/6 = 1.1667\;\checkmark$!). Notice how early surprises jerk the average (`-0.75`, `-0.42`) while later ones barely nudge it (`-0.13`).</p>
+          <p><strong>Shape &amp; Units Check:</strong> $O(1)$ memory (2 scalars per arm) and $O(1)$ time per step; $\bar{x}_n$ and error share reward units.</p>
+          <p><strong>Why RL Cares:</strong> This exact `Old + StepSize × (Target − Old)` skeleton appears <em>everywhere</em> in RL: Bandits, Monte Carlo, TD(0), SARSA, Q-Learning, and SGD!</p>
+        </div>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #2 — Increment `n` BEFORE Dividing by `n`!</div>
+          <p>
+            One of the most common coding bugs in bandit implementations is writing <code>Q[a] += (r - Q[a]) / N[a]</code> <em>before</em> writing <code>N[a] += 1</code>! On the very first pull (`N[a] = 0`), that crashes with <strong>ZeroDivisionError</strong>—and on later pulls it divides by `n - 1` instead of `n`, over-weighting new samples! Always increment <code>N[a] += 1</code> first, then divide by <code>N[a]</code>.
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            The incremental mean computes the exact sample average using just $O(1)$ memory and introduces RL's universal update rule: <code>New = Old + StepSize × (Target − Old)</code>.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 4 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-4">
+        <h2>Step 4 — The Drone's Notebook $Q_t(a)$ &amp; Drifting Worlds With Constant $\alpha$</h2>
+
+        <h3>The Sample-Average Action-Value Notebook (Byte 21)</h3>
+        <p>
+          Our drone keeps a tiny <span class="glossary-term" data-def="Action-Value Estimate Q_t(a): the agent's current belief about arm a's expected payout before step t, initialized to Q_1 when N_{t-1}(a) = 0."><strong>notebook</strong></span> of two $k$-vectors: estimates $Q_t \in \mathbb{R}^k$ and pull counts $N_{t-1} \in \{0, 1, 2, \dots\}^k$ (with $\sum_a N_{t-1}(a) = t - 1$). Before arm $a$ is ever tried ($N_{t-1}(a) = 0$), its entry holds an initial guess $Q_1$ (usually `0`). On step $t$, after flying arm $A_t = a$ and seeing reward $R_t$, we update <em>only</em> arm $a$:
+          $$N_t(a) = N_{t-1}(a) + 1, \qquad Q_{t+1}(a) = Q_t(a) + \frac{1}{N_t(a)}\bigl(R_t - Q_t(a)\bigr)$$
+          Notice something neat at $N_t(a) = 1$: the step size is $1/1 = 1$, so $Q_2(a) = Q_1 + 1 \cdot (R_1 - Q_1) = R_1$—the first real observation <strong>completely wipes out</strong> the starting guess $Q_1$!
+        </p>
+
+        <h3>The 8-Morning Shared Notebook (Reused Across All 5 Strategies in Lesson 1.5.4!)</h3>
+        <p>
+          Suppose over its first 8 mornings, the drone flies: <code>River (0.5)</code>, <code>Market (2)</code>, <code>Hill (0)</code>, <code>Highway (2)</code>, <code>Market (0.5)</code>, <code>Highway (0)</code>, <code>Market (2)</code>, <code>River (2)</code>. Starting from $Q_1 = 0$, the notebook on morning 9 reads:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Route $a$</th><th>Pulls $N_8(a)$</th><th>Observed Rewards</th><th>Estimate $Q_9(a)$</th><th>True $q_*(a)$</th><th>Notebook Diagnosis</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>River</strong></td><td><code>2</code></td><td><code>0.5, 2.0</code></td><td><strong><code>1.25</code></strong></td><td><code>1.00</code></td><td>Overestimated! Falsely beats Highway</td></tr>
+              <tr><td><strong>Market</strong></td><td><code>3</code></td><td><code>2.0, 0.5, 2.0</code></td><td><strong><code>1.50</code></strong></td><td><code>1.20</code></td><td>Ranked #1 (right arm, slightly optimistic)</td></tr>
+              <tr><td><strong>Hill</strong></td><td><code>1</code></td><td><code>0.0</code></td><td><strong><code>0.00</code></strong></td><td><code>0.70</code></td><td>One unlucky crash pinned it to zero</td></tr>
+              <tr><td><strong>Highway</strong></td><td><code>2</code></td><td><code>2.0, 0.0</code></td><td><strong><code>1.00</code></strong></td><td><code>1.10</code></td><td>Underestimated; trails River `1.00 &lt; 1.25`</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Break `1/n` on Non-Stationary Worlds: Constant Step Size $\alpha$</h3>
+        <p>
+          Using step size $1/n$ works beautifully on a <span class="glossary-term" data-def="Stationary vs. Non-Stationary Bandit: in a stationary bandit, each arm's reward distribution stays fixed forever; in a non-stationary bandit, payouts drift over time (e.g., roadworks or changing seasons)."><strong>stationary bandit</strong></span> because every past flight is equally valid evidence. Now suppose <strong>roadworks hit Market on morning 500</strong>, slashing its payout from `1.20` to `0.50`! With step size $1/501 \approx 0.002$, the `1/n` average is weighed down by 500 ancient pre-roadworks flights and reacts glacially!
+        </p>
+        <p>
+          <strong>The Fix:</strong> Stop shrinking the step size! Replace $1/n$ with a fixed <span class="glossary-term" data-def="Constant Step Size α ∈ (0, 1]: replaces 1/n so recent rewards receive exponentially higher weight than ancient rewards, enabling tracking of non-stationary environments."><strong>constant step size $\alpha \in (0, 1]$</strong></span>:
+        </p>
+
+        <div class="callout worked">
+          <div class="callout-title">Eq. (5)–(6) — Constant Step Size $\alpha$ &amp; Unrolled Exponential Recency-Weighted Average</div>
+          $$\begin{aligned}
+          Q_{n+1} &= Q_n + \alpha\bigl(R_n - Q_n\bigr) \;=\; (1 - \alpha) Q_n + \alpha R_n && \text{(Keep } 1-\alpha \text{ old, mix } \alpha \text{ new)} \\[6pt]
+          Q_{n+1} &= (1 - \alpha)^n Q_1 \;+\; \sum_{i=1}^{n} \alpha (1 - \alpha)^{n - i} R_i && \text{(Unrolled recency-weighted average)}
+          \end{aligned}$$
+          <p><strong>In words:</strong> Every update shrinks everything already inside $Q_n$ by $(1 - \alpha)$ and mixes in $\alpha$ of the newest reward—so weights decay geometrically with age, and all weights still sum to $1$!</p>
+          <p><strong>Numbers ($\alpha = 0.5, Q_1 = 0$, rewards <code>[2, 0.5, 2]</code>):</strong>
+            <br />• <em>Step by step:</em> $Q_2 = 0.5(0) + 0.5(2) = 1.00 \;\to\; Q_3 = 0.5(1.00) + 0.5(0.5) = 0.75 \;\to\; Q_4 = 0.5(0.75) + 0.5(2) = \mathbf{1.375}$.
+            <br />• <em>Unrolled formula:</em> $0.5^3(0) + 0.5(0.5)^2(2) + 0.5(0.5)(0.5) + 0.5(2) = 0 + 0.25 + 0.125 + 1.0 = \mathbf{1.375}\;\checkmark$!</p>
+          <p><strong>Shape &amp; Units Check:</strong> $\alpha \in (0, 1]$ is unitless; $(1-\alpha)^n + \sum_{i=1}^n \alpha(1-\alpha)^{n-i} = 1$ always (true convex combination in reward units).</p>
+          <p><strong>Why RL Cares:</strong> Even in stationary MDPs, as a policy improves, the rewards seen downstream <em>drift</em>—which is why constant $\alpha$ is the default in TD learning, Q-Learning, and Deep RL!</p>
+        </div>
+
+        <!-- FIGURE 2 SVG: WEIGHT DECAY alpha=0.2 VS 1/n AFTER 5 UPDATES -->
+        <figure class="figure-card">
+          <svg viewBox="0 0 880 260" width="100%" role="img" aria-label="Comparison of sample weights after 5 updates for constant step size alpha 0.2 versus 1 over n">
+            <rect x="0" y="0" width="880" height="260" rx="12" fill="#f8fafc" />
+
+            <!-- Left Panel: Constant alpha = 0.2 -->
+            <rect x="16" y="16" width="420" height="228" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6" />
+            <text x="226" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#5b21b6">Constant Step α = 0.2 (Weights After 5 Updates)</text>
+
+            <text x="108" y="72" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₅ (newest)</text>
+            <rect x="118" y="58" width="140" height="19" rx="4" fill="#7c3aed" />
+            <text x="266" y="72" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5b21b6">0.2000</text>
+
+            <text x="108" y="99" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₄</text>
+            <rect x="118" y="85" width="112" height="19" rx="4" fill="#8b5cf6" />
+            <text x="238" y="99" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5b21b6">0.1600</text>
+
+            <text x="108" y="126" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₃</text>
+            <rect x="118" y="112" width="90" height="19" rx="4" fill="#a78bfa" />
+            <text x="216" y="126" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5b21b6">0.1280</text>
+
+            <text x="108" y="153" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₂</text>
+            <rect x="118" y="139" width="72" height="19" rx="4" fill="#c4b5fd" />
+            <text x="198" y="153" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5b21b6">0.1024</text>
+
+            <text x="108" y="180" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₁ (oldest)</text>
+            <rect x="118" y="166" width="57" height="19" rx="4" fill="#ddd6fe" />
+            <text x="183" y="180" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5b21b6">0.0819</text>
+
+            <text x="108" y="210" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#dc2626">Q₁ (start)</text>
+            <rect x="118" y="196" width="229" height="19" rx="4" fill="#dc2626" />
+            <text x="355" y="210" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="800" fill="#991b1b">0.3277</text>
+
+            <!-- Right Panel: Sample Average 1/n -->
+            <rect x="452" y="16" width="412" height="228" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.6" />
+            <text x="658" y="40" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" fill="#0f766e">Step Size 1/n (Every Sample Weighs 1/5)</text>
+
+            <text x="530" y="72" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₅</text>
+            <rect x="540" y="58" width="140" height="19" rx="4" fill="#0d9488" />
+            <text x="688" y="72" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f766e">0.2000</text>
+
+            <text x="530" y="99" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₄</text>
+            <rect x="540" y="85" width="140" height="19" rx="4" fill="#0d9488" />
+            <text x="688" y="99" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f766e">0.2000</text>
+
+            <text x="530" y="126" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₃</text>
+            <rect x="540" y="112" width="140" height="19" rx="4" fill="#0d9488" />
+            <text x="688" y="126" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f766e">0.2000</text>
+
+            <text x="530" y="153" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₂</text>
+            <rect x="540" y="139" width="140" height="19" rx="4" fill="#0d9488" />
+            <text x="688" y="153" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f766e">0.2000</text>
+
+            <text x="530" y="180" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">x₁</text>
+            <rect x="540" y="166" width="140" height="19" rx="4" fill="#0d9488" />
+            <text x="688" y="180" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f766e">0.2000</text>
+
+            <text x="530" y="210" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#475569">Q₁ (start)</text>
+            <rect x="540" y="196" width="4" height="19" rx="2" fill="#94a3b8" />
+            <text x="554" y="210" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#475569">0.0000 (wiped out at n=1!)</text>
+          </svg>
+          <figcaption><strong>Figure 2:</strong> After 5 updates with $\alpha = 0.2$, the newest reward carries <code>0.2000</code>, the oldest decays to <code>0.0819</code>, and a huge <strong><code>0.3277</code></strong> still lingers on the initial guess $Q_1$! With $1/n$, all five rewards carry an exact <code>0.2000</code> and $Q_1$ is gone.</figcaption>
+        </figure>
+
+        <div class="callout what-breaks">
+          <div class="callout-title">⚠️ Trap-Buster #3 — Constant $\alpha$ Never Fully Forgets $Q_1$ — And Never Stops Jittering!</div>
+          <p>
+            Constant $\alpha$ comes with two deliberate trade-offs: (1) early on, $(1-\alpha)^n Q_1$ creates <span class="glossary-term" data-def="Initial Bias: systematic distortion caused by the starting guess Q_1 retaining weight (1−α)^n after n updates under constant step size α."><strong>initial bias</strong></span> (`32.8%` leftover on $Q_1$ after 5 pulls at $\alpha = 0.2$!), and (2) on a stationary bandit, $Q_n$ <strong>never converges</strong> to exact $q_*(a)$ because the newest noisy reward always pulls it by $\alpha$! That's the classic bias–variance / tracking trade-off: large $\alpha$ tracks sudden drift fast but jitters; small $\alpha$ (or $1/n$) is smooth but slow to react.
+          </p>
+        </div>
+
+        <div class="callout intuition-bridge">
+          <div class="callout-title">✅ Pause &amp; Check (In Plain English)</div>
+          <p>
+            The drone's notebook stores $(N, Q_t)$ in $O(k)$ memory. Step size $1/N$ gives the exact unbiased sample average for stationary bandits, while constant $\alpha$ creates an exponential recency-weighted average that tracks drifting worlds at the cost of persistent jitter.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 5 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-5">
+        <h2>Step 5 — Quick-Reference Formula Sheet (Bytes 19–21 &amp; B4)</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Concept</th><th>Mathematical Formula</th><th>Shape / Units &amp; Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>True Arm Value</strong></td><td>$q_*(a) = \mathbb{E}[R_t \mid A_t = a]$</td><td>$q_* \in \mathbb{R}^k$ (reward/pull); hidden from agent</td></tr>
+              <tr><td><strong>Optimal Arm</strong></td><td>$a^* = \arg\max_a q_*(a)$</td><td>Index in $\{1,\dots,k\}$ (`Market` in Drone Town)</td></tr>
+              <tr><td><strong>Arm Gap</strong></td><td>$\Delta(a) = q_*(a^*) - q_*(a) \ge 0$</td><td>Expected loss per pull of arm $a$ (reward/pull)</td></tr>
+              <tr><td><strong>Expected Regret</strong></td><td>$L_T = T q_*(a^*) - \mathbb{E}[\sum_{t=1}^T R_t] = \sum_a \mathbb{E}[N_T(a)]\Delta(a)$</td><td>Scalar $\ge 0$ (total reward lost over $T$ pulls)</td></tr>
+              <tr><td><strong>Incremental Mean</strong></td><td>$\bar{x}_n = \bar{x}_{n-1} + \frac{1}{n}(x_n - \bar{x}_{n-1})$</td><td>$O(1)$ memory/time exact sample average</td></tr>
+              <tr><td><strong>Notebook Update ($1/N$)</strong></td><td>$N_t(a) = N_{t-1}(a)+1,\; Q_{t+1}(a) = Q_t(a) + \frac{1}{N_t(a)}(R_t - Q_t(a))$</td><td>$Q_t \in \mathbb{R}^k$; unbiased for stationary bandits</td></tr>
+              <tr><td><strong>Constant Step Size ($\alpha$)</strong></td><td>$Q_{n+1} = (1-\alpha)^n Q_1 + \sum_{i=1}^n \alpha(1-\alpha)^{n-i} R_i$</td><td>Exponential recency weights; tracks drift</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 6 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-6">
+        <h2>Step 6 — Interactive Dual-Tab Lab: "Be the Drone" + ETC &amp; Drift Simulator</h2>
+
+        <div class="sim-card">
+          <div class="sim-tabs" role="tablist">
+            <button type="button" class="sim-tab-btn active" data-ktab="blind" role="tab" aria-selected="true">🚁 Tab 1: "Be the Drone" (Fly 4 Routes Blind!)</button>
+            <button type="button" class="sim-tab-btn" data-ktab="etc" role="tab" aria-selected="false">📉 Tab 2: Exact ETC ($m$) Curve &amp; Constant $\alpha$ Drift Lab</button>
+          </div>
+
+          <!-- TAB 1: BE THE DRONE -->
+          <div class="sim-tab-pane active" id="kpane-blind">
+            <div class="sim-row">
+              <button type="button" class="timer-btn" id="btnQuick10" style="background:#2563eb;color:#ffffff;border-color:#2563eb;">⚡ +10 Quick Flights (Best-Looking)</button>
+              <button type="button" class="timer-btn" id="btnReveal">👁️ Reveal Hidden q_* &amp; Regret</button>
+              <button type="button" class="timer-btn" id="btnResetBandit">↺ Reset Notebook</button>
+            </div>
+
+            <div class="sim-light-panel">
+              <div class="route-grid" id="routeGrid"></div>
+              <div class="metric-strip" id="blindMetrics"></div>
+              <div style="margin-top:0.65rem;">
+                <div style="font-weight:700;font-size:0.8rem;color:#334155;margin-bottom:0.35rem;" id="sparkTitle">Running Sample Average Q_t(a) Sparkline (Click any route above to fly!)</div>
+                <canvas id="sparkCanvas" class="sim-canvas" width="760" height="165" style="height:165px;"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: ETC CURVE & DRIFT SIMULATOR -->
+          <div class="sim-tab-pane" id="kpane-etc">
+            <div class="sim-light-panel" style="margin-top:0;">
+              <div style="font-weight:800;font-size:0.88rem;color:#0f172a;margin-bottom:0.5rem;">Part A — Exact Explore-Then-Commit ($m$ Trials per Route)</div>
+              <div class="sim-row">
+                <label><strong>Horizon $T$:</strong>
+                  <select id="etcT" class="sim-select">
+                    <option value="20">T = 20</option>
+                    <option value="100" selected>T = 100</option>
+                    <option value="1000">T = 1000</option>
+                  </select>
+                </label>
+                <label><strong>Trials per route $m$ = <span id="etcMLbl">5</span></strong>
+                  <input type="range" id="etcMSlide" min="1" max="25" step="1" value="5" style="width:140px;vertical-align:middle;" />
+                </label>
+              </div>
+              <div class="bandit-split">
+                <div>
+                  <canvas id="etcCanvas" class="sim-canvas" width="400" height="195"></canvas>
+                </div>
+                <div id="etcStats" style="font-family:'JetBrains Mono',monospace;font-size:0.79rem;line-height:1.7;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:0.65rem 0.8rem;"></div>
+              </div>
+            </div>
+
+            <div class="sim-light-panel">
+              <div style="font-weight:800;font-size:0.88rem;color:#0f172a;margin-bottom:0.5rem;">Part B — Non-Stationary Roadworks Drift (Market Drops `1.20 → 0.50` at Morning 50)</div>
+              <div class="sim-row">
+                <label><strong>Constant Step Size $\alpha$ = <span id="alphaLbl">0.20</span></strong>
+                  <input type="range" id="alphaSlide" min="0.05" max="0.50" step="0.05" value="0.20" style="width:150px;vertical-align:middle;" />
+                </label>
+                <button type="button" class="timer-btn" id="btnResampleDrift">🎲 Resample 120 Mornings</button>
+              </div>
+              <canvas id="driftCanvas" class="sim-canvas" width="760" height="185" style="height:185px;"></canvas>
+              <div style="font-size:0.79rem;color:#334155;margin-top:0.4rem;">
+                <span style="color:#0f172a;font-weight:700;">Dashed Black = True q*(Market)</span> ·
+                <span style="color:#dc2626;font-weight:700;">Red = 1/n Sample Average (lags badly!)</span> ·
+                <span style="color:#0d9488;font-weight:700;">Teal = Constant α (tracks the drop!)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- STEP 7 -->
+      <!-- ===================================================================== -->
+      <section class="chapter-section" id="step-7">
+        <h2>Step 7 — Line-Mapped Python Code &amp; 6 Graduate Concept Checks</h2>
+
+        <p>
+          Pure-Python verification of every equation and table in Lesson 1.5.3—including exact 4-route distributions, regret calculation, incremental $1/N$ and constant $\alpha$ estimators, exact Explore-Then-Commit regret, and 5 runnable assertions:
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Python · drone_bandit.py (Equations 1–6 &amp; Exact ETC)</span>
+            <button type="button" class="copy-code-btn" data-copy-code>Copy</button>
+          </div>
+          <pre><code class="language-python">from collections import defaultdict
+import random
+
+class DroneBanditEnv:
+    """Eq. (1)-(2): 4-Route Drone Town Bandit (rewards: 2.0, 0.5, 0.0)."""
+    REWARDS = (2.0, 0.5, 0.0)
+    ROUTES = (
+        ("River",   (0.40, 0.40, 0.20)),
+        ("Market",  (0.50, 0.40, 0.10)),
+        ("Hill",    (0.20, 0.60, 0.20)),
+        ("Highway", (0.55, 0.00, 0.45)),
+    )
+
+    def __init__(self):
+        self.q_star = [
+            sum(r * p for r, p in zip(self.REWARDS, probs))
+            for _, probs in self.ROUTES
+        ]                                                  # shape: [k=4]
+        self.best_q = max(self.q_star)
+        self.gaps = [self.best_q - q for q in self.q_star] # Delta(a)
+
+    def pull(self, arm: int, rng: random.Random) -> float:
+        u, acc = rng.random(), 0.0
+        for r, p in zip(self.REWARDS, self.ROUTES[arm][1]):
+            acc += p
+            if u <= acc:
+                return r
+        return 0.0
+
+def exact_regret_from_counts(counts, q_star) -> float:
+    """Eq. (3): L_T = sum_a N_T(a) * (q_*(a*) - q_*(a))."""
+    best_q = max(q_star)
+    return sum(n * (best_q - q) for n, q in zip(counts, q_star))
+
+class IncrementalBanditEstimator:
+    """Eq. (4)-(5): O(1)-memory notebook supporting 1/N or constant alpha."""
+    def __init__(self, k=4, q1=0.0, alpha=None):
+        self.Q = [float(q1)] * k
+        self.N = [0] * k
+        self.alpha = alpha
+
+    def update(self, arm: int, reward: float):
+        self.N[arm] += 1                                   # Increment BEFORE dividing!
+        step = (1.0 / self.N[arm]) if self.alpha is None else self.alpha
+        self.Q[arm] += step * (reward - self.Q[arm])       # Old + step*(Target - Old)
+
+def exact_etc_regret(env: DroneBanditEnv, T: int, m: int) -> float:
+    """Exact expected regret of Explore-Then-Commit (m trials per arm)."""
+    vals = (4, 1, 0)                                       # Half-unit integer rewards
+    dists = []
+    for _, probs in env.ROUTES:
+        d = {0: 1.0}
+        for _ in range(m):
+            nxt = defaultdict(float)
+            for s, ps in d.items():
+                for v, pv in zip(vals, probs):
+                    if pv > 0:
+                        nxt[s + v] += ps * pv
+            d = nxt
+        dists.append(d)
+
+    win_p = [0.0] * 4
+    items = [sorted(d.items()) for d in dists]
+    for i in range(4):
+        others = [j for j in range(4) if j != i]
+        for s, p_i in items[i]:
+            dp = [1.0, 0.0, 0.0, 0.0]
+            for j in others:
+                p_less = sum(pj for sj, pj in items[j] if sj < s)
+                p_eq = dists[j].get(s, 0.0)
+                ndp = [0.0] * 4
+                for c in range(4):
+                    if dp[c] == 0.0:
+                        continue
+                    ndp[c] += dp[c] * p_less
+                    if c + 1 < 4:
+                        ndp[c + 1] += dp[c] * p_eq
+                dp = ndp
+            win_p[i] += p_i * sum(dp[c] / (c + 1) for c in range(4))
+    return m * sum(env.gaps) + (T - 4 * m) * sum(w * g for w, g in zip(win_p, env.gaps))
+
+if __name__ == "__main__":
+    env = DroneBanditEnv()
+
+    # 1. Verify q_star == [1.0, 1.2, 0.7, 1.1] and P(Market < Hill) == 0.16
+    assert [round(q, 4) for q in env.q_star] == [1.0, 1.2, 0.7, 1.1]
+    p_lt = sum(
+        pm * ph
+        for rm, pm in zip(env.REWARDS, env.ROUTES[1][1])
+        for rh, ph in zip(env.REWARDS, env.ROUTES[2][1])
+        if rm < rh
+    )
+    assert abs(p_lt - 0.16) < 1e-12
+
+    # 2. Verify 10-morning counts [2, 5, 1, 2] give exact regret 1.10
+    assert abs(exact_regret_from_counts([2, 5, 1, 2], env.q_star) - 1.10) < 1e-12
+
+    # 3. Verify 6-delivery Market incremental update equals 7/6
+    est6 = IncrementalBanditEstimator(k=4, q1=0.0, alpha=None)
+    for r in [2.0, 0.5, 0.0, 2.0, 2.0, 0.5]:
+        est6.update(1, r)
+    assert abs(est6.Q[1] - (7.0 / 6.0)) < 1e-12
+
+    # 4. Verify 8-morning shared notebook produces exact Q_9 = [1.25, 1.50, 0.0, 1.00]
+    nb = IncrementalBanditEstimator(k=4, q1=0.0, alpha=None)
+    for a, r in [(0, 0.5), (1, 2.0), (2, 0.0), (3, 2.0), (1, 0.5), (3, 0.0), (1, 2.0), (0, 2.0)]:
+        nb.update(a, r)
+    assert nb.N == [2, 3, 1, 2]
+    assert [round(x, 4) for x in nb.Q] == [1.25, 1.50, 0.0, 1.00]
+
+    # 5. Verify constant alpha = 0.5 on [2, 0.5, 2] matches unrolled formula at 1.375
+    est_a = IncrementalBanditEstimator(k=1, q1=0.0, alpha=0.5)
+    for r in [2.0, 0.5, 2.0]:
+        est_a.update(0, r)
+    unrolled = (0.5 ** 3) * 0.0 + sum(0.5 * (0.5 ** (3 - i)) * r for i, r in enumerate([2.0, 0.5, 2.0], 1))
+    assert abs(est_a.Q[0] - 1.375) < 1e-12 and abs(unrolled - 1.375) < 1e-12
+
+    # Bonus: Exact ETC at T=100, m=5 == 11.71
+    assert abs(exact_etc_regret(env, 100, 5) - 11.71) < 0.01
+    print("Verified! All 5 bandit assertions and exact ETC regret pass.")</code></pre>
+        </div>
+
+        <h3>6 Graduate Concept Checks (Lecture 3 · Review Q1–Q4 &amp; Drift Trade-Offs)</h3>
+        <div class="viva-list">
+          <details class="viva-card">
+            <summary><strong>Check 1 (Lecture 3 Q1):</strong> What are the 3 ingredients of a $k$-armed bandit, and why is it a special case of an MDP with $|\mathcal{S}| = 1$?</summary>
+            <div class="viva-answer">
+              A $k$-armed bandit consists of (1) a finite set of $k$ actions (arms), (2) an unknown reward distribution for each arm with expected value $q_*(a) = \mathbb{E}[R_t \mid A_t = a]$, and (3) a time horizon $T$. Because there is only one state ($|\mathcal{S}| = 1$), actions never change the state—isolating trial-and-error learning from long-term state transitions.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 2 (Lecture 3 Q2):</strong> Why is expected regret $L_T$ defined using the true expected value $q_*(A_t)$ instead of the realized random reward $R_t$?</summary>
+            <div class="viva-answer">
+              Regret grades the <em>quality of the agent's decision</em>, not whether the agent got lucky on a single coin flip. If you fly <code>Hill</code> ($\Delta = 0.50$) and happen to land a lucky `+2`, you still made a suboptimal choice worth `0.50` in expected regret.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 3 (Lecture 3 Q3):</strong> Over 100 mornings in Drone Town, suppose a policy flies <code>River = 10</code>, <code>Market = 70</code>, <code>Hill = 5</code>, <code>Highway = 15</code>. Compute its exact expected regret $L_{100}$ by hand.</summary>
+            <div class="viva-answer">
+              Multiply each arm's count by its gap $\Delta = [0.20,\; 0.00,\; 0.50,\; 0.10]$:
+              $$L_{100} = 10(0.20) + 70(0.00) + 5(0.50) + 15(0.10) = 2.00 + 0 + 2.50 + 1.50 = \mathbf{6.00}$$
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 4 (Lecture 3 Q4):</strong> Why does step size $1/N$ completely wipe out the initial guess $Q_1$ on pull #1, whereas constant $\alpha \in (0, 1)$ keeps $(1-\alpha)^n Q_1$?</summary>
+            <div class="viva-answer">
+              With $1/N$, on pull #1 ($N=1$) the update is $Q_2 = Q_1 + \frac{1}{1}(R_1 - Q_1) = R_1$, giving weight `0` to $Q_1$. With constant $\alpha &lt; 1$, every update multiplies everything already in the estimate by $(1 - \alpha) &gt; 0$, so after $n$ pulls $Q_1$ still carries weight $(1 - \alpha)^n &gt; 0$.
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 5:</strong> Explain why Explore-Then-Commit regret forms a U-shaped curve as $m$ varies from `1` to `25` at $T = 100$.</summary>
+            <div class="viva-answer">
+              Total regret is <code>Explore cost + Commit cost</code>. For tiny $m$ (`m=1`), explore cost is cheap (`0.80`), but noisy 1-sample averages frequently commit to the wrong route for the remaining 96 mornings (`14.76` total). For huge $m$ (`m=25`), you spend all 100 mornings exploring (`20.00`). The sweet spot sits in the middle (`m=5 → 11.71`).
+            </div>
+          </details>
+
+          <details class="viva-card">
+            <summary><strong>Check 6:</strong> Verify that the 5 sample weights plus initial-guess weight for constant $\alpha = 0.2$ sum to exactly `1.0000`.</summary>
+            <div class="viva-answer">
+              Sample weights: $0.2000 + 0.1600 + 0.1280 + 0.1024 + 0.08192 = 0.67232$. Initial-guess weight: $(1 - 0.2)^5 = 0.8^5 = 0.32768$. Sum $= 0.67232 + 0.32768 = \mathbf{1.00000}\;\checkmark$!
+            </div>
+          </details>
+        </div>
+
+        <div class="callout intuition-bridge" style="margin-top:1.5rem;">
+          <div class="callout-title">🚀 What's Next?</div>
+          <p>
+            Now that our drone has a cheap $O(1)$-memory notebook $Q_t(a)$ and a clear regret yardstick $L_T$, we are ready for the finale of Unit 1.5: <strong>Lesson 1.5.4 (Exploration Strategies &amp; The MDP Bridge)</strong>—putting Greedy, $\varepsilon$-Greedy, Decaying $\varepsilon$, Softmax (Boltzmann), and UCB head-to-head on our exact 8-morning notebook!
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>CAI601C · Unit 1.5 · Lesson 1.5.3 — The k-Armed Bandit, Regret &amp; Incremental Estimates · Jafar's Deep Notes</span>
+    <a href="index.html">← Back to DRL Unit 1.5 Hub</a>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const REWARDS = [2.0, 0.5, 0.0];
+      const ROUTES = [
+        { name: 'River',   probs: [0.40, 0.40, 0.20], q: 1.00, gap: 0.20 },
+        { name: 'Market',  probs: [0.50, 0.40, 0.10], q: 1.20, gap: 0.00 },
+        { name: 'Hill',    probs: [0.20, 0.60, 0.20], q: 0.70, gap: 0.50 },
+        { name: 'Highway', probs: [0.55, 0.00, 0.45], q: 1.10, gap: 0.10 }
+      ];
+
+      function sampleArm(idx) {
+        const u = Math.random();
+        let acc = 0;
+        for (let i = 0; i < 3; i++) {
+          acc += ROUTES[idx].probs[i];
+          if (u <= acc) return REWARDS[i];
+        }
+        return 0.0;
+      }
+
+      // --- Tab Switching ---
+      document.querySelectorAll('[data-ktab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-ktab');
+          document.querySelectorAll('[data-ktab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.getElementById('kpane-blind').classList.toggle('active', t === 'blind');
+          document.getElementById('kpane-etc').classList.toggle('active', t === 'etc');
+        });
+      });
+
+      // --- Tab 1: Be the Drone ---
+      let N = [0, 0, 0, 0];
+      let Q = [0, 0, 0, 0];
+      let hist = [[], [], [], []];
+      let lastArm = -1;
+      let lastR = null;
+      let totalReward = 0;
+      let totalRegret = 0;
+      let revealed = false;
+
+      const routeGrid = document.getElementById('routeGrid');
+      const blindMetrics = document.getElementById('blindMetrics');
+      const sparkTitle = document.getElementById('sparkTitle');
+      const sparkCanvas = document.getElementById('sparkCanvas');
+
+      function flyArm(idx) {
+        const r = sampleArm(idx);
+        N[idx] += 1;
+        Q[idx] += (r - Q[idx]) / N[idx];
+        hist[idx].push(Q[idx]);
+        totalReward += r;
+        totalRegret += ROUTES[idx].gap;
+        lastArm = idx;
+        lastR = r;
+        renderBlind();
+      }
+
+      function drawSparkline() {
+        const ctx = sparkCanvas.getContext('2d');
+        const W = sparkCanvas.width, H = sparkCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const padL = 42, padR = 18, padT = 16, padB = 26;
+        const pW = W - padL - padR, pH = H - padT - padB;
+
+        // Horizontal grid at 0, 1, 2
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#475569';
+        ctx.font = '10.5px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        [0, 1, 2].forEach((val) => {
+          const y = padT + (1 - val / 2.0) * pH;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.fillText(val.toFixed(1), padL - 6, y + 4);
+        });
+
+        if (lastArm < 0 || hist[lastArm].length === 0) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Click any route button above to watch its running average Q_t(a) settle!', W / 2, H / 2);
+          return;
+        }
+
+        const arr = hist[lastArm];
+        sparkTitle.textContent = 'Running Sample Average Q_t(' + ROUTES[lastArm].name + ') across ' + arr.length + ' flights';
+
+        // If revealed, draw dashed true q_*
+        if (revealed) {
+          const ty = padT + (1 - ROUTES[lastArm].q / 2.0) * pH;
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#0d9488';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(padL, ty); ctx.lineTo(W - padR, ty); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#0f766e';
+          ctx.textAlign = 'right';
+          ctx.fillText('true q*=' + ROUTES[lastArm].q.toFixed(2), W - padR, ty - 5);
+        }
+
+        // Draw running average polyline
+        ctx.strokeStyle = '#7c3aed';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        arr.forEach((v, i) => {
+          const x = arr.length === 1 ? padL + pW / 2 : padL + (i / (arr.length - 1)) * pW;
+          const y = padT + (1 - v / 2.0) * pH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Dots
+        ctx.fillStyle = '#7c3aed';
+        arr.forEach((v, i) => {
+          const x = arr.length === 1 ? padL + pW / 2 : padL + (i / (arr.length - 1)) * pW;
+          const y = padT + (1 - v / 2.0) * pH;
+          ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      function renderBlind() {
+        const totalPulls = N[0] + N[1] + N[2] + N[3];
+        routeGrid.innerHTML = ROUTES.map((rt, i) =>
+          '<button type="button" class="route-btn" data-arm="' + i + '">' +
+          '<span class="route-name">' + rt.name + (revealed && i === 1 ? ' ★' : '') + '</span>' +
+          '<span class="route-meta">Pulls: ' + N[i] + ' · Q = ' + (N[i] ? Q[i].toFixed(2) : '—') + '</span>' +
+          (revealed ? '<span class="route-truth">True q* = ' + rt.q.toFixed(2) + ' (Δ=' + rt.gap.toFixed(2) + ')</span>' : '') +
+          '</button>'
+        ).join('');
+
+        routeGrid.querySelectorAll('[data-arm]').forEach((b) => {
+          b.addEventListener('click', () => flyArm(parseInt(b.getAttribute('data-arm'), 10)));
+        });
+
+        blindMetrics.innerHTML =
+          '<span><strong>Deliveries:</strong> ' + totalPulls + '</span>' +
+          '<span><strong>Total Reward:</strong> ' + totalReward.toFixed(1) + '</span>' +
+          '<span><strong>Last:</strong> ' + (lastArm >= 0 ? ROUTES[lastArm].name + ' → +' + lastR.toFixed(1) : 'none') + '</span>' +
+          '<span><strong>True Regret L_T:</strong> ' + (revealed ? '<span style="color:#dc2626;font-weight:800;">' + totalRegret.toFixed(2) + '</span>' : 'hidden (click Reveal)') + '</span>';
+
+        drawSparkline();
+      }
+
+      document.getElementById('btnQuick10').addEventListener('click', () => {
+        for (let s = 0; s < 10; s++) {
+          let best = 0;
+          for (let i = 1; i < 4; i++) {
+            const vi = N[i] === 0 ? 1e9 : Q[i];
+            const vb = N[best] === 0 ? 1e9 : Q[best];
+            if (vi > vb) best = i;
+          }
+          flyArm(best);
+        }
+      });
+
+      document.getElementById('btnReveal').addEventListener('click', () => {
+        revealed = !revealed;
+        document.getElementById('btnReveal').textContent = revealed ? '🙈 Hide True q_*' : '👁️ Reveal Hidden q_* & Regret';
+        renderBlind();
+      });
+
+      document.getElementById('btnResetBandit').addEventListener('click', () => {
+        N = [0, 0, 0, 0]; Q = [0, 0, 0, 0]; hist = [[], [], [], []];
+        lastArm = -1; lastR = null; totalReward = 0; totalRegret = 0;
+        renderBlind();
+      });
+
+      // --- Tab 2A: Exact Explore-Then-Commit ---
+      const etcCache = {};
+      function computeExactETC(T, m) {
+        const key = T + ':' + m;
+        if (etcCache[key]) return etcCache[key];
+        const vals = [4, 1, 0];
+        const dists = ROUTES.map((rt) => {
+          let d = { 0: 1.0 };
+          for (let step = 0; step < m; step++) {
+            const nxt = {};
+            Object.keys(d).forEach((k) => {
+              const s = parseInt(k, 10), ps = d[k];
+              for (let j = 0; j < 3; j++) {
+                const pv = rt.probs[j];
+                if (pv > 0) nxt[s + vals[j]] = (nxt[s + vals[j]] || 0) + ps * pv;
+              }
+            });
+            d = nxt;
+          }
+          return d;
+        });
+
+        const winP = [0, 0, 0, 0];
+        const items = dists.map((d) => Object.keys(d).map((k) => [parseInt(k, 10), d[k]]));
+        for (let i = 0; i < 4; i++) {
+          const others = [0, 1, 2, 3].filter((j) => j !== i);
+          items[i].forEach(([s, pi]) => {
+            let dp = [1, 0, 0, 0];
+            others.forEach((j) => {
+              let pLess = 0;
+              items[j].forEach(([sj, pj]) => { if (sj < s) pLess += pj; });
+              const pEq = dists[j][s] || 0;
+              const ndp = [0, 0, 0, 0];
+              for (let c = 0; c < 4; c++) {
+                if (dp[c] === 0) continue;
+                ndp[c] += dp[c] * pLess;
+                if (c + 1 < 4) ndp[c + 1] += dp[c] * pEq;
+              }
+              dp = ndp;
+            });
+            let share = 0;
+            for (let c = 0; c < 4; c++) share += dp[c] / (c + 1);
+            winP[i] += pi * share;
+          });
+        }
+        const exploreCost = m * (0.2 + 0 + 0.5 + 0.1);
+        const commitCost = Math.max(0, T - 4 * m) * ROUTES.reduce((acc, rt, i) => acc + winP[i] * rt.gap, 0);
+        const res = { total: exploreCost + commitCost, exploreCost, commitCost, winP };
+        etcCache[key] = res;
+        return res;
+      }
+
+      const etcT = document.getElementById('etcT');
+      const etcMSlide = document.getElementById('etcMSlide');
+      const etcMLbl = document.getElementById('etcMLbl');
+      const etcCanvas = document.getElementById('etcCanvas');
+      const etcStats = document.getElementById('etcStats');
+
+      function renderETC() {
+        const T = parseInt(etcT.value, 10);
+        const maxM = Math.min(35, Math.floor(T / 4));
+        etcMSlide.max = String(maxM);
+        if (parseInt(etcMSlide.value, 10) > maxM) etcMSlide.value = String(maxM);
+        const m = parseInt(etcMSlide.value, 10);
+        etcMLbl.textContent = String(m);
+
+        const pts = [];
+        let bestM = 1, bestVal = Infinity;
+        for (let k = 1; k <= maxM; k++) {
+          const r = computeExactETC(T, k);
+          pts.push({ m: k, val: r.total });
+          if (r.total < bestVal) { bestVal = r.total; bestM = k; }
+        }
+        const cur = computeExactETC(T, m);
+
+        // Draw U-curve
+        const ctx = etcCanvas.getContext('2d');
+        const W = etcCanvas.width, H = etcCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const padL = 44, padR = 16, padT = 18, padB = 28;
+        const pW = W - padL - padR, pH = H - padT - padB;
+        const maxY = Math.max.apply(null, pts.map((p) => p.val)) * 1.1;
+        const minY = Math.min.apply(null, pts.map((p) => p.val)) * 0.85;
+        const spanY = (maxY - minY) || 1;
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const x = pts.length === 1 ? padL + pW / 2 : padL + (idx / (pts.length - 1)) * pW;
+          const y = padT + (1 - (p.val - minY) / spanY) * pH;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Mark best m* (Teal) and selected m (Orange)
+        const bx = pts.length === 1 ? padL + pW / 2 : padL + ((bestM - 1) / (pts.length - 1)) * pW;
+        const by = padT + (1 - (bestVal - minY) / spanY) * pH;
+        ctx.fillStyle = '#0d9488';
+        ctx.beginPath(); ctx.arc(bx, by, 5, 0, Math.PI * 2); ctx.fill();
+
+        const cx = pts.length === 1 ? padL + pW / 2 : padL + ((m - 1) / (pts.length - 1)) * pW;
+        const cy = padT + (1 - (cur.total - minY) / spanY) * pH;
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('m (trials/route: 1 → ' + maxM + ')', padL + pW / 2, H - 8);
+        ctx.textAlign = 'right';
+        ctx.fillText(maxY.toFixed(0), padL - 5, padT + 8);
+        ctx.fillText(minY.toFixed(0), padL - 5, H - padB);
+
+        etcStats.innerHTML =
+          '<strong>Exact ETC Regret (T=' + T + ', m=' + m + '):</strong><br/>' +
+          'Explore cost: ' + cur.exploreCost.toFixed(2) + ' (' + (4 * m) + ' trials)<br/>' +
+          'Commit cost:  ' + cur.commitCost.toFixed(2) + ' (' + (T - 4 * m) + ' pulls)<br/>' +
+          '<strong style="color:#dc2626;">Total L_T = ' + cur.total.toFixed(2) + '</strong> (best m*=' + bestM + ' → ' + bestVal.toFixed(2) + ')<br/>' +
+          '<strong>Commit Probabilities:</strong><br/>' +
+          'Market ' + (100 * cur.winP[1]).toFixed(1) + '% · Highway ' + (100 * cur.winP[3]).toFixed(1) + '%<br/>' +
+          'River  ' + (100 * cur.winP[0]).toFixed(1) + '% · Hill    ' + (100 * cur.winP[2]).toFixed(1) + '%';
+      }
+
+      etcT.addEventListener('change', renderETC);
+      etcMSlide.addEventListener('input', renderETC);
+
+      // --- Tab 2B: Non-Stationary Drift Simulator ---
+      let driftRewards = [];
+      const alphaSlide = document.getElementById('alphaSlide');
+      const alphaLbl = document.getElementById('alphaLbl');
+      const driftCanvas = document.getElementById('driftCanvas');
+
+      function genDriftRewards() {
+        driftRewards = [];
+        for (let t = 0; t < 120; t++) {
+          const u = Math.random();
+          if (t < 50) {
+            // Market before roadworks: q* = 1.20 ([0.5, 0.4, 0.1])
+            driftRewards.push(u < 0.5 ? 2.0 : u < 0.9 ? 0.5 : 0.0);
+          } else {
+            // Market after roadworks: q* = 0.50 ([0.15, 0.40, 0.45] -> 0.30 + 0.20 = 0.50)
+            driftRewards.push(u < 0.15 ? 2.0 : u < 0.55 ? 0.5 : 0.0);
+          }
+        }
+      }
+
+      function renderDrift() {
+        const alpha = parseFloat(alphaSlide.value);
+        alphaLbl.textContent = alpha.toFixed(2);
+        const qMean = [], qAlpha = [];
+        let mEst = 0, aEst = 0;
+        for (let t = 0; t < driftRewards.length; t++) {
+          const r = driftRewards[t];
+          mEst += (r - mEst) / (t + 1);
+          aEst += alpha * (r - aEst);
+          qMean.push(mEst);
+          qAlpha.push(aEst);
+        }
+
+        const ctx = driftCanvas.getContext('2d');
+        const W = driftCanvas.width, H = driftCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const padL = 42, padR = 16, padT = 16, padB = 26;
+        const pW = W - padL - padR, pH = H - padT - padB;
+        const toX = (t) => padL + (t / 119) * pW;
+        const toY = (v) => padT + (1 - v / 1.8) * pH;
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        [0, 0.5, 1.0, 1.5].forEach((v) => {
+          ctx.beginPath(); ctx.moveTo(padL, toY(v)); ctx.lineTo(W - padR, toY(v)); ctx.stroke();
+          ctx.fillStyle = '#475569'; ctx.font = '10px JetBrains Mono, monospace'; ctx.textAlign = 'right';
+          ctx.fillText(v.toFixed(1), padL - 6, toY(v) + 4);
+        });
+
+        // True step function
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(toX(0), toY(1.2));
+        ctx.lineTo(toX(49), toY(1.2));
+        ctx.lineTo(toX(50), toY(0.5));
+        ctx.lineTo(toX(119), toY(0.5));
+        ctx.stroke();
+        ctx.restore();
+
+        // 1/n line (Coral Red)
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        qMean.forEach((v, t) => { if (t === 0) ctx.moveTo(toX(t), toY(v)); else ctx.lineTo(toX(t), toY(v)); });
+        ctx.stroke();
+
+        // Constant alpha line (Teal)
+        ctx.strokeStyle = '#0d9488';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        qAlpha.forEach((v, t) => { if (t === 0) ctx.moveTo(toX(t), toY(v)); else ctx.lineTo(toX(t), toY(v)); });
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Morning 50: Roadworks Hit!', toX(50), H - 8);
+      }
+
+      alphaSlide.addEventListener('input', renderDrift);
+      document.getElementById('btnResampleDrift').addEventListener('click', () => { genDriftRewards(); renderDrift(); });
+
+      genDriftRewards();
+      renderBlind();
+      renderETC();
+      renderDrift();
+    })();
+  </script>
+</body>
+</html>
