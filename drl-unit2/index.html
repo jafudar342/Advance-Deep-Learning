@@ -50,12 +50,15 @@
 
     <header class="hub-header">
       <div class="hub-header-copy">
-        <span class="eyebrow-pill">CAI601C · Unit 02 · 9 Hours · 0 / 3 Lessons Live</span>
+        <span class="eyebrow-pill">CAI601C · Unit 02 · 6 / 6 Chapters Live — Complete</span>
         <div style="display:flex;align-items:baseline;flex-wrap:wrap;">
           <span class="unit-numeral hero-numeral">02</span>
           <h1>MDPs, Bellman Equations &amp; Dynamic Programming</h1>
         </div>
-        <p>Formalizing sequential environments as Markov Decision Processes, deriving Bellman expectation and optimality equations, and solving exact MDPs with Policy &amp; Value Iteration.</p>
+        <p>Complete 6-chapter interactive workbook featuring the delivery drone walkthrough, chai-stall practice world, playable Bellman &amp; Gridworld widgets, exam formula sheet, 2 mock papers, and shuffled quizzes.</p>
+        <div style="margin-top:1rem;display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;">
+          <a class="hub-pill-link" href="workbook.html#home" style="background:linear-gradient(135deg,var(--unit-from),var(--unit-to));color:#ffffff;border-color:transparent;font-weight:700;padding:0.55rem 1.15rem;">Open Full Interactive Workbook →</a>
+        </div>
       </div>
       <div class="hub-nav-pills">
         <a class="hub-pill-link" href="../drl.html">← All DRL units</a>
@@ -64,51 +67,96 @@
       </div>
     </header>
 
-    <section class="chapter-list-grid" aria-label="DRL Unit 02 Lessons">
-      <article class="unit-chapter-card is-planned">
+    <section class="chapter-list-grid" aria-label="DRL Unit 02 Interactive Workbook Chapters">
+      <a class="unit-chapter-card is-live" href="workbook.html#ch0">
         <div>
           <div class="unit-chapter-top">
-            <span class="ch-num-badge">LESSON 2.1</span>
-            <span class="status-pill planned">Planned</span>
+            <span class="ch-num-badge">CH 0</span>
+            <span class="status-pill live">● Live</span>
           </div>
-          <h3>MDPs, Policies &amp; Value Functions</h3>
-          <p>The Markov property, transition dynamics $p(s', r \mid s, a)$, discount factor $\gamma$, stochastic vs. deterministic policies $\pi$, and state/action values $V^\pi(s), Q^\pi(s,a)$.</p>
+          <h3>The Maths You Need, and Nothing More</h3>
+          <p>Zero-assumption mathematical warm-up covering set notation, conditional probability, expectation, geometric series, linear systems, and Big-O complexity.</p>
         </div>
         <div>
-          <div class="tag-row"><span class="topic-tag">Slow-Tutor</span><span class="topic-tag">MDP Tuple</span><span class="topic-tag">V^π &amp; Q^π</span></div>
-          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for Slow-Tutor release</span>
+          <div class="tag-row"><span class="topic-tag">Symbols &amp; Sets</span><span class="topic-tag">Probability &amp; Expectation</span><span class="topic-tag">Series, Matrices &amp; Big-O</span></div>
+          <span class="portal-cta">Open Chapter 0 →</span>
         </div>
-      </article>
+      </a>
 
-      <article class="unit-chapter-card is-planned">
+      <a class="unit-chapter-card is-live" href="workbook.html#ch1">
         <div>
           <div class="unit-chapter-top">
-            <span class="ch-num-badge">LESSON 2.2</span>
-            <span class="status-pill planned">Planned</span>
+            <span class="ch-num-badge">CH 1</span>
+            <span class="status-pill live">● Live</span>
           </div>
-          <h3>Bellman Expectation &amp; Optimality Equations</h3>
-          <p>Backup diagrams, recursive Bellman expectation equations for $V^\pi$ and $Q^\pi$, nonlinear Bellman optimality equations for $V^*$ and $Q^*$, and contraction intuition.</p>
+          <h3>MDPs: The World, the Player &amp; the Score</h3>
+          <p>Formalizing the delivery drone as a Markov Decision Process: states, actions, transition kernels, the Markov property, policies $\pi$, and discounted returns $G_t$.</p>
         </div>
         <div>
-          <div class="tag-row"><span class="topic-tag">Slow-Tutor</span><span class="topic-tag">Bellman Backup</span><span class="topic-tag">V* &amp; Q*</span></div>
-          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for Slow-Tutor release</span>
+          <div class="tag-row"><span class="topic-tag">Agent–Env Loop</span><span class="topic-tag">Markov Property</span><span class="topic-tag">Policy π &amp; Return Gₜ</span></div>
+          <span class="portal-cta">Open Chapter 1 →</span>
         </div>
-      </article>
+      </a>
 
-      <article class="unit-chapter-card is-planned">
+      <a class="unit-chapter-card is-live" href="workbook.html#ch2">
         <div>
           <div class="unit-chapter-top">
-            <span class="ch-num-badge">LESSON 2.3</span>
-            <span class="status-pill planned">Planned</span>
+            <span class="ch-num-badge">CH 2</span>
+            <span class="status-pill live">● Live</span>
           </div>
-          <h3>Dynamic Programming (Policy &amp; Value Iteration)</h3>
-          <p>Iterative Policy Evaluation, Policy Improvement Theorem, Policy Iteration vs. Value Iteration on Gridworld, and Generalized Policy Iteration (GPI).</p>
+          <h3>Value Functions &amp; The Bellman Equations</h3>
+          <p>State-value $V(s)$ and action-value $Q(s,a)$ functions, full step-by-step Bellman expectation derivations, exact matrix inversion $(I - \gamma P)^{-1} r$, and Bellman optimality.</p>
         </div>
         <div>
-          <div class="tag-row"><span class="topic-tag">Slow-Tutor</span><span class="topic-tag">Policy &amp; Value Iter</span><span class="topic-tag">Gridworld Sim</span></div>
-          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-muted);">Queued for Slow-Tutor release</span>
+          <div class="tag-row"><span class="topic-tag">V(s) &amp; Q(s,a)</span><span class="topic-tag">Full Bellman Derivation</span><span class="topic-tag">Matrix Solution &amp; Optimality</span></div>
+          <span class="portal-cta">Open Chapter 2 →</span>
         </div>
-      </article>
+      </a>
+
+      <a class="unit-chapter-card is-live" href="workbook.html#ch3">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 3</span>
+            <span class="status-pill live">● Live</span>
+          </div>
+          <h3>Dynamic Programming &amp; Policy Evaluation</h3>
+          <p>Iterative Policy Evaluation, Bellman contraction and Banach fixed-point convergence, synchronous vs. in-place sweeps, and vectorized Gridworld evaluation.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Contraction &amp; Banach</span><span class="topic-tag">Sync vs In-Place Sweeps</span><span class="topic-tag">Vectorized Gridworld</span></div>
+          <span class="portal-cta">Open Chapter 3 →</span>
+        </div>
+      </a>
+
+      <a class="unit-chapter-card is-live" href="workbook.html#ch4">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 4</span>
+            <span class="status-pill live">● Live</span>
+          </div>
+          <h3>Policy Improvement &amp; Policy Iteration</h3>
+          <p>Greedy one-step lookahead, the Policy Improvement Theorem, alternating evaluation and improvement until convergence, and the chai-stall MDP solved by hand.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">One-Step Lookahead</span><span class="topic-tag">Improvement Theorem</span><span class="topic-tag">Chai Stall Solved by Hand</span></div>
+          <span class="portal-cta">Open Chapter 4 →</span>
+        </div>
+      </a>
+
+      <a class="unit-chapter-card is-live" href="workbook.html#ch5">
+        <div>
+          <div class="unit-chapter-top">
+            <span class="ch-num-badge">CH 5</span>
+            <span class="status-pill live">● Live</span>
+          </div>
+          <h3>Value Iteration, GPI &amp; Limits of DP</h3>
+          <p>Truncating evaluation to a single Bellman optimality backup, contraction error bounds, Generalized Policy Iteration (GPI), curse of dimensionality, formula sheet &amp; 2 mock papers.</p>
+        </div>
+        <div>
+          <div class="tag-row"><span class="topic-tag">Error Bounds &amp; GPI</span><span class="topic-tag">Limits of DP</span><span class="topic-tag">Formula Sheet &amp; 2 Mock Papers</span></div>
+          <span class="portal-cta">Open Chapter 5 →</span>
+        </div>
+      </a>
     </section>
   </main>
 
