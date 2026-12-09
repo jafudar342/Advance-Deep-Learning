@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Jafar's Deep Notes — Per-User Reading Bookmarks & Sticky Notes (Supabase)
+   Jafar's Deep Notes — Bookmarks Manager & Sticky Notes (Supabase Sync)
    Reuses the single authenticated Supabase client exposed by auth-gate.js
    via window.__JDN_AUTH__ and listens for jdn:auth-ready / jdn:auth-cleared.
    ========================================================================== */
@@ -18,11 +18,16 @@
     client: null,
     user: null,
     pagePath: '',
+    rootPrefix: './',
     isHome: false,
     isStudyPage: false,
-    bookmark: null,
+    allBookmarks: [],
+    pageBookmarks: [],
     notes: [],
     drawerOpen: false,
+    activeTab: 'bookmarks',
+    bookmarkFilter: '',
+    handledBmParam: false,
     saveTimers: {}
   };
 
@@ -34,6 +39,16 @@
       p += 'index.html';
     }
     return p;
+  }
+
+  function computeRootPrefix(pagePath) {
+    var attr = document.body ? document.body.getAttribute('data-root') : '';
+    if (attr) return attr;
+    var depth = Math.max(0, pagePath.split('/').length - 1);
+    if (depth === 0) return './';
+    var out = '';
+    for (var i = 0; i < depth; i++) out += '../';
+    return out;
   }
 
   function detectPageKind(pagePath) {
@@ -106,12 +121,12 @@
     for (var i = 0; i < nodes.length; i++) {
       var h = nodes[i];
       if (!isElementVisible(h)) continue;
-      if (h.closest('#' + DRAWER_ID) || h.closest('#' + RESUME_ID)) continue;
+      if (h.closest('#' + DRAWER_ID) || h.closest('#' + RESUME_ID) || h.closest('#' + CONTINUE_ID)) continue;
 
       var targetId = h.id || '';
       if (!targetId) {
         var sec = h.closest('section[id], div[id], article[id]');
-        if (sec && sec.id && sec.id !== DRAWER_ID && sec.id !== RESUME_ID) {
+        if (sec && sec.id && sec.id !== DRAWER_ID && sec.id !== RESUME_ID && sec.id !== CONTINUE_ID) {
           targetId = sec.id;
         }
       }
@@ -139,9 +154,20 @@
     };
   }
 
+  function buildBookmarkHref(row) {
+    var targetPath = (row && row.page_path) ? row.page_path : 'index.html';
+    var href = state.rootPrefix + targetPath;
+    if (row && row.id) {
+      href += '?bm=' + encodeURIComponent(String(row.id));
+    }
+    if (row && row.heading_id && /^[A-Za-z0-9_\-:]+$/.test(row.heading_id)) {
+      href += '#' + row.heading_id;
+    }
+    return href;
+  }
+
   function jumpToTarget(headingId, scrollPct) {
     if (headingId) {
-      // Handle DRL Unit 02 Workbook hash chapters cleanly if present
       if (
         document.documentElement.classList.contains('jdn-workbook') &&
         /^ch\d+$/i.test(headingId) &&
@@ -193,9 +219,8 @@
     var style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = [
-      /* Theme-aware tokens for Study Tools */
       ':root {',
-      '  --st-surface: rgba(15, 23, 42, 0.94);',
+      '  --st-surface: rgba(15, 23, 42, 0.95);',
       '  --st-surface-2: rgba(30, 41, 59, 0.88);',
       '  --st-ink: #eef2ff;',
       '  --st-muted: #94a3b8;',
@@ -241,8 +266,8 @@
       /* Floating bottom-right study toolbar */
       '#' + BAR_ID + ' {',
       '  position: fixed; right: 18px; bottom: 18px; z-index: 970;',
-      '  display: inline-flex; align-items: center; gap: 6px;',
-      '  padding: 6px; border-radius: var(--st-radius);',
+      '  display: inline-flex; align-items: center; gap: 5px;',
+      '  padding: 5px; border-radius: var(--st-radius);',
       '  background: var(--st-surface); color: var(--st-ink);',
       '  border: 1px solid var(--st-border); box-shadow: var(--st-shadow);',
       '  backdrop-filter: blur(14px);',
@@ -252,23 +277,26 @@
       '#' + BAR_ID + ' .jdn-st-btn {',
       '  appearance: none; border: 1px solid transparent; background: transparent; color: var(--st-ink);',
       '  display: inline-flex; align-items: center; gap: 6px;',
-      '  padding: 7px 11px; border-radius: calc(var(--st-radius) - 4px);',
-      '  font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;',
+      '  padding: 7px 10px; border-radius: calc(var(--st-radius) - 4px);',
+      '  font: inherit; font-size: 0.79rem; font-weight: 600; cursor: pointer;',
       '  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;',
       '  white-space: nowrap;',
       '}',
       '#' + BAR_ID + ' .jdn-st-btn:hover { background: var(--st-surface-2); border-color: var(--st-border); }',
-      '#' + BAR_ID + ' .jdn-st-btn.is-saved { border-color: var(--st-accent); }',
+      '#' + BAR_ID + ' .jdn-st-btn.is-accent {',
+      '  background: var(--st-accent); color: var(--st-accent-ink); border-color: transparent; font-weight: 700;',
+      '}',
+      '#' + BAR_ID + ' .jdn-st-btn.is-accent:hover { opacity: 0.92; background: var(--st-accent); }',
       '#' + BAR_ID + ' .jdn-st-badge {',
       '  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;',
       '  display: inline-flex; align-items: center; justify-content: center;',
       '  font-size: 0.7rem; font-weight: 700;',
       '  background: var(--st-accent); color: var(--st-accent-ink);',
       '}',
-      '@media (max-width: 540px) {',
-      '  #' + BAR_ID + ' { right: 10px; bottom: 10px; padding: 5px; gap: 4px; }',
+      '@media (max-width: 580px) {',
+      '  #' + BAR_ID + ' { right: 10px; bottom: 10px; padding: 4px; gap: 3px; max-width: calc(100vw - 20px); }',
       '  [data-theme="mw"] #' + BAR_ID + ' { bottom: 60px; }',
-      '  #' + BAR_ID + ' .jdn-st-btn { padding: 6px 9px; font-size: 0.76rem; }',
+      '  #' + BAR_ID + ' .jdn-st-btn { padding: 6px 8px; font-size: 0.74rem; gap: 4px; }',
       '}',
 
       /* Resume bar */
@@ -338,7 +366,7 @@
       '}',
       '#' + CONTINUE_ID + ' .jdn-cont-rm:hover { color: #ef4444; background: rgba(239, 68, 68, 0.12); }',
 
-      /* Sticky Notes Slide-Over Drawer */
+      /* Unified 2-Tab Study Drawer */
       '#' + BACKDROP_ID + ' {',
       '  position: fixed; inset: 0; z-index: 1040; background: rgba(2, 6, 23, 0.45);',
       '  opacity: 0; pointer-events: none; transition: opacity 0.2s ease;',
@@ -346,35 +374,93 @@
       '#' + BACKDROP_ID + '.is-open { opacity: 1; pointer-events: auto; }',
       '#' + DRAWER_ID + ' {',
       '  position: fixed; top: 0; right: 0; bottom: 0; z-index: 1050;',
-      '  width: 370px; max-width: 94vw; display: flex; flex-direction: column;',
+      '  width: 390px; max-width: 94vw; display: flex; flex-direction: column;',
       '  background: var(--st-surface); color: var(--st-ink);',
       '  border-left: 1px solid var(--st-border); box-shadow: var(--st-shadow);',
       '  transform: translateX(105%); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);',
       '  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
       '}',
       '#' + DRAWER_ID + '.is-open { transform: translateX(0); }',
-      '#' + DRAWER_ID + ' .jdn-nd-head {',
+      '#' + DRAWER_ID + ' .jdn-nd-top {',
       '  display: flex; align-items: center; justify-content: space-between; gap: 8px;',
-      '  padding: 15px 16px; border-bottom: 1px solid var(--st-border);',
+      '  padding: 12px 14px; border-bottom: 1px solid var(--st-border);',
       '}',
-      '#' + DRAWER_ID + ' .jdn-nd-title { margin: 0; font-size: 0.96rem; font-weight: 700; }',
-      '#' + DRAWER_ID + ' .jdn-nd-head-actions { display: inline-flex; align-items: center; gap: 6px; }',
-      '#' + DRAWER_ID + ' .jdn-nd-new {',
-      '  appearance: none; border: 0; border-radius: 8px; padding: 6px 11px;',
+      '#' + DRAWER_ID + ' .jdn-nd-tabs {',
+      '  display: inline-flex; align-items: center; gap: 4px; padding: 3px;',
+      '  border-radius: 10px; background: var(--st-surface-2); border: 1px solid var(--st-border);',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-nd-tab {',
+      '  appearance: none; border: 0; background: transparent; color: var(--st-muted);',
+      '  padding: 6px 10px; border-radius: 7px; font: inherit; font-size: 0.78rem; font-weight: 700;',
+      '  cursor: pointer; transition: all 0.14s ease;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-nd-tab.is-active {',
       '  background: var(--st-accent); color: var(--st-accent-ink);',
-      '  font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer;',
       '}',
       '#' + DRAWER_ID + ' .jdn-nd-close {',
       '  appearance: none; border: 1px solid var(--st-border); background: transparent; color: var(--st-ink);',
-      '  width: 30px; height: 30px; border-radius: 8px; font-size: 1rem; cursor: pointer;',
+      '  width: 30px; height: 30px; border-radius: 8px; font-size: 1rem; cursor: pointer; flex-shrink: 0;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-nd-subbar {',
+      '  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;',
+      '  padding: 10px 14px; border-bottom: 1px solid var(--st-border); font-size: 0.78rem; color: var(--st-muted);',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-nd-search {',
+      '  width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px;',
+      '  border: 1px solid var(--st-border); background: var(--st-surface-2); color: var(--st-ink);',
+      '  font: inherit; font-size: 0.8rem; outline: none;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-nd-search:focus { border-color: var(--st-accent); }',
+      '#' + DRAWER_ID + ' .jdn-nd-new {',
+      '  appearance: none; border: 0; border-radius: 8px; padding: 6px 11px;',
+      '  background: var(--st-accent); color: var(--st-accent-ink);',
+      '  font: inherit; font-size: 0.77rem; font-weight: 700; cursor: pointer;',
       '}',
       '#' + DRAWER_ID + ' .jdn-nd-body {',
-      '  flex: 1 1 auto; overflow-y: auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px;',
+      '  flex: 1 1 auto; overflow-y: auto; padding: 12px 14px 24px; display: flex; flex-direction: column; gap: 10px;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-nd-group-label {',
+      '  font-size: 0.71rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;',
+      '  color: var(--st-muted); margin: 4px 0 0 2px;',
       '}',
       '#' + DRAWER_ID + ' .jdn-nd-empty {',
-      '  padding: 24px 14px; text-align: center; color: var(--st-muted); font-size: 0.84rem; line-height: 1.5;',
+      '  padding: 22px 14px; text-align: center; color: var(--st-muted); font-size: 0.83rem; line-height: 1.5;',
       '  border: 1px dashed var(--st-border); border-radius: var(--st-radius);',
       '}',
+
+      /* Bookmark Cards inside Drawer */
+      '#' + DRAWER_ID + ' .jdn-bm-card {',
+      '  padding: 10px 11px; border-radius: calc(var(--st-radius) - 3px);',
+      '  background: var(--st-surface-2); border: 1px solid var(--st-border);',
+      '  display: flex; flex-direction: column; gap: 5px;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-bm-card.is-current { border-left: 3px solid var(--st-accent); }',
+      '#' + DRAWER_ID + ' .jdn-bm-title {',
+      '  font-size: 0.84rem; font-weight: 700; line-height: 1.3; color: var(--st-ink);',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-bm-sec {',
+      '  font-size: 0.76rem; color: var(--st-muted); line-height: 1.35;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-bm-row {',
+      '  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-bm-meta {',
+      '  display: inline-flex; align-items: center; gap: 7px; font-size: 0.72rem; color: var(--st-muted);',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-bm-pct {',
+      '  padding: 1px 6px; border-radius: 999px; font-weight: 700;',
+      '  background: var(--st-accent); color: var(--st-accent-ink);',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-bm-actions { display: inline-flex; align-items: center; gap: 6px; }',
+      '#' + DRAWER_ID + ' .jdn-bm-act {',
+      '  appearance: none; border: 1px solid var(--st-border); background: var(--st-surface); color: var(--st-ink);',
+      '  padding: 4px 9px; border-radius: 7px; font: inherit; font-size: 0.74rem; font-weight: 600;',
+      '  cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-bm-act.is-primary {',
+      '  background: var(--st-accent); color: var(--st-accent-ink); border-color: transparent;',
+      '}',
+      '#' + DRAWER_ID + ' .jdn-bm-act.is-del:hover { color: #ef4444; border-color: rgba(239, 68, 68, 0.5); }',
 
       /* Note Card + 4 Colors */
       '#' + DRAWER_ID + ' .jdn-note-card {',
@@ -392,7 +478,7 @@
       '#' + DRAWER_ID + ' .jdn-note-sec {',
       '  appearance: none; border: 1px solid var(--st-border); background: var(--st-surface); color: var(--st-ink);',
       '  padding: 3px 8px; border-radius: 999px; font: inherit; font-size: 0.72rem; font-weight: 600;',
-      '  cursor: pointer; max-width: 205px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
+      '  cursor: pointer; max-width: 215px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
       '}',
       '#' + DRAWER_ID + ' .jdn-note-sec:hover { border-color: var(--st-accent); }',
       '#' + DRAWER_ID + ' .jdn-note-colors { display: inline-flex; align-items: center; gap: 5px; }',
@@ -435,9 +521,11 @@
     state.saveTimers = {};
     state.client = null;
     state.user = null;
-    state.bookmark = null;
+    state.allBookmarks = [];
+    state.pageBookmarks = [];
     state.notes = [];
     state.drawerOpen = false;
+    state.bookmarkFilter = '';
     removeEl(BAR_ID);
     removeEl(RESUME_ID);
     removeEl(DRAWER_ID);
@@ -445,11 +533,40 @@
     removeEl(CONTINUE_ID);
   }
 
+  function syncBookmarkDerivedViews() {
+    state.pageBookmarks = state.allBookmarks.filter(function (b) {
+      return b.page_path === state.pagePath;
+    });
+    updateCounts();
+    renderResumeBar();
+    if (state.isHome) {
+      renderContinueReading(state.allBookmarks.slice(0, 12));
+    }
+    if (state.drawerOpen && state.activeTab === 'bookmarks') {
+      renderDrawerContent();
+    }
+  }
+
+  function updateCounts() {
+    var bmBadge = document.querySelector('#' + BAR_ID + ' [data-st-bm-count]');
+    if (bmBadge) bmBadge.textContent = String(state.allBookmarks.length);
+
+    var notesBadge = document.querySelector('#' + BAR_ID + ' [data-st-notes-count]');
+    if (notesBadge) notesBadge.textContent = String(state.notes.length);
+
+    var bmTab = document.querySelector('#' + DRAWER_ID + ' [data-tab="bookmarks"]');
+    if (bmTab) bmTab.textContent = 'Bookmarks (' + state.allBookmarks.length + ')';
+
+    var notesTab = document.querySelector('#' + DRAWER_ID + ' [data-tab="notes"]');
+    if (notesTab) notesTab.textContent = 'Sticky Notes (' + state.notes.length + ')';
+  }
+
   /* ==================== BOOKMARKS ==================== */
 
   function renderResumeBar() {
     removeEl(RESUME_ID);
-    if (!state.bookmark || !state.isStudyPage) return;
+    var latest = state.pageBookmarks[0];
+    if (!latest || !state.isStudyPage) return;
 
     var bar = document.createElement('div');
     bar.id = RESUME_ID;
@@ -465,8 +582,8 @@
     textWrap.appendChild(lbl);
 
     var strong = document.createElement('strong');
-    var headingLabel = state.bookmark.heading_text || state.bookmark.page_title || 'Saved position';
-    var pct = typeof state.bookmark.scroll_pct === 'number' ? state.bookmark.scroll_pct : 0;
+    var headingLabel = latest.heading_text || latest.page_title || 'Saved position';
+    var pct = typeof latest.scroll_pct === 'number' ? latest.scroll_pct : 0;
     strong.textContent = headingLabel + ' (' + pct + '%)';
     textWrap.appendChild(strong);
 
@@ -478,7 +595,7 @@
     jumpBtn.className = 'jdn-res-btn is-primary';
     jumpBtn.textContent = 'Jump';
     jumpBtn.addEventListener('click', function () {
-      jumpToTarget(state.bookmark.heading_id, state.bookmark.scroll_pct);
+      jumpToTarget(latest.heading_id, latest.scroll_pct);
     });
 
     var clearBtn = document.createElement('button');
@@ -486,7 +603,7 @@
     clearBtn.className = 'jdn-res-btn';
     clearBtn.textContent = 'Clear';
     clearBtn.addEventListener('click', function () {
-      clearCurrentBookmark();
+      deleteBookmark(latest);
     });
 
     var dismissBtn = document.createElement('button');
@@ -518,28 +635,34 @@
     }
   }
 
-  function updateToolbarBookmarkLabel(flashText) {
-    var btn = document.querySelector('#' + BAR_ID + ' [data-st-bookmark]');
+  function flashAddBookmarkButton(text) {
+    var btn = document.querySelector('#' + BAR_ID + ' [data-st-add-bm]');
     if (!btn) return;
-    if (flashText) {
-      btn.textContent = flashText;
-      btn.classList.add('is-saved');
-      return;
+    btn.textContent = text;
+    if (text !== '+ Bookmark') {
+      setTimeout(function () {
+        var b = document.querySelector('#' + BAR_ID + ' [data-st-add-bm]');
+        if (b) b.textContent = '+ Bookmark';
+      }, 1700);
     }
-    if (state.bookmark) {
-      var pct = typeof state.bookmark.scroll_pct === 'number' ? state.bookmark.scroll_pct : 0;
-      btn.textContent = '🔖 Saved · ' + pct + '%';
-      btn.classList.add('is-saved');
-    } else {
-      btn.textContent = '🔖 Bookmark Here';
-      btn.classList.remove('is-saved');
-    }
+  }
+
+  function upsertLocalBookmark(row) {
+    if (!row) return;
+    var filtered = state.allBookmarks.filter(function (b) {
+      if (row.id && b.id) return b.id !== row.id;
+      return !(b.page_path === row.page_path && (b.heading_id || '') === (row.heading_id || ''));
+    });
+    filtered.unshift(row);
+    state.allBookmarks = filtered;
+    syncBookmarkDerivedViews();
   }
 
   function saveCurrentBookmark() {
     if (!state.client || !state.user) return;
     var h = findNearestVisibleHeading();
     var pct = getScrollPct();
+    var now = new Date().toISOString();
     var payload = {
       user_id: state.user.id,
       page_path: state.pagePath,
@@ -547,46 +670,130 @@
       heading_id: h.id || '',
       heading_text: h.text || getPageTitle(),
       scroll_pct: pct,
-      updated_at: new Date().toISOString()
+      updated_at: now
     };
 
-    updateToolbarBookmarkLabel('Saving…');
+    flashAddBookmarkButton('Saving…');
+
+    // Avoid duplicate rows for the exact same (page_path, heading_id)
+    var exactMatch = null;
+    for (var i = 0; i < state.pageBookmarks.length; i++) {
+      if ((state.pageBookmarks[i].heading_id || '') === payload.heading_id) {
+        exactMatch = state.pageBookmarks[i];
+        break;
+      }
+    }
+
+    var onDone = function (res) {
+      if (res.error) {
+        flashAddBookmarkButton('Save failed');
+        return;
+      }
+      upsertLocalBookmark(res.data || payload);
+      flashAddBookmarkButton('✓ Bookmarked!');
+    };
+
+    if (exactMatch && exactMatch.id) {
+      state.client
+        .from('reading_bookmarks')
+        .update({
+          page_title: payload.page_title,
+          heading_text: payload.heading_text,
+          scroll_pct: payload.scroll_pct,
+          updated_at: now
+        })
+        .eq('id', exactMatch.id)
+        .eq('user_id', state.user.id)
+        .select()
+        .single()
+        .then(onDone)
+        .catch(function () { flashAddBookmarkButton('Save failed'); });
+      return;
+    }
+
+    // Try insert first (supports multi-per-page); on unique violation (23505) fall back to upsert on (user_id, page_path)
     state.client
       .from('reading_bookmarks')
-      .upsert(payload, { onConflict: 'user_id,page_path' })
+      .insert(payload)
       .select()
       .single()
       .then(function (res) {
-        if (res.error) {
-          updateToolbarBookmarkLabel('Save failed');
-          setTimeout(function () { updateToolbarBookmarkLabel(); }, 2000);
-          return;
+        var err = res.error;
+        if (
+          err &&
+          (err.code === '23505' ||
+            String(err.message || '').toLowerCase().indexOf('duplicate') !== -1 ||
+            String(err.message || '').toLowerCase().indexOf('unique') !== -1)
+        ) {
+          return state.client
+            .from('reading_bookmarks')
+            .upsert(payload, { onConflict: 'user_id,page_path' })
+            .select()
+            .single()
+            .then(onDone);
         }
-        state.bookmark = res.data || payload;
-        renderResumeBar();
-        updateToolbarBookmarkLabel('✓ Bookmarked (' + pct + '%)');
-        setTimeout(function () { updateToolbarBookmarkLabel(); }, 1800);
+        onDone(res);
       })
       .catch(function () {
-        updateToolbarBookmarkLabel('Save failed');
-        setTimeout(function () { updateToolbarBookmarkLabel(); }, 2000);
+        flashAddBookmarkButton('Save failed');
       });
   }
 
-  function clearCurrentBookmark() {
-    if (!state.client || !state.user) return;
-    state.client
+  function deleteBookmark(row) {
+    if (!state.client || !state.user || !row) return;
+    var q = state.client
       .from('reading_bookmarks')
       .delete()
-      .eq('user_id', state.user.id)
-      .eq('page_path', state.pagePath)
-      .then(function (res) {
-        if (!res.error) {
-          state.bookmark = null;
-          removeEl(RESUME_ID);
-          updateToolbarBookmarkLabel();
-        }
-      });
+      .eq('user_id', state.user.id);
+
+    if (row.id) {
+      q = q.eq('id', row.id);
+    } else {
+      q = q.eq('page_path', row.page_path);
+    }
+
+    q.then(function (res) {
+      if (!res.error) {
+        state.allBookmarks = state.allBookmarks.filter(function (b) {
+          if (row.id && b.id) return b.id !== row.id;
+          return b.page_path !== row.page_path;
+        });
+        syncBookmarkDerivedViews();
+      }
+    });
+  }
+
+  function maybeAutoJumpFromQuery() {
+    if (state.handledBmParam) return;
+    state.handledBmParam = true;
+    var params;
+    try {
+      params = new URLSearchParams(window.location.search || '');
+    } catch (_) {
+      return;
+    }
+    var bmId = params.get('bm');
+    if (!bmId) return;
+
+    var match = null;
+    for (var i = 0; i < state.pageBookmarks.length; i++) {
+      if (String(state.pageBookmarks[i].id) === String(bmId)) {
+        match = state.pageBookmarks[i];
+        break;
+      }
+    }
+    if (!match) match = state.pageBookmarks[0];
+    if (match) {
+      setTimeout(function () {
+        jumpToTarget(match.heading_id, match.scroll_pct);
+      }, 120);
+    }
+    try {
+      params.delete('bm');
+      var qs = params.toString();
+      var cleanUrl = window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || '');
+      window.history.replaceState(null, '', cleanUrl);
+    } catch (_) {}
   }
 
   /* ==================== CONTINUE READING (index.html) ==================== */
@@ -624,14 +831,9 @@
       var item = document.createElement('div');
       item.className = 'jdn-cont-item';
 
-      var href = row.page_path || 'index.html';
-      if (row.heading_id && /^[A-Za-z0-9_\-:]+$/.test(row.heading_id)) {
-        href += '#' + row.heading_id;
-      }
-
       var link = document.createElement('a');
       link.className = 'jdn-cont-link';
-      link.setAttribute('href', href);
+      link.setAttribute('href', buildBookmarkHref(row));
 
       var pageTitle = document.createElement('div');
       pageTitle.className = 'jdn-cont-page';
@@ -667,19 +869,7 @@
         ev.preventDefault();
         ev.stopPropagation();
         rmBtn.disabled = true;
-        state.client
-          .from('reading_bookmarks')
-          .delete()
-          .eq('user_id', state.user.id)
-          .eq('page_path', row.page_path)
-          .then(function (res) {
-            if (!res.error) {
-              var remaining = rows.filter(function (r) { return r.page_path !== row.page_path; });
-              renderContinueReading(remaining);
-            } else {
-              rmBtn.disabled = false;
-            }
-          });
+        deleteBookmark(row);
       });
 
       item.appendChild(link);
@@ -697,41 +887,7 @@
     }
   }
 
-  function loadHomeBookmarks() {
-    if (!state.client || !state.user || !state.isHome) return;
-    state.client
-      .from('reading_bookmarks')
-      .select('id, page_path, page_title, heading_id, heading_text, scroll_pct, updated_at')
-      .eq('user_id', state.user.id)
-      .order('updated_at', { ascending: false })
-      .limit(12)
-      .then(function (res) {
-        if (!res.error && Array.isArray(res.data)) {
-          renderContinueReading(res.data);
-        }
-      });
-  }
-
   /* ==================== STICKY NOTES ==================== */
-
-  function updateNotesBadge() {
-    var badge = document.querySelector('#' + BAR_ID + ' [data-st-notes-count]');
-    if (badge) {
-      badge.textContent = String(state.notes.length);
-    }
-    var headCount = document.querySelector('#' + DRAWER_ID + ' [data-nd-count]');
-    if (headCount) {
-      headCount.textContent = ' (' + state.notes.length + ')';
-    }
-  }
-
-  function setDrawerOpen(open) {
-    state.drawerOpen = !!open;
-    var drawer = document.getElementById(DRAWER_ID);
-    var backdrop = document.getElementById(BACKDROP_ID);
-    if (drawer) drawer.classList.toggle('is-open', state.drawerOpen);
-    if (backdrop) backdrop.classList.toggle('is-open', state.drawerOpen);
-  }
 
   function saveNotePatch(noteId, patch, statusEl) {
     if (!state.client || !state.user) return;
@@ -777,8 +933,10 @@
       .then(function (res) {
         if (!res.error) {
           state.notes = state.notes.filter(function (n) { return n.id !== noteId; });
-          renderNotesList();
-          updateNotesBadge();
+          updateCounts();
+          if (state.drawerOpen && state.activeTab === 'notes') {
+            renderDrawerContent();
+          }
         }
       });
   }
@@ -805,15 +963,207 @@
       .then(function (res) {
         if (res.error || !res.data) return;
         state.notes.unshift(res.data);
-        renderNotesList(res.data.id);
-        updateNotesBadge();
+        updateCounts();
+        renderDrawerContent(res.data.id);
       });
   }
 
-  function renderNotesList(focusNoteId) {
-    var body = document.querySelector('#' + DRAWER_ID + ' .jdn-nd-body');
-    if (!body) return;
+  /* ==================== UNIFIED 2-TAB STUDY DRAWER ==================== */
+
+  function setDrawerOpen(open, tab) {
+    if (tab === 'bookmarks' || tab === 'notes') {
+      state.activeTab = tab;
+    }
+    state.drawerOpen = !!open;
+    var drawer = document.getElementById(DRAWER_ID);
+    var backdrop = document.getElementById(BACKDROP_ID);
+    if (drawer) {
+      drawer.classList.toggle('is-open', state.drawerOpen);
+      var tabs = drawer.querySelectorAll('.jdn-nd-tab');
+      for (var i = 0; i < tabs.length; i++) {
+        var isActive = tabs[i].getAttribute('data-tab') === state.activeTab;
+        tabs[i].classList.toggle('is-active', isActive);
+        tabs[i].setAttribute('aria-selected', isActive ? 'true' : 'false');
+      }
+    }
+    if (backdrop) backdrop.classList.toggle('is-open', state.drawerOpen);
+    if (state.drawerOpen) {
+      renderDrawerContent();
+    }
+  }
+
+  function buildBookmarkCard(row, isCurrentPage) {
+    var card = document.createElement('div');
+    card.className = 'jdn-bm-card' + (isCurrentPage ? ' is-current' : '');
+
+    var title = document.createElement('div');
+    title.className = 'jdn-bm-title';
+    title.textContent = isCurrentPage
+      ? (row.heading_text || row.page_title || 'Saved position')
+      : (row.page_title || row.page_path || 'Saved Page');
+    card.appendChild(title);
+
+    if (!isCurrentPage && row.heading_text) {
+      var sec = document.createElement('div');
+      sec.className = 'jdn-bm-sec';
+      sec.textContent = '§ ' + row.heading_text;
+      card.appendChild(sec);
+    }
+
+    var bottom = document.createElement('div');
+    bottom.className = 'jdn-bm-row';
+
+    var meta = document.createElement('div');
+    meta.className = 'jdn-bm-meta';
+
+    var pct = document.createElement('span');
+    pct.className = 'jdn-bm-pct';
+    pct.textContent = (typeof row.scroll_pct === 'number' ? row.scroll_pct : 0) + '%';
+    meta.appendChild(pct);
+
+    var ts = document.createElement('span');
+    ts.textContent = formatRelativeTime(row.updated_at);
+    meta.appendChild(ts);
+
+    var actions = document.createElement('div');
+    actions.className = 'jdn-bm-actions';
+
+    if (isCurrentPage) {
+      var jumpBtn = document.createElement('button');
+      jumpBtn.type = 'button';
+      jumpBtn.className = 'jdn-bm-act is-primary';
+      jumpBtn.textContent = 'Jump';
+      jumpBtn.addEventListener('click', function () {
+        if (window.innerWidth < 768) setDrawerOpen(false);
+        jumpToTarget(row.heading_id, row.scroll_pct);
+      });
+      actions.appendChild(jumpBtn);
+    } else {
+      var openLink = document.createElement('a');
+      openLink.className = 'jdn-bm-act is-primary';
+      openLink.setAttribute('href', buildBookmarkHref(row));
+      openLink.textContent = 'Open';
+      actions.appendChild(openLink);
+    }
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'jdn-bm-act is-del';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', function () {
+      delBtn.disabled = true;
+      deleteBookmark(row);
+    });
+    actions.appendChild(delBtn);
+
+    bottom.appendChild(meta);
+    bottom.appendChild(actions);
+    card.appendChild(bottom);
+    return card;
+  }
+
+  function renderBookmarksTab(subbar, body) {
+    var countText = state.isStudyPage
+      ? state.pageBookmarks.length + ' on this page · ' + state.allBookmarks.length + ' total'
+      : state.allBookmarks.length + ' total saved';
+
+    var summary = document.createElement('span');
+    summary.textContent = countText;
+    subbar.appendChild(summary);
+
+    if (state.isStudyPage) {
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'jdn-nd-new';
+      addBtn.textContent = '+ Bookmark Here';
+      addBtn.addEventListener('click', saveCurrentBookmark);
+      subbar.appendChild(addBtn);
+    }
+
+    var search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'jdn-nd-search';
+    search.placeholder = 'Filter bookmarks by chapter or section…';
+    search.value = state.bookmarkFilter;
+    search.addEventListener('input', function () {
+      state.bookmarkFilter = search.value || '';
+      renderBookmarksListOnly(body);
+    });
+    subbar.appendChild(search);
+
+    renderBookmarksListOnly(body);
+  }
+
+  function renderBookmarksListOnly(body) {
     body.innerHTML = '';
+    var q = (state.bookmarkFilter || '').trim().toLowerCase();
+
+    var matches = function (b) {
+      if (!q) return true;
+      var hay = ((b.page_title || '') + ' ' + (b.heading_text || '') + ' ' + (b.page_path || '')).toLowerCase();
+      return hay.indexOf(q) !== -1;
+    };
+
+    var thisPage = state.pageBookmarks.filter(matches);
+    var others = state.allBookmarks.filter(function (b) {
+      return b.page_path !== state.pagePath && matches(b);
+    });
+
+    if (thisPage.length === 0 && others.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'jdn-nd-empty';
+      empty.textContent = q
+        ? 'No bookmarks match "' + state.bookmarkFilter + '".'
+        : 'No saved bookmarks yet. Open any chapter and click "+ Bookmark" to save your exact reading spot.';
+      body.appendChild(empty);
+      return;
+    }
+
+    if (state.isStudyPage && thisPage.length > 0) {
+      var lbl1 = document.createElement('div');
+      lbl1.className = 'jdn-nd-group-label';
+      lbl1.textContent = 'This Page (' + thisPage.length + ')';
+      body.appendChild(lbl1);
+      thisPage.forEach(function (row) {
+        body.appendChild(buildBookmarkCard(row, true));
+      });
+    }
+
+    var allList = state.isStudyPage ? others : state.allBookmarks.filter(matches);
+    if (allList.length > 0) {
+      var lbl2 = document.createElement('div');
+      lbl2.className = 'jdn-nd-group-label';
+      lbl2.textContent = (state.isStudyPage ? 'Other Chapters (' : 'All Saved Bookmarks (') + allList.length + ')';
+      body.appendChild(lbl2);
+      allList.forEach(function (row) {
+        body.appendChild(buildBookmarkCard(row, false));
+      });
+    }
+  }
+
+  function renderNotesTab(subbar, body, focusNoteId) {
+    var summary = document.createElement('span');
+    summary.textContent = state.isStudyPage
+      ? state.notes.length + (state.notes.length === 1 ? ' note on this page' : ' notes on this page')
+      : 'Page-scoped sticky notes';
+    subbar.appendChild(summary);
+
+    if (state.isStudyPage) {
+      var newBtn = document.createElement('button');
+      newBtn.type = 'button';
+      newBtn.className = 'jdn-nd-new';
+      newBtn.textContent = '+ New Note';
+      newBtn.addEventListener('click', createNewNote);
+      subbar.appendChild(newBtn);
+    }
+
+    if (!state.isStudyPage) {
+      var hint = document.createElement('div');
+      hint.className = 'jdn-nd-empty';
+      hint.textContent = 'Open any lesson or workbook chapter to create and view sticky notes tagged to sections.';
+      body.appendChild(hint);
+      return;
+    }
 
     if (state.notes.length === 0) {
       var empty = document.createElement('div');
@@ -916,45 +1266,82 @@
     });
   }
 
-  function mountStudyUI() {
-    if (!state.isStudyPage) return;
+  function renderDrawerContent(focusNoteId) {
+    var subbar = document.querySelector('#' + DRAWER_ID + ' .jdn-nd-subbar');
+    var body = document.querySelector('#' + DRAWER_ID + ' .jdn-nd-body');
+    if (!subbar || !body) return;
+    subbar.innerHTML = '';
+    body.innerHTML = '';
 
-    // 1. Floating toolbar
+    if (state.activeTab === 'notes') {
+      renderNotesTab(subbar, body, focusNoteId);
+    } else {
+      renderBookmarksTab(subbar, body);
+    }
+  }
+
+  function mountStudyUI() {
+    // 1. Floating bottom-right toolbar (all 41 pages)
     if (!document.getElementById(BAR_ID)) {
       var bar = document.createElement('div');
       bar.id = BAR_ID;
       bar.setAttribute('role', 'toolbar');
       bar.setAttribute('aria-label', 'Study bookmarks and sticky notes');
 
-      var bmBtn = document.createElement('button');
-      bmBtn.type = 'button';
-      bmBtn.className = 'jdn-st-btn';
-      bmBtn.setAttribute('data-st-bookmark', 'true');
-      bmBtn.textContent = '🔖 Bookmark Here';
-      bmBtn.addEventListener('click', saveCurrentBookmark);
+      if (state.isStudyPage) {
+        var addBmBtn = document.createElement('button');
+        addBmBtn.type = 'button';
+        addBmBtn.className = 'jdn-st-btn is-accent';
+        addBmBtn.setAttribute('data-st-add-bm', 'true');
+        addBmBtn.textContent = '+ Bookmark';
+        addBmBtn.addEventListener('click', saveCurrentBookmark);
+        bar.appendChild(addBmBtn);
+      }
 
-      var notesBtn = document.createElement('button');
-      notesBtn.type = 'button';
-      notesBtn.className = 'jdn-st-btn';
-      notesBtn.setAttribute('data-st-notes-toggle', 'true');
-      notesBtn.appendChild(document.createTextNode('📝 Notes '));
-
-      var badge = document.createElement('span');
-      badge.className = 'jdn-st-badge';
-      badge.setAttribute('data-st-notes-count', 'true');
-      badge.textContent = '0';
-      notesBtn.appendChild(badge);
-
-      notesBtn.addEventListener('click', function () {
-        setDrawerOpen(!state.drawerOpen);
+      var bmListBtn = document.createElement('button');
+      bmListBtn.type = 'button';
+      bmListBtn.className = 'jdn-st-btn';
+      bmListBtn.setAttribute('data-st-bm-toggle', 'true');
+      bmListBtn.appendChild(document.createTextNode('🔖 Bookmarks '));
+      var bmBadge = document.createElement('span');
+      bmBadge.className = 'jdn-st-badge';
+      bmBadge.setAttribute('data-st-bm-count', 'true');
+      bmBadge.textContent = '0';
+      bmListBtn.appendChild(bmBadge);
+      bmListBtn.addEventListener('click', function () {
+        if (state.drawerOpen && state.activeTab === 'bookmarks') {
+          setDrawerOpen(false);
+        } else {
+          setDrawerOpen(true, 'bookmarks');
+        }
       });
+      bar.appendChild(bmListBtn);
 
-      bar.appendChild(bmBtn);
-      bar.appendChild(notesBtn);
+      if (state.isStudyPage) {
+        var notesBtn = document.createElement('button');
+        notesBtn.type = 'button';
+        notesBtn.className = 'jdn-st-btn';
+        notesBtn.setAttribute('data-st-notes-toggle', 'true');
+        notesBtn.appendChild(document.createTextNode('📝 Notes '));
+        var notesBadge = document.createElement('span');
+        notesBadge.className = 'jdn-st-badge';
+        notesBadge.setAttribute('data-st-notes-count', 'true');
+        notesBadge.textContent = '0';
+        notesBtn.appendChild(notesBadge);
+        notesBtn.addEventListener('click', function () {
+          if (state.drawerOpen && state.activeTab === 'notes') {
+            setDrawerOpen(false);
+          } else {
+            setDrawerOpen(true, 'notes');
+          }
+        });
+        bar.appendChild(notesBtn);
+      }
+
       document.body.appendChild(bar);
     }
 
-    // 2. Drawer backdrop & slide-over drawer
+    // 2. Drawer backdrop & 2-tab slide-over Study Drawer (all 41 pages)
     if (!document.getElementById(BACKDROP_ID)) {
       var backdrop = document.createElement('div');
       backdrop.id = BACKDROP_ID;
@@ -966,81 +1353,97 @@
       var drawer = document.createElement('aside');
       drawer.id = DRAWER_ID;
       drawer.setAttribute('role', 'dialog');
-      drawer.setAttribute('aria-label', 'Sticky Notes');
+      drawer.setAttribute('aria-label', 'Bookmarks and Sticky Notes');
 
-      var head = document.createElement('div');
-      head.className = 'jdn-nd-head';
+      var top = document.createElement('div');
+      top.className = 'jdn-nd-top';
 
-      var title = document.createElement('h2');
-      title.className = 'jdn-nd-title';
-      title.appendChild(document.createTextNode('📝 Sticky Notes'));
-      var countSpan = document.createElement('span');
-      countSpan.setAttribute('data-nd-count', 'true');
-      countSpan.textContent = ' (0)';
-      title.appendChild(countSpan);
-      head.appendChild(title);
+      var tabs = document.createElement('div');
+      tabs.className = 'jdn-nd-tabs';
+      tabs.setAttribute('role', 'tablist');
 
-      var headActions = document.createElement('div');
-      headActions.className = 'jdn-nd-head-actions';
+      var tabBm = document.createElement('button');
+      tabBm.type = 'button';
+      tabBm.className = 'jdn-nd-tab is-active';
+      tabBm.setAttribute('data-tab', 'bookmarks');
+      tabBm.setAttribute('role', 'tab');
+      tabBm.setAttribute('aria-selected', 'true');
+      tabBm.textContent = 'Bookmarks (0)';
+      tabBm.addEventListener('click', function () { setDrawerOpen(true, 'bookmarks'); });
 
-      var newBtn = document.createElement('button');
-      newBtn.type = 'button';
-      newBtn.className = 'jdn-nd-new';
-      newBtn.textContent = '+ New Note';
-      newBtn.addEventListener('click', createNewNote);
+      var tabNotes = document.createElement('button');
+      tabNotes.type = 'button';
+      tabNotes.className = 'jdn-nd-tab';
+      tabNotes.setAttribute('data-tab', 'notes');
+      tabNotes.setAttribute('role', 'tab');
+      tabNotes.setAttribute('aria-selected', 'false');
+      tabNotes.textContent = 'Sticky Notes (0)';
+      tabNotes.addEventListener('click', function () { setDrawerOpen(true, 'notes'); });
+
+      tabs.appendChild(tabBm);
+      tabs.appendChild(tabNotes);
 
       var closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'jdn-nd-close';
-      closeBtn.setAttribute('aria-label', 'Close sticky notes');
+      closeBtn.setAttribute('aria-label', 'Close study drawer');
       closeBtn.textContent = '×';
       closeBtn.addEventListener('click', function () { setDrawerOpen(false); });
 
-      headActions.appendChild(newBtn);
-      headActions.appendChild(closeBtn);
-      head.appendChild(headActions);
+      top.appendChild(tabs);
+      top.appendChild(closeBtn);
+
+      var subbar = document.createElement('div');
+      subbar.className = 'jdn-nd-subbar';
 
       var body = document.createElement('div');
       body.className = 'jdn-nd-body';
 
-      drawer.appendChild(head);
+      drawer.appendChild(top);
+      drawer.appendChild(subbar);
       drawer.appendChild(body);
       document.body.appendChild(drawer);
     }
   }
 
-  function loadStudyPageData() {
-    if (!state.client || !state.user || !state.isStudyPage) return;
+  function loadAllData() {
+    if (!state.client || !state.user) return;
 
-    // Load bookmark for current page
+    // Load all bookmarks for this user across all chapters
     state.client
       .from('reading_bookmarks')
       .select('id, page_path, page_title, heading_id, heading_text, scroll_pct, updated_at')
       .eq('user_id', state.user.id)
-      .eq('page_path', state.pagePath)
-      .maybeSingle()
+      .order('updated_at', { ascending: false })
+      .limit(100)
       .then(function (res) {
-        if (!res.error && res.data) {
-          state.bookmark = res.data;
-          renderResumeBar();
-          updateToolbarBookmarkLabel();
+        if (!res.error && Array.isArray(res.data)) {
+          state.allBookmarks = res.data;
+          syncBookmarkDerivedViews();
+          if (state.isStudyPage) {
+            maybeAutoJumpFromQuery();
+          }
         }
       });
 
     // Load sticky notes for current page
-    state.client
-      .from('sticky_notes')
-      .select('id, page_path, section_id, section_label, content, color, created_at, updated_at')
-      .eq('user_id', state.user.id)
-      .eq('page_path', state.pagePath)
-      .order('updated_at', { ascending: false })
-      .then(function (res) {
-        if (!res.error && Array.isArray(res.data)) {
-          state.notes = res.data;
-          renderNotesList();
-          updateNotesBadge();
-        }
-      });
+    if (state.isStudyPage) {
+      state.client
+        .from('sticky_notes')
+        .select('id, page_path, section_id, section_label, content, color, created_at, updated_at')
+        .eq('user_id', state.user.id)
+        .eq('page_path', state.pagePath)
+        .order('updated_at', { ascending: false })
+        .then(function (res) {
+          if (!res.error && Array.isArray(res.data)) {
+            state.notes = res.data;
+            updateCounts();
+            if (state.drawerOpen && state.activeTab === 'notes') {
+              renderDrawerContent();
+            }
+          }
+        });
+    }
   }
 
   function initWithAuth(auth) {
@@ -1053,19 +1456,14 @@
     state.client = auth.client;
     state.user = auth.user;
     state.pagePath = normalizePagePath(window.location.pathname);
+    state.rootPrefix = computeRootPrefix(state.pagePath);
 
     var kind = detectPageKind(state.pagePath);
     state.isHome = kind.isHome;
     state.isStudyPage = kind.isStudyPage;
 
-    if (state.isHome) {
-      loadHomeBookmarks();
-    }
-    if (state.isStudyPage) {
-      mountStudyUI();
-      renderNotesList();
-      loadStudyPageData();
-    }
+    mountStudyUI();
+    loadAllData();
   }
 
   document.addEventListener('keydown', function (ev) {
@@ -1087,7 +1485,6 @@
     teardownAll();
   });
 
-  // In case auth-gate already resolved before study-tools.js attached listeners
   if (window.__JDN_AUTH__ && window.__JDN_AUTH__.client && window.__JDN_AUTH__.user) {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', function () { initWithAuth(window.__JDN_AUTH__); }, { once: true });

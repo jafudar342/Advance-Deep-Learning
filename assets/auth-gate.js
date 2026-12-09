@@ -176,14 +176,16 @@
       '}',
       '@keyframes jdnAuthPulse { 0%, 100% { opacity: 0.3; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }',
       '.jdn-logout-btn {',
-      '  display: inline-flex; align-items: center; gap: 5px;',
-      '  padding: 6px 10px; border-radius: 999px; cursor: pointer;',
-      '  font: inherit; font-size: 0.78rem; font-weight: 600;',
-      '  background: transparent; color: inherit;',
+      '  display: inline-flex; align-items: center; justify-content: center;',
+      '  width: 34px; height: 34px; padding: 0; border-radius: 999px; cursor: pointer;',
+      '  flex-shrink: 0; background: transparent; color: inherit;',
       '  border: 1px solid rgba(148, 163, 184, 0.32);',
-      '  transition: border-color 0.15s ease, opacity 0.15s ease;',
+      '  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, opacity 0.15s ease;',
       '}',
-      '.jdn-logout-btn:hover { border-color: rgba(239, 68, 68, 0.7); }'
+      '.jdn-logout-btn:hover { border-color: rgba(239, 68, 68, 0.72); color: #ef4444; background: rgba(239, 68, 68, 0.1); }',
+      '.jdn-logout-btn:disabled { opacity: 0.5; cursor: wait; }',
+      '[data-theme="cyberpunk"] .jdn-logout-btn { border-radius: 2px; border-color: rgba(0, 240, 255, 0.4); }',
+      '[data-theme="mw"] .jdn-logout-btn { border-radius: 3px; border-color: rgba(57, 255, 122, 0.35); }'
     ].join('\n');
     (document.head || rootEl).appendChild(style);
   }
@@ -283,11 +285,16 @@
     btn.setAttribute(LOGOUT_ATTR, 'true');
     btn.setAttribute('aria-label', 'Sign out');
     btn.title = user && user.email ? 'Sign out (' + user.email + ')' : 'Sign out';
-    btn.textContent = 'Sign out';
+    btn.innerHTML =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>' +
+        '<polyline points="16 17 21 12 16 7"/>' +
+        '<line x1="21" y1="12" x2="9" y2="12"/>' +
+      '</svg>';
 
     btn.addEventListener('click', function () {
       btn.disabled = true;
-      btn.textContent = 'Signing out…';
+      btn.title = 'Signing out…';
       client.auth.signOut().catch(function () {
         renderLoginForm(client, 'Sign-out encountered an error. Please refresh.');
       });
