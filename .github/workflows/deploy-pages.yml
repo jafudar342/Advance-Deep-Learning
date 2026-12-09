@@ -43,7 +43,8 @@ jobs:
           out.write_text(
               "// Auto-generated at deploy time by GitHub Actions\n"
               f"const SUPABASE_URL = {json.dumps(url)};\n"
-              f"const SUPABASE_PUBLISHABLE_KEY = {json.dumps(key)};\n",
+              f"const SUPABASE_PUBLISHABLE_KEY = {json.dumps(key)};\n"
+              "window.__JDN_AUTH_CONFIG__ = { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY };\n",
               encoding="utf-8",
           )
           print("Generated assets/auth-config.js (URL set:", bool(url), ", Key set:", bool(key), ")")
