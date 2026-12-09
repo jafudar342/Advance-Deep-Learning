@@ -296,16 +296,43 @@
     host.appendChild(btn);
   }
 
-  function unlockPage(client, user) {
+  var lastReadyUserId = null;
+
+  function unlockPage(client, session) {
+    var user = session && session.user ? session.user : null;
     var gate = document.getElementById(GATE_ID);
     if (gate) gate.remove();
     rootEl.classList.remove(LOCK_CLASS);
     mountLogoutButton(client, user);
+    window.__JDN_AUTH__ = {
+      client: client,
+      session: session || null,
+      user: user
+    };
+    var uid = user ? user.id : null;
+    if (uid && uid !== lastReadyUserId) {
+      lastReadyUserId = uid;
+      try {
+        window.dispatchEvent(new CustomEvent('jdn:auth-ready', { detail: window.__JDN_AUTH__ }));
+      } catch (_) {}
+    }
+  }
+
+  function clearAuthState() {
+    var hadAuth = !!window.__JDN_AUTH__ || lastReadyUserId !== null;
+    window.__JDN_AUTH__ = null;
+    lastReadyUserId = null;
+    if (hadAuth) {
+      try {
+        window.dispatchEvent(new CustomEvent('jdn:auth-cleared'));
+      } catch (_) {}
+    }
   }
 
   function renderLoginForm(client, initialError) {
     rootEl.classList.add(LOCK_CLASS);
     removeLogoutButtons();
+    clearAuthState();
     var gate = ensureGateElement();
     var mode = 'signin';
 
@@ -443,7 +470,7 @@
             return;
           }
           if (res.data && res.data.session) {
-            unlockPage(client, res.data.session.user);
+            unlockPage(client, res.data.session);
           }
         })
         .catch(function (err) {
@@ -496,7 +523,7 @@
 
     client.auth.onAuthStateChange(function (_event, session) {
       if (session && session.user) {
-        unlockPage(client, session.user);
+        unlockPage(client, session);
       } else {
         renderLoginForm(client);
       }
@@ -510,7 +537,7 @@
           return;
         }
         if (res.data && res.data.session && res.data.session.user) {
-          unlockPage(client, res.data.session.user);
+          unlockPage(client, res.data.session);
         } else {
           renderLoginForm(client);
         }
