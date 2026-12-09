@@ -1,0 +1,62 @@
+name: Deploy Jafar's Deep Notes to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate assets/auth-config.js from GitHub Actions Secrets/Variables
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          url = os.environ.get("SUPABASE_URL", "").strip()
+          key = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
+          if key.startswith("sb_secret_") or "service_role" in key:
+              raise SystemExit("Refusing to embed a secret/service_role key into static frontend!")
+
+          out = Path("assets/auth-config.js")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(
+              "// Auto-generated at deploy time by GitHub Actions\n"
+              f"const SUPABASE_URL = {json.dumps(url)};\n"
+              f"const SUPABASE_PUBLISHABLE_KEY = {json.dumps(key)};\n",
+              encoding="utf-8",
+          )
+          print("Generated assets/auth-config.js (URL set:", bool(url), ", Key set:", bool(key), ")")
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

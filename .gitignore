@@ -1,2 +1,36 @@
+# Local project instructions & reference PDFs
 GEMINI.md
 references/
+
+# Generated frontend Supabase config (generated at deploy time by GitHub Actions)
+assets/auth-config.js
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+credentials
+credentials.*
+*credentials*.json
+*service-account*.json
+
+# Python / Node / Virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
