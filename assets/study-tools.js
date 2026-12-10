@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Jafar's Deep Notes — Bookmarks Manager & Sticky Notes (Supabase Sync)
+   Jafar's Deep Notes — Bookmarks Manager, Sticky Notes, Chapter Progress &
+   Study Timer Sync (Supabase)
    Reuses the single authenticated Supabase client exposed by auth-gate.js
    via window.__JDN_AUTH__ and listens for jdn:auth-ready / jdn:auth-cleared.
    ========================================================================== */
@@ -12,18 +13,32 @@
   var DRAWER_ID = 'jdn-notes-drawer';
   var BACKDROP_ID = 'jdn-notes-backdrop';
   var CONTINUE_ID = 'jdn-continue-card';
+  var DASHBOARD_ID = 'jdn-dashboard-card';
+  var PROGRESS_STRIP_ID = 'jdn-progress-strip';
   var COLORS = ['amber', 'cyan', 'rose', 'emerald'];
+  var LIVE_CHAPTERS_FALLBACK = 29;
 
   var state = {
     client: null,
     user: null,
     pagePath: '',
+    unitKey: 'root',
     rootPrefix: './',
     isHome: false,
     isStudyPage: false,
     allBookmarks: [],
     pageBookmarks: [],
     notes: [],
+    allProgress: [],
+    currentProgress: null,
+    allSessions: [],
+    todayPageSeconds: 0,
+    totalPageSeconds: 0,
+    pendingSeconds: 0,
+    activeSecondsOnPage: 0,
+    autoMarkedInProgress: false,
+    timerIntervalId: null,
+    timerHooksAttached: false,
     drawerOpen: false,
     activeTab: 'bookmarks',
     bookmarkFilter: '',
@@ -39,6 +54,59 @@
       p += 'index.html';
     }
     return p;
+  }
+
+  function deriveUnitKey(pagePath) {
+    var parts = String(pagePath || '').split('/');
+    if (parts.length > 1 && parts[0]) return parts[0];
+    return 'root';
+  }
+
+  function getLocalDateString(dateObj) {
+    var d = dateObj || new Date();
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1);
+    var day = String(d.getDate());
+    if (m.length < 2) m = '0' + m;
+    if (day.length < 2) day = '0' + day;
+    return y + '-' + m + '-' + day;
+  }
+
+  function formatStudyTime(totalSec) {
+    var s = Math.max(0, Math.floor(Number(totalSec) || 0));
+    if (s === 0) return '0m';
+    if (s < 60) return s + 's';
+    var mins = Math.floor(s / 60);
+    if (mins < 60) return mins + 'm';
+    var hrs = Math.floor(mins / 60);
+    var rem = mins % 60;
+    return rem > 0 ? hrs + 'h ' + rem + 'm' : hrs + 'h';
+  }
+
+  function computeDailyStreak(sessions) {
+    var dayTotals = {};
+    for (var i = 0; i < sessions.length; i++) {
+      var row = sessions[i];
+      if (!row || !row.study_date) continue;
+      var sec = Number(row.seconds_spent) || 0;
+      if (sec > 0) {
+        dayTotals[row.study_date] = (dayTotals[row.study_date] || 0) + sec;
+      }
+    }
+    var d = new Date();
+    d.setHours(12, 0, 0, 0);
+    var todayStr = getLocalDateString(d);
+    if (!dayTotals[todayStr]) {
+      d.setDate(d.getDate() - 1);
+      if (!dayTotals[getLocalDateString(d)]) return 0;
+    }
+    var streak = 0;
+    while (dayTotals[getLocalDateString(d)]) {
+      streak += 1;
+      d.setDate(d.getDate() - 1);
+      if (streak > 3650) break;
+    }
+    return streak;
   }
 
   function computeRootPrefix(pagePath) {
@@ -121,12 +189,26 @@
     for (var i = 0; i < nodes.length; i++) {
       var h = nodes[i];
       if (!isElementVisible(h)) continue;
-      if (h.closest('#' + DRAWER_ID) || h.closest('#' + RESUME_ID) || h.closest('#' + CONTINUE_ID)) continue;
+      if (
+        h.closest('#' + DRAWER_ID) ||
+        h.closest('#' + RESUME_ID) ||
+        h.closest('#' + CONTINUE_ID) ||
+        h.closest('#' + DASHBOARD_ID) ||
+        h.closest('#' + PROGRESS_STRIP_ID)
+      ) continue;
 
       var targetId = h.id || '';
       if (!targetId) {
         var sec = h.closest('section[id], div[id], article[id]');
-        if (sec && sec.id && sec.id !== DRAWER_ID && sec.id !== RESUME_ID && sec.id !== CONTINUE_ID) {
+        if (
+          sec &&
+          sec.id &&
+          sec.id !== DRAWER_ID &&
+          sec.id !== RESUME_ID &&
+          sec.id !== CONTINUE_ID &&
+          sec.id !== DASHBOARD_ID &&
+          sec.id !== PROGRESS_STRIP_ID
+        ) {
           targetId = sec.id;
         }
       }
@@ -227,6 +309,8 @@
       '  --st-border: rgba(148, 163, 184, 0.28);',
       '  --st-accent: #38bdf8;',
       '  --st-accent-ink: #07111f;',
+      '  --st-ok: #10b981;',
+      '  --st-warn: #f59e0b;',
       '  --st-radius: 14px;',
       '  --st-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);',
       '}',
@@ -238,6 +322,8 @@
       '  --st-border: #cbd5e1;',
       '  --st-accent: #2563eb;',
       '  --st-accent-ink: #ffffff;',
+      '  --st-ok: #059669;',
+      '  --st-warn: #d97706;',
       '  --st-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);',
       '}',
       '[data-theme="cyberpunk"] {',
@@ -248,6 +334,8 @@
       '  --st-border: rgba(0, 240, 255, 0.42);',
       '  --st-accent: #fcee0a;',
       '  --st-accent-ink: #06050b;',
+      '  --st-ok: #00ff9f;',
+      '  --st-warn: #ff003c;',
       '  --st-radius: 2px;',
       '  --st-shadow: 0 0 28px rgba(0, 240, 255, 0.18);',
       '}',
@@ -259,6 +347,8 @@
       '  --st-border: rgba(57, 255, 122, 0.36);',
       '  --st-accent: #39ff7a;',
       '  --st-accent-ink: #060a07;',
+      '  --st-ok: #39ff7a;',
+      '  --st-warn: #f59e0b;',
       '  --st-radius: 4px;',
       '  --st-shadow: 0 0 24px rgba(57, 255, 122, 0.14);',
       '}',
@@ -298,6 +388,77 @@
       '  [data-theme="mw"] #' + BAR_ID + ' { bottom: 60px; }',
       '  #' + BAR_ID + ' .jdn-st-btn { padding: 6px 8px; font-size: 0.74rem; gap: 4px; }',
       '}',
+
+      /* Chapter Progress Strip (inside content area, never navbar) */
+      '#' + PROGRESS_STRIP_ID + ' {',
+      '  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;',
+      '  margin: 0 0 18px 0; padding: 11px 14px; border-radius: var(--st-radius);',
+      '  background: var(--st-surface); color: var(--st-ink);',
+      '  border: 1px solid var(--st-border); box-shadow: var(--st-shadow);',
+      '  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
+      '}',
+      '.jdn-workbook #' + PROGRESS_STRIP_ID + ' { margin: 12px auto; max-width: 960px; }',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.82rem; }',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-label { font-weight: 700; }',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-meta { font-size: 0.76rem; color: var(--st-muted); }',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-btns { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-btn {',
+      '  appearance: none; border: 1px solid var(--st-border); background: var(--st-surface-2); color: var(--st-ink);',
+      '  padding: 5px 11px; border-radius: 999px; font: inherit; font-size: 0.77rem; font-weight: 600;',
+      '  cursor: pointer; transition: all 0.14s ease;',
+      '}',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-btn:hover { border-color: var(--st-accent); }',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-btn.is-active[data-status="in_progress"] {',
+      '  background: var(--st-accent); color: var(--st-accent-ink); border-color: transparent;',
+      '}',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-btn.is-active[data-status="needs_review"] {',
+      '  background: var(--st-warn); color: #0b0f19; border-color: transparent;',
+      '}',
+      '#' + PROGRESS_STRIP_ID + ' .jdn-ps-btn.is-active[data-status="completed"] {',
+      '  background: var(--st-ok); color: #05120c; border-color: transparent;',
+      '}',
+
+      /* Study Overview Dashboard on index.html */
+      '#' + DASHBOARD_ID + ' {',
+      '  margin: 0 0 22px 0; padding: 18px 20px; border-radius: var(--st-radius);',
+      '  background: var(--st-surface); color: var(--st-ink);',
+      '  border: 1px solid var(--st-border); box-shadow: var(--st-shadow);',
+      '  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
+      '}',
+      '#' + DASHBOARD_ID + ' .jdn-dash-head {',
+      '  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;',
+      '}',
+      '#' + DASHBOARD_ID + ' .jdn-dash-title { margin: 0; font-size: 0.98rem; font-weight: 700; }',
+      '#' + DASHBOARD_ID + ' .jdn-dash-sub { font-size: 0.78rem; color: var(--st-muted); }',
+      '#' + DASHBOARD_ID + ' .jdn-dash-grid {',
+      '  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;',
+      '}',
+      '@media (max-width: 780px) { #' + DASHBOARD_ID + ' .jdn-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }',
+      '#' + DASHBOARD_ID + ' .jdn-dash-stat {',
+      '  padding: 12px 13px; border-radius: calc(var(--st-radius) - 4px);',
+      '  background: var(--st-surface-2); border: 1px solid var(--st-border);',
+      '}',
+      '#' + DASHBOARD_ID + ' .jdn-dash-k { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--st-muted); margin-bottom: 4px; }',
+      '#' + DASHBOARD_ID + ' .jdn-dash-v { font-size: 1.2rem; font-weight: 800; line-height: 1.2; color: var(--st-ink); }',
+      '#' + DASHBOARD_ID + ' .jdn-dash-note { font-size: 0.72rem; color: var(--st-muted); margin-top: 3px; }',
+
+      /* Hub Chapter Status Pills & Unit Progress Bars */
+      '.jdn-card-status {',
+      '  display: inline-flex; align-items: center; gap: 4px;',
+      '  padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700;',
+      '  white-space: nowrap; margin-left: auto;',
+      '}',
+      '.jdn-card-status[data-status="completed"] { background: rgba(16, 185, 129, 0.18); color: var(--st-ok); border: 1px solid rgba(16, 185, 129, 0.45); }',
+      '.jdn-card-status[data-status="needs_review"] { background: rgba(245, 158, 11, 0.18); color: var(--st-warn); border: 1px solid rgba(245, 158, 11, 0.45); }',
+      '.jdn-card-status[data-status="in_progress"] { background: rgba(56, 189, 248, 0.16); color: var(--st-accent); border: 1px solid rgba(56, 189, 248, 0.42); }',
+      '.jdn-unit-progress {',
+      '  margin-top: 10px; width: 100%; max-width: 420px;',
+      '  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
+      '}',
+      '.bento-card .jdn-unit-progress { margin: 10px 0 8px; max-width: none; }',
+      '.jdn-up-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.72rem; color: var(--st-muted); margin-bottom: 5px; font-weight: 600; }',
+      '.jdn-up-track { height: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.22); overflow: hidden; }',
+      '.jdn-up-fill { height: 100%; border-radius: 999px; background: var(--st-ok); transition: width 0.25s ease; }',
 
       /* Resume bar */
       '#' + RESUME_ID + ' {',
@@ -515,6 +676,10 @@
   }
 
   function teardownAll() {
+    if (state.timerIntervalId !== null) {
+      clearInterval(state.timerIntervalId);
+      state.timerIntervalId = null;
+    }
     Object.keys(state.saveTimers).forEach(function (k) {
       clearTimeout(state.saveTimers[k]);
     });
@@ -524,6 +689,14 @@
     state.allBookmarks = [];
     state.pageBookmarks = [];
     state.notes = [];
+    state.allProgress = [];
+    state.currentProgress = null;
+    state.allSessions = [];
+    state.todayPageSeconds = 0;
+    state.totalPageSeconds = 0;
+    state.pendingSeconds = 0;
+    state.activeSecondsOnPage = 0;
+    state.autoMarkedInProgress = false;
     state.drawerOpen = false;
     state.bookmarkFilter = '';
     removeEl(BAR_ID);
@@ -531,7 +704,512 @@
     removeEl(DRAWER_ID);
     removeEl(BACKDROP_ID);
     removeEl(CONTINUE_ID);
+    removeEl(DASHBOARD_ID);
+    removeEl(PROGRESS_STRIP_ID);
+    var injected = document.querySelectorAll('.jdn-card-status, .jdn-unit-progress');
+    for (var i = 0; i < injected.length; i++) injected[i].remove();
   }
+
+  /* ==================== STUDY TIMER SYNC ==================== */
+
+  function isNavbarTimerRunning() {
+    if (document.visibilityState !== 'visible') return false;
+    var widget = document.querySelector('[data-study-timer]');
+    if (!widget) return true;
+    return !widget.classList.contains('is-paused');
+  }
+
+  function updateTimerTooltip() {
+    var widget = document.querySelector('[data-study-timer]');
+    if (widget) {
+      widget.title =
+        'Synced today (this page): ' +
+        formatStudyTime(state.todayPageSeconds + state.pendingSeconds) +
+        ' · All-time (this page): ' +
+        formatStudyTime(state.totalPageSeconds + state.pendingSeconds);
+    }
+    var meta = document.querySelector('#' + PROGRESS_STRIP_ID + ' [data-ps-time]');
+    if (meta) {
+      var todayStr = formatStudyTime(state.todayPageSeconds + state.pendingSeconds);
+      var totalStr = formatStudyTime(state.totalPageSeconds + state.pendingSeconds);
+      meta.textContent = '⏱ ' + todayStr + ' today · ' + totalStr + ' total';
+    }
+  }
+
+  function flushStudySeconds(useKeepalive) {
+    if (!state.client || !state.user || state.pendingSeconds <= 0) return;
+    var delta = Math.floor(state.pendingSeconds);
+    if (delta <= 0) return;
+    state.pendingSeconds = 0;
+
+    var payload = {
+      p_page_path: state.pagePath,
+      p_unit_key: state.unitKey,
+      p_study_date: getLocalDateString(),
+      p_delta_seconds: delta
+    };
+
+    if (useKeepalive) {
+      var cfg = window.__JDN_AUTH_CONFIG__;
+      var auth = window.__JDN_AUTH__;
+      var token = auth && auth.session && auth.session.access_token ? auth.session.access_token : '';
+      if (cfg && cfg.url && cfg.key && token && typeof fetch === 'function') {
+        try {
+          fetch(cfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/add_study_seconds', {
+            method: 'POST',
+            keepalive: true,
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': cfg.key,
+              'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify(payload)
+          });
+          state.todayPageSeconds += delta;
+          state.totalPageSeconds += delta;
+          updateTimerTooltip();
+          return;
+        } catch (_) {}
+      }
+    }
+
+    state.client
+      .rpc('add_study_seconds', payload)
+      .then(function (res) {
+        if (res.error) {
+          state.pendingSeconds += delta;
+          return;
+        }
+        state.todayPageSeconds += delta;
+        state.totalPageSeconds += delta;
+        updateTimerTooltip();
+      })
+      .catch(function () {
+        state.pendingSeconds += delta;
+      });
+  }
+
+  function startStudyTimerSync() {
+    if (!state.isStudyPage) return;
+    if (state.timerIntervalId !== null) clearInterval(state.timerIntervalId);
+
+    state.timerIntervalId = setInterval(function () {
+      if (!state.user || !isNavbarTimerRunning()) return;
+      state.pendingSeconds += 1;
+      state.activeSecondsOnPage += 1;
+      if (state.pendingSeconds >= 30) {
+        flushStudySeconds(false);
+      }
+      if (!state.currentProgress && !state.autoMarkedInProgress && state.activeSecondsOnPage >= 30) {
+        state.autoMarkedInProgress = true;
+        saveChapterProgress('in_progress', true);
+      }
+      if (state.activeSecondsOnPage % 10 === 0) {
+        updateTimerTooltip();
+      }
+    }, 1000);
+
+    if (!state.timerHooksAttached) {
+      state.timerHooksAttached = true;
+
+      var toggleBtn = document.querySelector('[data-timer-toggle]');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          flushStudySeconds(false);
+        });
+      }
+      var resetBtn = document.querySelector('[data-timer-reset]');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          flushStudySeconds(false);
+        });
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+          flushStudySeconds(true);
+        }
+      });
+
+      window.addEventListener('pagehide', function () {
+        flushStudySeconds(true);
+      });
+
+      var scrollCheckScheduled = false;
+      window.addEventListener(
+        'scroll',
+        function () {
+          if (state.currentProgress || state.autoMarkedInProgress || scrollCheckScheduled) return;
+          scrollCheckScheduled = true;
+          setTimeout(function () {
+            scrollCheckScheduled = false;
+            if (!state.currentProgress && !state.autoMarkedInProgress && getScrollPct() >= 15) {
+              state.autoMarkedInProgress = true;
+              saveChapterProgress('in_progress', true);
+            }
+          }, 400);
+        },
+        { passive: true }
+      );
+    }
+  }
+
+  /* ==================== CHAPTER PROGRESS ==================== */
+
+  function statusDisplayLabel(status) {
+    if (status === 'completed') return 'Completed ✓';
+    if (status === 'needs_review') return 'Needs Review';
+    if (status === 'in_progress') return 'In Progress';
+    return 'Not started';
+  }
+
+  function renderChapterProgressStrip() {
+    if (!state.isStudyPage) return;
+    removeEl(PROGRESS_STRIP_ID);
+
+    var strip = document.createElement('div');
+    strip.id = PROGRESS_STRIP_ID;
+    strip.setAttribute('role', 'region');
+    strip.setAttribute('aria-label', 'Chapter progress status');
+
+    var left = document.createElement('div');
+    left.className = 'jdn-ps-left';
+
+    var label = document.createElement('span');
+    label.className = 'jdn-ps-label';
+    var currentStatus = state.currentProgress ? state.currentProgress.status : 'not_started';
+    label.textContent = 'Progress: ' + statusDisplayLabel(currentStatus);
+    left.appendChild(label);
+
+    var timeMeta = document.createElement('span');
+    timeMeta.className = 'jdn-ps-meta';
+    timeMeta.setAttribute('data-ps-time', 'true');
+    timeMeta.textContent =
+      '⏱ ' +
+      formatStudyTime(state.todayPageSeconds + state.pendingSeconds) +
+      ' today · ' +
+      formatStudyTime(state.totalPageSeconds + state.pendingSeconds) +
+      ' total';
+    left.appendChild(timeMeta);
+
+    var btns = document.createElement('div');
+    btns.className = 'jdn-ps-btns';
+
+    var choices = [
+      { key: 'in_progress', label: 'In Progress' },
+      { key: 'needs_review', label: 'Needs Review' },
+      { key: 'completed', label: 'Completed ✓' }
+    ];
+
+    choices.forEach(function (ch) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'jdn-ps-btn' + (currentStatus === ch.key ? ' is-active' : '');
+      b.setAttribute('data-status', ch.key);
+      b.setAttribute('aria-pressed', currentStatus === ch.key ? 'true' : 'false');
+      b.textContent = ch.label;
+      b.addEventListener('click', function () {
+        saveChapterProgress(ch.key, false);
+      });
+      btns.appendChild(b);
+    });
+
+    strip.appendChild(left);
+    strip.appendChild(btns);
+
+    var header = document.querySelector('.chapter-article .chapter-header');
+    if (header && header.parentNode) {
+      header.parentNode.insertBefore(strip, header.nextSibling);
+    } else {
+      var article = document.querySelector('.chapter-article');
+      if (article) {
+        article.insertBefore(strip, article.firstChild);
+      } else {
+        var wbBar = document.querySelector('.bar');
+        if (wbBar && wbBar.parentNode) {
+          wbBar.parentNode.insertBefore(strip, wbBar.nextSibling);
+        }
+      }
+    }
+  }
+
+  function saveChapterProgress(nextStatus, isAuto) {
+    if (!state.client || !state.user || !state.isStudyPage) return;
+    if (isAuto && state.currentProgress) return;
+
+    var now = new Date().toISOString();
+    var payload = {
+      user_id: state.user.id,
+      page_path: state.pagePath,
+      unit_key: state.unitKey,
+      page_title: getPageTitle(),
+      status: nextStatus,
+      completed_at: nextStatus === 'completed' ? now : null,
+      updated_at: now
+    };
+
+    // Optimistic update
+    state.currentProgress = payload;
+    state.autoMarkedInProgress = true;
+    renderChapterProgressStrip();
+
+    state.client
+      .from('chapter_progress')
+      .upsert(payload, { onConflict: 'user_id,page_path' })
+      .select()
+      .single()
+      .then(function (res) {
+        if (!res.error && res.data) {
+          state.currentProgress = res.data;
+          renderChapterProgressStrip();
+        }
+      });
+  }
+
+  /* ==================== HOME DASHBOARD & HUB BADGES ==================== */
+
+  function renderHomeDashboard() {
+    removeEl(DASHBOARD_ID);
+    if (!state.isHome) return;
+
+    var hubShell = document.querySelector('main.hub-shell') || document.querySelector('main');
+    if (!hubShell) return;
+
+    var todayStr = getLocalDateString();
+    var todaySec = 0;
+    var totalSec = 0;
+    for (var i = 0; i < state.allSessions.length; i++) {
+      var s = Number(state.allSessions[i].seconds_spent) || 0;
+      totalSec += s;
+      if (state.allSessions[i].study_date === todayStr) todaySec += s;
+    }
+
+    var streak = computeDailyStreak(state.allSessions);
+    var completedCount = 0;
+    var reviewCount = 0;
+    for (var j = 0; j < state.allProgress.length; j++) {
+      if (state.allProgress[j].status === 'completed') completedCount += 1;
+      else if (state.allProgress[j].status === 'needs_review') reviewCount += 1;
+    }
+
+    var card = document.createElement('section');
+    card.id = DASHBOARD_ID;
+    card.setAttribute('aria-label', 'Study Overview');
+
+    var head = document.createElement('div');
+    head.className = 'jdn-dash-head';
+
+    var title = document.createElement('h2');
+    title.className = 'jdn-dash-title';
+    title.textContent = '📊 Study Overview';
+    head.appendChild(title);
+
+    var sub = document.createElement('span');
+    sub.className = 'jdn-dash-sub';
+    sub.textContent = 'Synced across devices';
+    head.appendChild(sub);
+
+    card.appendChild(head);
+
+    var grid = document.createElement('div');
+    grid.className = 'jdn-dash-grid';
+
+    var stats = [
+      {
+        k: 'Daily Streak',
+        v: '🔥 ' + streak + (streak === 1 ? ' day' : ' days'),
+        n: streak > 0 ? 'Keep the momentum going' : 'Study today to start a streak'
+      },
+      {
+        k: "Today's Study",
+        v: formatStudyTime(todaySec),
+        n: todayStr
+      },
+      {
+        k: 'Total Study Time',
+        v: formatStudyTime(totalSec),
+        n: 'All chapters & sessions'
+      },
+      {
+        k: 'Chapters Completed',
+        v: completedCount + ' / ' + LIVE_CHAPTERS_FALLBACK,
+        n: reviewCount > 0 ? reviewCount + ' marked Needs Review' : 'Live interactive lessons'
+      }
+    ];
+
+    stats.forEach(function (st) {
+      var box = document.createElement('div');
+      box.className = 'jdn-dash-stat';
+
+      var kEl = document.createElement('div');
+      kEl.className = 'jdn-dash-k';
+      kEl.textContent = st.k;
+      box.appendChild(kEl);
+
+      var vEl = document.createElement('div');
+      vEl.className = 'jdn-dash-v';
+      vEl.textContent = st.v;
+      box.appendChild(vEl);
+
+      var nEl = document.createElement('div');
+      nEl.className = 'jdn-dash-note';
+      nEl.textContent = st.n;
+      box.appendChild(nEl);
+
+      grid.appendChild(box);
+    });
+
+    card.appendChild(grid);
+
+    var continueEl = document.getElementById(CONTINUE_ID);
+    var portalGrid = hubShell.querySelector('.portal-grid');
+    var anchor = continueEl || portalGrid;
+    if (anchor && anchor.parentNode === hubShell) {
+      hubShell.insertBefore(card, anchor);
+    } else {
+      hubShell.insertBefore(card, hubShell.firstChild);
+    }
+  }
+
+  function makeUnitProgressBar(completed, total, secondsSpent) {
+    var wrap = document.createElement('div');
+    wrap.className = 'jdn-unit-progress';
+
+    var meta = document.createElement('div');
+    meta.className = 'jdn-up-meta';
+
+    var left = document.createElement('span');
+    left.textContent = total > 0
+      ? completed + ' / ' + total + ' completed'
+      : completed + ' completed';
+    meta.appendChild(left);
+
+    var right = document.createElement('span');
+    right.textContent = formatStudyTime(secondsSpent) + ' studied';
+    meta.appendChild(right);
+
+    var track = document.createElement('div');
+    track.className = 'jdn-up-track';
+
+    var fill = document.createElement('div');
+    fill.className = 'jdn-up-fill';
+    var pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+    fill.style.width = pct + '%';
+    track.appendChild(fill);
+
+    wrap.appendChild(meta);
+    wrap.appendChild(track);
+    return wrap;
+  }
+
+  function decorateHubPages() {
+    if (state.isStudyPage) return;
+
+    var progressByPath = {};
+    var completedByUnit = {};
+    for (var i = 0; i < state.allProgress.length; i++) {
+      var p = state.allProgress[i];
+      if (!p || !p.page_path) continue;
+      progressByPath[p.page_path] = p;
+      if (p.status === 'completed' && p.unit_key) {
+        completedByUnit[p.unit_key] = (completedByUnit[p.unit_key] || 0) + 1;
+      }
+    }
+
+    var secondsByUnit = {};
+    for (var j = 0; j < state.allSessions.length; j++) {
+      var s = state.allSessions[j];
+      if (!s || !s.unit_key) continue;
+      secondsByUnit[s.unit_key] = (secondsByUnit[s.unit_key] || 0) + (Number(s.seconds_spent) || 0);
+    }
+
+    // 1. Unit Hub chapter cards (*/index.html)
+    var chapterCards = document.querySelectorAll('a.unit-chapter-card[href]');
+    if (chapterCards.length > 0) {
+      var uniqueLivePaths = {};
+      var unitCompleted = 0;
+
+      for (var c = 0; c < chapterCards.length; c++) {
+        var card = chapterCards[c];
+        var oldBadge = card.querySelector('.jdn-card-status');
+        if (oldBadge) oldBadge.remove();
+
+        var resolvedPath = '';
+        try {
+          resolvedPath = normalizePagePath(new URL(card.getAttribute('href'), window.location.href).pathname);
+        } catch (_) {
+          continue;
+        }
+        if (card.classList.contains('is-live')) {
+          uniqueLivePaths[resolvedPath] = true;
+        }
+
+        var row = progressByPath[resolvedPath];
+        if (!row || !row.status || row.status === 'not_started') continue;
+
+        var badge = document.createElement('span');
+        badge.className = 'jdn-card-status';
+        badge.setAttribute('data-status', row.status);
+        if (row.status === 'completed') badge.textContent = '✓ Completed';
+        else if (row.status === 'needs_review') badge.textContent = '↻ Needs Review';
+        else badge.textContent = '● In Progress';
+
+        var topRow = card.querySelector('.unit-chapter-top');
+        if (topRow) {
+          topRow.appendChild(badge);
+        } else {
+          card.insertBefore(badge, card.firstChild);
+        }
+      }
+
+      var liveKeys = Object.keys(uniqueLivePaths);
+      for (var k = 0; k < liveKeys.length; k++) {
+        var pr = progressByPath[liveKeys[k]];
+        if (pr && pr.status === 'completed') unitCompleted += 1;
+      }
+
+      var hubHeaderCopy = document.querySelector('.hub-header-copy');
+      if (hubHeaderCopy && liveKeys.length > 0) {
+        var oldBar = hubHeaderCopy.querySelector('.jdn-unit-progress');
+        if (oldBar) oldBar.remove();
+        hubHeaderCopy.appendChild(
+          makeUnitProgressBar(unitCompleted, liveKeys.length, secondsByUnit[state.unitKey] || 0)
+        );
+      }
+    }
+
+    // 2. Course Portal Bento Cards (adl.html, drl.html, special.html)
+    var bentoCards = document.querySelectorAll('a.bento-card[data-unit]');
+    for (var b = 0; b < bentoCards.length; b++) {
+      var bCard = bentoCards[b];
+      var oldBBar = bCard.querySelector('.jdn-unit-progress');
+      if (oldBBar) oldBBar.remove();
+
+      var uKey = bCard.getAttribute('data-unit');
+      if (!uKey) continue;
+
+      var totalLive = 0;
+      var dotTrack = bCard.querySelector('.dot-track');
+      if (dotTrack) {
+        var m = String(dotTrack.textContent || '').match(/(\d+)\s*\/\s*(\d+)/);
+        if (m) totalLive = parseInt(m[1], 10) || 0;
+      }
+
+      var comp = completedByUnit[uKey] || 0;
+      var secs = secondsByUnit[uKey] || 0;
+      if (comp > 0 || secs > 0 || totalLive > 0) {
+        var barEl = makeUnitProgressBar(comp, totalLive, secs);
+        var foot = bCard.querySelector('.bento-foot');
+        if (foot && foot.parentNode === bCard) {
+          bCard.insertBefore(barEl, foot);
+        } else {
+          bCard.appendChild(barEl);
+        }
+      }
+    }
+  }
+
+  /* ==================== BOOKMARKS ==================== */
 
   function syncBookmarkDerivedViews() {
     state.pageBookmarks = state.allBookmarks.filter(function (b) {
@@ -560,8 +1238,6 @@
     var notesTab = document.querySelector('#' + DRAWER_ID + ' [data-tab="notes"]');
     if (notesTab) notesTab.textContent = 'Sticky Notes (' + state.notes.length + ')';
   }
-
-  /* ==================== BOOKMARKS ==================== */
 
   function renderResumeBar() {
     removeEl(RESUME_ID);
@@ -675,7 +1351,6 @@
 
     flashAddBookmarkButton('Saving…');
 
-    // Avoid duplicate rows for the exact same (page_path, heading_id)
     var exactMatch = null;
     for (var i = 0; i < state.pageBookmarks.length; i++) {
       if ((state.pageBookmarks[i].heading_id || '') === payload.heading_id) {
@@ -711,7 +1386,6 @@
       return;
     }
 
-    // Try insert first (supports multi-per-page); on unique violation (23505) fall back to upsert on (user_id, page_path)
     state.client
       .from('reading_bookmarks')
       .insert(payload)
@@ -1281,7 +1955,6 @@
   }
 
   function mountStudyUI() {
-    // 1. Floating bottom-right toolbar (all 41 pages)
     if (!document.getElementById(BAR_ID)) {
       var bar = document.createElement('div');
       bar.id = BAR_ID;
@@ -1341,7 +2014,6 @@
       document.body.appendChild(bar);
     }
 
-    // 2. Drawer backdrop & 2-tab slide-over Study Drawer (all 41 pages)
     if (!document.getElementById(BACKDROP_ID)) {
       var backdrop = document.createElement('div');
       backdrop.id = BACKDROP_ID;
@@ -1409,7 +2081,7 @@
   function loadAllData() {
     if (!state.client || !state.user) return;
 
-    // Load all bookmarks for this user across all chapters
+    // 1. All bookmarks across all chapters
     state.client
       .from('reading_bookmarks')
       .select('id, page_path, page_title, heading_id, heading_text, scroll_pct, updated_at')
@@ -1426,7 +2098,7 @@
         }
       });
 
-    // Load sticky notes for current page
+    // 2. Study page: sticky notes + current chapter progress + page sessions
     if (state.isStudyPage) {
       state.client
         .from('sticky_notes')
@@ -1443,6 +2115,66 @@
             }
           }
         });
+
+      state.client
+        .from('chapter_progress')
+        .select('id, page_path, unit_key, page_title, status, completed_at, updated_at')
+        .eq('user_id', state.user.id)
+        .eq('page_path', state.pagePath)
+        .maybeSingle()
+        .then(function (res) {
+          if (!res.error && res.data) {
+            state.currentProgress = res.data;
+            state.autoMarkedInProgress = true;
+          }
+          renderChapterProgressStrip();
+        });
+
+      state.client
+        .from('study_sessions')
+        .select('study_date, seconds_spent')
+        .eq('user_id', state.user.id)
+        .eq('page_path', state.pagePath)
+        .then(function (res) {
+          if (!res.error && Array.isArray(res.data)) {
+            var todayStr = getLocalDateString();
+            var todaySum = 0;
+            var totalSum = 0;
+            for (var i = 0; i < res.data.length; i++) {
+              var sec = Number(res.data[i].seconds_spent) || 0;
+              totalSum += sec;
+              if (res.data[i].study_date === todayStr) todaySum += sec;
+            }
+            state.todayPageSeconds = todaySum;
+            state.totalPageSeconds = totalSum;
+            updateTimerTooltip();
+          }
+        });
+    } else {
+      // 3. Hub / Home pages: load all chapter_progress + all study_sessions
+      Promise.all([
+        state.client
+          .from('chapter_progress')
+          .select('page_path, unit_key, status, completed_at, updated_at')
+          .eq('user_id', state.user.id),
+        state.client
+          .from('study_sessions')
+          .select('study_date, page_path, unit_key, seconds_spent')
+          .eq('user_id', state.user.id)
+      ]).then(function (results) {
+        var progRes = results[0];
+        var sessRes = results[1];
+        if (progRes && !progRes.error && Array.isArray(progRes.data)) {
+          state.allProgress = progRes.data;
+        }
+        if (sessRes && !sessRes.error && Array.isArray(sessRes.data)) {
+          state.allSessions = sessRes.data;
+        }
+        if (state.isHome) {
+          renderHomeDashboard();
+        }
+        decorateHubPages();
+      });
     }
   }
 
@@ -1456,6 +2188,7 @@
     state.client = auth.client;
     state.user = auth.user;
     state.pagePath = normalizePagePath(window.location.pathname);
+    state.unitKey = deriveUnitKey(state.pagePath);
     state.rootPrefix = computeRootPrefix(state.pagePath);
 
     var kind = detectPageKind(state.pagePath);
@@ -1463,6 +2196,10 @@
     state.isStudyPage = kind.isStudyPage;
 
     mountStudyUI();
+    if (state.isStudyPage) {
+      renderChapterProgressStrip();
+      startStudyTimerSync();
+    }
     loadAllData();
   }
 
